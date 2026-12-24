@@ -6,6 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 #[path = "doors.rs"]
 mod doors;
+#[path = "dungeon_session.rs"]
+mod dungeon_session;
 #[path = "item_download.rs"]
 mod item_download;
 #[path = "modern.rs"]
@@ -1191,6 +1193,7 @@ impl Session {
                 let mut world = world;
                 world.respawn_timeout = self.respawn_timeout;
                 self.world = Some(world);
+                self.avatars.dungeon = self.avatars.dungeon.carry();
                 self.state = State::WorldLoaded;
                 self.gem_counter = crate::net_health::GemCounter::new(self.gems);
                 self.step_effects.clear();
@@ -2977,6 +2980,8 @@ impl Session {
             }
         }
         self.tick_npcs_and_particles(dt);
+        // In a dungeon the server's steps move everyone; see `dungeon_session.rs`.
+        let dungeon = self.step_dungeon(input, now);
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
             return Ok(());
         };
@@ -2999,17 +3004,21 @@ impl Session {
                     && v[3] > player.position[1]
                     && player.position[1] + player.size[1] > v[1]
             });
-            player.step(
-                if player.local {
-                    input
-                } else {
-                    crate::avatar::Input::default()
-                },
-                world,
-                items,
-                tick,
-                now,
-            )?;
+            if let Some(moved) = dungeon.as_ref().and_then(|moves| moves.get(&player.net_id)) {
+                player.step_dungeon(*moved, tick, now);
+            } else {
+                player.step(
+                    if player.local {
+                        input
+                    } else {
+                        crate::avatar::Input::default()
+                    },
+                    world,
+                    items,
+                    tick,
+                    now,
+                )?;
+            }
             crate::furniture::update(player, world, items, tick);
             crate::seat_details::ride(player, world);
             let before = player.extra.disguise_tile;
@@ -3017,7 +3026,7 @@ impl Session {
             if player.extra.disguise_tile != before {
                 self.scene_revision = self.scene_revision.wrapping_add(1);
             }
-            if self.profile.modern() {
+            if self.profile.modern() && dungeon.is_none() {
                 player.idle_resend_check(world, items, now);
             }
             if let Some((point, angle)) = player.splash.take().filter(|_| !player.invisible) {
@@ -3148,7 +3157,9 @@ impl Session {
                 let hit = if puff.kind == 0x7f { player.net_id } else { 0 };
                 show_puff(&mut self.avatars.effects, puff, hit);
             }
-            crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
+            if dungeon.is_none() {
+                crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
+            }
             self.step_effects.update(world, items, player, now, &mut self.avatars.effects.native);
             if let Some([x, y]) = player.contact_death.take() {
                 if let Ok(index) = crate::interaction::index(world, [x, y]) {
@@ -3165,7 +3176,9 @@ impl Session {
                 self.replies.sent(now);
                 self.outgoing.push_back(wire::text_packet(2, "action|respawn_spike\n"));
             }
-            if !(player.local && self.doors.using.holds_movement(player.freeze_state))
+            // A dungeon sends inputs in place of movement packets.
+            if dungeon.is_none()
+                && !(player.local && self.doors.using.holds_movement(player.freeze_state))
                 && let Some(packet) = player.packet_for_profile(now, self.profile)
             {
                 self.outgoing
@@ -3183,11 +3196,14 @@ impl Session {
         let reply = self.avatars.card_battles.update(dt, &self.avatars.actors, self.avatars.local_id);
         self.card_battle_reply(reply, now);
         self.spawn_position = self.avatars.local().map(|p| p.position);
-        self.activation_contact();
+        // Neither tiles nor objects are touched by the ordinary avatar in a dungeon.
+        if dungeon.is_none() {
+            self.activation_contact();
+        }
         self.pickup_pending.retain(|_, deadline| now < *deadline);
         // 5.43 NetAvatar::OnUpdate 140b807b0 touches world objects only without state bit 0
         // (ghost), as ProcessMapObjectsWeAreTouching (5.63 1405181e0) does.
-        if let Some(player) = self.avatars.local().filter(|p| p.state[0] & 1 == 0) {
+        if let Some(player) = self.avatars.local().filter(|p| p.state[0] & 1 == 0 && dungeon.is_none()) {
             let margin = self.interaction.pickup_margin;
             let p = [player.position[0] - margin, player.position[1] - margin];
             let size = [player.size[0] + margin * 2., player.size[1] + margin * 2.];
@@ -3591,6 +3607,9 @@ impl Session {
             && point.map(|v| (v / 32.).floor() as i32) == tile
         {
             return if pressed { self.activate_tile(tile) } else { Ok(false) };
+        }
+        if self.dungeon_punch(Some(point)) {
+            return Ok(true);
         }
         self.touch_pressed = pressed;
         if pressed {
@@ -4011,9 +4030,12 @@ impl Session {
     /// type punches the tile underfoot; otherwise the tiles 32 and 64 px ahead of the
     /// avatar's x at its top edge are scanned: the first with a foreground or background
     /// gets a fist request, else the first holding another avatar, else the farthest tile is
-    /// punched without a request. Not modelled: dungeon punch, the Rayman's Fist button
+    /// punched without a request. Not modelled: the Rayman's Fist button
     /// charge bits and avatar flag 0x800.
     pub fn punch_button(&mut self) -> Result<bool, String> {
+        if self.dungeon_punch(None) {
+            return Ok(true);
+        }
         let charging = |s: &Self| s.avatars.local().is_some_and(|p| p.punch_power.charging);
         let before = charging(self);
         let sent = self.punch_ahead()?;
@@ -4321,7 +4343,9 @@ impl Session {
         self.trade = None;
         self.doors = Default::default();
         self.social = Default::default();
+        let dungeon = self.avatars.dungeon.carry();
         self.avatars = crate::avatar::Players::default();
+        self.avatars.dungeon = dungeon;
         self.parameter_blocks.clear();
         if !self.profile.modern() {
             self.inventory = crate::inventory::Inventory::default();

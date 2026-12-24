@@ -45,13 +45,20 @@ pub fn set_game(assets: &Path, downloads: &Path) {
 
 /// A file of the original game such as `GameData/Configs/X.yaml`; the newest copy comes first.
 pub fn game_files(name: &str) -> impl Iterator<Item = PathBuf> {
+    game_paths(name).filter(|path| path.is_file())
+}
+/// The same for a folder.
+pub fn game_folders(name: &str) -> impl Iterator<Item = PathBuf> {
+    game_paths(name).filter(|path| path.is_dir())
+}
+fn game_paths(name: &str) -> impl Iterator<Item = PathBuf> {
     // Tests and tools that never start the client use the ordinary install.
     let folders = GAME.get().cloned().unwrap_or_else(|| {
         let install = base().map(|base| base.join("Growtopia"));
         install.map_or(Vec::new(), |install| vec![install.join("cache"), install])
     });
     let name = name.to_owned();
-    folders.into_iter().map(move |folder| folder.join(&name)).filter(|path| path.is_file())
+    folders.into_iter().map(move |folder| folder.join(&name))
 }
 
 /// An iPhone app has no command line: explicit paths there come from `ios.rs`

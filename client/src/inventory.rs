@@ -36,6 +36,8 @@ pub struct Inventory {
     pub quick_events: Vec<QuickSlotEvent>,
     /// The session's planter values, for the remote's badge.
     pub planter: [u32; 3],
+    /// The item the Magic Magnet follows, for its badge.
+    pub tracked: u32,
 }
 
 /// Why the quick slots must change (5.63 callers of the PlayerItems quick-slot routines).
@@ -71,6 +73,7 @@ impl Default for Inventory {
             favourite_pending: BTreeMap::new(),
             quick_events: Vec::new(),
             planter: [0; 3],
+            tracked: 0,
         }
     }
 }

@@ -1470,6 +1470,16 @@ impl Client {
                     connection.session.interaction_hint = e;
                 }
             }
+            Action::Dungeon(click) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.dungeon_click(click);
+                }
+            }
+            Action::PartyMember(id) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.party_click(id);
+                }
+            }
             Action::BattleSlot(slot) => {
                 if let Some(connection) = &mut self.connection {
                     connection.session.choose_battle_action(slot);
@@ -2437,6 +2447,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     client.hud.offers_security = connection.session.offers_security();
     connection.session.follow_guide_camera();
     connection.session.inventory.planter = connection.session.planter;
+    connection.session.inventory.tracked = connection.session.magic_compass_item;
     client.hud.sync_quick_slots(&mut connection.session.inventory, connection.session.items.as_deref());
     if let Some(screen) = &mut client.login_screen {
         let progress = connection.update_progress();
@@ -4172,6 +4183,7 @@ fn draw(
                 let media = &client.media_config;
                 let titles = connection.session.avatars.titles.files();
                 let fixed = std::iter::once(crate::server_messages::ARROW).chain(crate::auction_page::ART);
+                let fixed = fixed.chain(crate::dungeon_view::ART).chain(crate::party_ui::ART);
                 for name in fixed.chain(titles.iter().map(String::as_str)) {
                     client.resources.load_art(name, &media.assets, &media.cache);
                 }

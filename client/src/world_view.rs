@@ -1847,6 +1847,7 @@ impl WorldRenderer {
             .chain(crate::tile_extras_view::sheets(world))
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
+            .chain(crate::npc_renderers::sheets())
         {
             if self.textures.contains_key(name) {
                 continue;
@@ -2795,6 +2796,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             info.npcs.draw(c, &self.textures, &camera, db, face, players.visual_time);
         }
+        crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, false);
         players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Behind);
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
@@ -2818,6 +2820,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             player.pet.draw(c, &self.textures, &camera, player, db, face, players.visual_time);
         }
+        crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, true);
         pets(c, crate::pet_battle::Pass::Front);
         // 5.63 DrawTiles(1) (`140467fb0`, OnRender `14046df25`) after the avatars: flag-0x2000
         // and effect 26 foregrounds, in front of players.
@@ -3103,6 +3106,10 @@ impl WorldRenderer {
             crate::battle::draw_clock(c, res, players, panel);
             crate::battle::draw_scores(c, res, players, panel);
             crate::pet_battle::draw_hud(c, res, &camera, players, panel);
+            if crate::dungeon::is_dungeon(world) {
+                crate::dungeon_view::draw_hud(c, res, &self.textures, players, db, now);
+            }
+            players.party.draw(c, res, now);
         }
         // A pet battle takes over the quick slots.
         let fighting = players.pet_battle().is_some();

@@ -25,20 +25,20 @@ use std::{
 // ---------------------------------------------------------------- xml
 
 #[derive(Debug, Default)]
-struct Node {
-    tag: String,
+pub(crate) struct Node {
+    pub(crate) tag: String,
     attributes: Vec<(String, String)>,
-    text: String,
-    children: Vec<Node>,
+    pub(crate) text: String,
+    pub(crate) children: Vec<Node>,
 }
 impl Node {
-    fn get(&self, name: &str) -> Option<&str> {
+    pub(crate) fn get(&self, name: &str) -> Option<&str> {
         self.attributes.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
     fn need(&self, name: &str) -> Result<&str, String> {
         self.get(name).ok_or_else(|| format!("{} without {name}", self.tag))
     }
-    fn child(&self, tag: &str) -> Option<&Node> {
+    pub(crate) fn child(&self, tag: &str) -> Option<&Node> {
         self.children.iter().find(|n| n.tag == tag)
     }
     /// Every element of this name below here.
@@ -50,7 +50,7 @@ impl Node {
             child.all(tag, out);
         }
     }
-    fn found(&self, tag: &str) -> Vec<&Node> {
+    pub(crate) fn found(&self, tag: &str) -> Vec<&Node> {
         let mut out = Vec::new();
         self.all(tag, &mut out);
         out
@@ -60,7 +60,7 @@ fn unescape(text: &str) -> String {
     text.replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 }
 /// Elements, attributes, text and comments: all these files use.
-fn parse(xml: &str) -> Result<Node, String> {
+pub(crate) fn parse(xml: &str) -> Result<Node, String> {
     const DEPTH: usize = 64;
     let mut rest = xml.trim_start_matches('\u{feff}');
     let mut open = vec![Node::default()];
@@ -122,7 +122,7 @@ fn parse(xml: &str) -> Result<Node, String> {
     Ok(root.children.remove(0))
 }
 /// The number a text starts with, or 0, as `atof` reads it.
-fn number(text: &str) -> f32 {
+pub(crate) fn number(text: &str) -> f32 {
     let text = text.trim();
     let part = |c: char| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E');
     let mut end = text.find(|c| !part(c)).unwrap_or(text.len());
@@ -134,12 +134,12 @@ fn number(text: &str) -> f32 {
     }
     0.
 }
-fn numbers<const N: usize>(text: &str) -> Result<[f32; N], String> {
+pub(crate) fn numbers<const N: usize>(text: &str) -> Result<[f32; N], String> {
     let values: Vec<_> = text.split(',').map(number).collect();
     values.try_into().map_err(|_| format!("{text} needs {N} numbers"))
 }
 /// pugixml's `as_bool`: only the first letter counts.
-fn flag(text: &str) -> bool {
+pub(crate) fn flag(text: &str) -> bool {
     text.trim().starts_with(['1', 't', 'T', 'y', 'Y'])
 }
 fn plain(text: &str) -> bool {
