@@ -2918,7 +2918,7 @@ impl Session {
     /// The particles and sound of a block that a player hit or broke.
     fn hit_effects(&mut self, net_id: i32, struck: &crate::weapon_feedback::Struck, broken: bool, now: Duration) {
         let Some(items) = &self.items else { return };
-        if !hit_with_clothes(&mut self.avatars, items, net_id, struck.at, broken, now) {
+        if !hit_with_clothes(&mut self.avatars, items, net_id, struck, broken, now) {
             return;
         }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
@@ -3108,12 +3108,18 @@ impl Session {
             }
             let mut wardrobe = std::mem::take(&mut player.wardrobe);
             let respawn = player.extra.respawn_index.map_or([0; 2], |i| [i % world.width as usize, i / world.width as usize]);
+            let aimed = player.pose.interaction.as_ref().and_then(|a| {
+                let tile = a.target.map(|v| (v / 32.).floor() as i32);
+                let tile = &world.tiles[crate::interaction::index(world, tile).ok()?];
+                Some(if tile.foreground != 0 { tile.foreground } else { tile.background })
+            });
             let scene = crate::clothing_render::Scene {
                 ms: now.as_millis() as u64,
                 dt: tick,
                 jump_key: player.local && input.jump,
                 respawn: respawn.map(|v| v as f32 * 32. + 16.),
                 respawned,
+                aimed: aimed.unwrap_or_default(),
                 ..Default::default()
             };
             wardrobe.update(player, items, &scene);
@@ -3125,6 +3131,7 @@ impl Session {
             for (kind, at) in wardrobe.take_particles() {
                 self.avatars.effects.native.add(kind, at, Default::default());
             }
+            player.v2.append(wardrobe.take_effects());
             player.wardrobe = wardrobe;
             let left_behind = player.deaths.take();
             for spawn in
@@ -5075,23 +5082,25 @@ fn struck(
     }
 }
 
-/// Plays what a worn item's file does when its owner damages or destroys the tile at `at`.
+/// Plays what a worn item's file does when its owner damages or destroys this tile.
 /// Returns whether the ordinary puff of a known avatar follows.
 fn hit_with_clothes(
     avatars: &mut crate::avatar::Players,
     items: &crate::items::ItemDatabase,
     net_id: i32,
-    at: [f32; 2],
+    struck: &crate::weapon_feedback::Struck,
     destroyed: bool,
     now: Duration,
 ) -> bool {
     let Some(player) = avatars.actors.get_mut(&net_id) else { return false };
     let mut wardrobe = std::mem::take(&mut player.wardrobe);
-    let scene = crate::clothing_render::Scene { ms: now.as_millis() as u64, ..Default::default() };
-    let ordinary = wardrobe.hit_tile(player, items, &scene, at, destroyed);
+    let aimed = if struck.foreground != 0 { struck.foreground } else { struck.background };
+    let scene = crate::clothing_render::Scene { ms: now.as_millis() as u64, aimed, ..Default::default() };
+    let ordinary = wardrobe.hit_tile(player, items, &scene, struck.at, destroyed);
     for (kind, at) in wardrobe.take_particles() {
         avatars.effects.native.add(kind, at, Default::default());
     }
+    player.v2.append(wardrobe.take_effects());
     player.wardrobe = wardrobe;
     ordinary
 }
