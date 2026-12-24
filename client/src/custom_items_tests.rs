@@ -116,6 +116,21 @@ fn cape_changes_its_preset() {
 }
 
 #[test]
+fn rift_trails_and_stamps_come_from_the_message() {
+    let (mut p, _) = wearing(6, RIFT_WINGS);
+    assert_eq!((p.custom.wings.trail(), p.custom.wings.stamp()), (Some(0), true));
+    // Stamp off; trail on, the third kind.
+    say(&mut p, "OnRiftWings", &[u(1 << 6 | 3 << 8), u(1), u(2), u(3), u(4), u(2)]);
+    assert_eq!((p.custom.wings.trail(), p.custom.wings.stamp()), (Some(2), false));
+    say(&mut p, "OnRiftWings", &[u(1 << 4 | 3 << 8), u(1), u(2), u(3), u(4), u(2)]);
+    assert_eq!((p.custom.wings.trail(), p.custom.wings.stamp()), (None, true));
+    say(&mut p, "OnRiftCape", &[u(1 << 6 | 2 << 8), u(1), u(2), u(3), u(4), u(2)]);
+    assert_eq!(p.custom.cape.aura(), Some(1));
+    say(&mut p, "OnRiftCape", &[u(2 << 8), u(1), u(2), u(3), u(4), u(2)]);
+    assert_eq!(p.custom.cape.aura(), None);
+}
+
+#[test]
 fn rift_wings() {
     let (mut p, db) = wearing(6, RIFT_WINGS);
     let list = draw(&p, &db, "RenderBackpack", 200);

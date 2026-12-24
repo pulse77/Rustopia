@@ -10,8 +10,9 @@
 //!
 //! The bits, cells, places and colours were measured by running the 5.63 render objects.
 //! Statements marked "5.43" were only read in that version. Not drawn: everything these items do
-//! with the second particle system (muzzles, lasers, trails, stamps, light rays), the Rift Cape's
-//! emitters, the scarf's marks on punched tiles, and the Minokawa pet.
+//! with the second particle system (muzzles, lasers, light rays), except the emitters of the Rift
+//! Cape, the Rift Wings and the Minokawa Wings that `class_emitters` runs; the scarf's marks on
+//! punched tiles, and the Minokawa pet.
 use crate::{
     avatar::Player,
     avatar_render::color,
@@ -249,6 +250,10 @@ pub struct Wings {
     open: [bool; 2],
     closed: [bool; 2],
     kind: [Option<u8>; 2],
+    /// What an air jump leaves behind, and what a moving wearer trails.
+    stamp: [bool; 2],
+    trail_on: [bool; 2],
+    trail: [Option<u8>; 2],
     change: bool,
     tint: [u32; 2],
     metal: [u32; 2],
@@ -261,12 +266,32 @@ impl Default for Wings {
             open: [false; 2],
             closed: [false; 2],
             kind: [Some(0), Some(1)],
+            stamp: [true, false],
+            trail_on: [true; 2],
+            trail: [Some(0), Some(1)],
             change: true,
             tint: [0xc8165dff, 0x2b1e89ff],
             metal: [0xff48dcff, 0x3f2322ff],
             seconds: 15,
             turn: Turn::default(),
         }
+    }
+}
+
+impl Cape {
+    /// The aura around the wearer, when it is on.
+    pub fn aura(&self) -> Option<u8> {
+        self.aura[self.turn.preset].filter(|_| self.aura_on[self.turn.preset])
+    }
+}
+impl Wings {
+    /// Portal, stars or lightning behind a moving wearer; none while the presets change.
+    pub fn trail(&self) -> Option<u8> {
+        let preset = self.turn.preset;
+        self.trail[preset].filter(|_| self.trail_on[preset] && self.turn.started.is_none())
+    }
+    pub fn stamp(&self) -> bool {
+        self.stamp[self.turn.preset]
     }
 }
 
@@ -433,11 +458,13 @@ impl State {
                 }
             }
             b"OnRiftWings" => {
-                // Bits 4 to 11 are the stamps and trails.
                 self.wings = Wings {
                     open: both(bits, 0),
                     closed: both(bits, 2),
                     kind: [choice(bits, 12), choice(bits, 14)],
+                    stamp: both(bits, 4),
+                    trail_on: both(bits, 6),
+                    trail: [choice(bits, 8), choice(bits, 10)],
                     change: bits >> 16 & 1 != 0,
                     tint: [raw(2), raw(3)],
                     metal: [raw(4), raw(5)],

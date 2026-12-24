@@ -78,6 +78,7 @@ mod clothing_classes;
 mod clothing_effects;
 mod clothing_particles;
 mod clothing_render;
+mod class_emitters;
 mod item_particles;
 mod item_renderer;
 mod auction;
