@@ -2923,7 +2923,20 @@ impl Session {
         }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
         let (by, from) = (crate::weapon_feedback::Hitter::of(player), player.position);
-        if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken) {
+        let puncher = crate::tile_hit_effects::By::of(player);
+        let stamps = &mut self.avatars.effects.stamps;
+        let shown = if broken {
+            let colour = crate::tile_hit_effects::colour_of(items, struck);
+            let sign = self.todays_date.map_or(0, |[month, day, ..]| {
+                crate::tile_hit_effects::zodiac(month.max(0) as u32, day.max(0) as u32)
+            });
+            crate::tile_hit_effects::destroyed(&puncher, struck, colour, sign, &mut stamps.rand)
+        } else {
+            let heals = crate::tile_hit_effects::heals(items, struck);
+            crate::tile_hit_effects::damaged(&puncher, struck, heals, &mut stamps.rand)
+        };
+        stamps.show(&mut self.avatars.v2, &shown, struck.at, broken);
+        if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken, shown.older) {
             self.play_at(file, from);
         }
     }
@@ -2962,6 +2975,7 @@ impl Session {
         self.avatars.effects.sparks.tick(dt, |id| actors.get(&id).map(|p| p.center_point()));
         let effects = &mut self.avatars.effects;
         effects.bits.tick(dt, self.view.map_or(1024., |v| v[2] - v[0]));
+        effects.stamps.tick(&mut self.avatars.v2, dt);
         for s in effects.bits.take_children() {
             effects.native.add(s.kind, s.at, s.add);
         }

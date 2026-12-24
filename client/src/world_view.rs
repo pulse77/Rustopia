@@ -1145,6 +1145,7 @@ pub struct WorldRenderer {
     pub(crate) fish: crate::fish_tank::FishTanks,
     pub(crate) darkness: crate::darkness::Darkness,
     pub(crate) machines: crate::tile_machines::Machines,
+    pub(crate) emitters: crate::tile_emitters::Emitters,
     pub(crate) extras: crate::tile_extras_view::Extras,
     /// Captions of the tile underfoot and of those just left.
     captions: crate::tile_info::Fading<tile_prompt::Prompt>,
@@ -1832,6 +1833,7 @@ impl WorldRenderer {
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
             .chain(crate::tile_figures::ASSETS)
+            .chain(crate::tile_emitters::ASSETS)
             .chain(crate::furniture::ASSETS)
             .chain(crate::clothing_effects::ASSETS)
             .chain(crate::weapon_feedback::ASSETS)
@@ -2320,6 +2322,9 @@ impl WorldRenderer {
                         // DrawTile adds m_sinPulse to wavy tiles (5.63 `14045f52d`).
                         let [tx, ty] = if matches!(item.visual_effect, 9 | 10) {
                             [x + wave[0], y + wave[1]]
+                        } else if !background && !shadow {
+                            let [dx, dy] = self.emitters.shake(i);
+                            [x + dx * camera.zoom, y + dy * camera.zoom]
                         } else {
                             [x, y]
                         };

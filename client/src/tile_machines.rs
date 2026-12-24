@@ -244,7 +244,7 @@ fn cloud_times(tile: &Tile) -> Option<[i32; 2]> {
 }
 
 /// The columns and rows WorldRenderer draws, with one tile of padding.
-fn visible(input: &Input) -> [std::ops::Range<usize>; 2] {
+pub(crate) fn visible(input: &Input) -> [std::ops::Range<usize>; 2] {
     let limits = [input.world.width, input.world.height];
     std::array::from_fn(|i| {
         let clamp = |v: i32| v.clamp(0, limits[i] as i32) as usize;
