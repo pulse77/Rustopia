@@ -88,6 +88,7 @@ pub struct Player {
     pub gear: crate::clothing_particles::Gear,
     /// Emitters of the newer effects system this avatar asks for.
     pub v2: crate::particle_v2::Outbox,
+    pub emitters: crate::class_emitters::Emitters,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
@@ -566,6 +567,7 @@ impl Player {
             effects: Default::default(),
             gear: Default::default(),
             v2: Default::default(),
+            emitters: Default::default(),
             body: Default::default(),
             styles: Default::default(),
             forms: Default::default(),
@@ -655,6 +657,7 @@ impl Player {
         if let Some(file) = crate::sound::jump(jumper, items) {
             self.sound(file);
         }
+        self.emitters.jump();
         let looks = self.looks();
         self.effects.jumped(&looks, self.motion(), self.feet(), self.size);
         if let Some((kind, at, add)) = crate::small_details::jumped(self) {
@@ -1749,6 +1752,8 @@ impl Player {
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
         let wearer = crate::clothing_particles::Wearer::of(self);
         self.gear.update(&wearer, dt);
+        let body = crate::class_emitters::Body::of(self, self.jump_wings & 0x400_0000 != 0);
+        self.emitters.update(&body, dt, &mut self.v2);
         let mut gear = std::mem::take(&mut self.gear);
         crate::small_gaps::haze(self, dt, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
         let mut launch = std::mem::take(&mut self.launch);

@@ -59,7 +59,7 @@ impl Wearer {
         if self.motion.left { -1. } else { 1. }
     }
     /// `GetHandSpot` 1403bb750: down the front arm, then forward from the fist.
-    fn hand(&self, forward: f32) -> [f32; 2] {
+    pub fn hand(&self, forward: f32) -> [f32; 2] {
         let dir = self.dir();
         let shoulder = [self.feet[0] - 7. * dir, self.feet[1] - 12.];
         let down = dir * self.arms[1] + 90.;

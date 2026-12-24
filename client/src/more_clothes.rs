@@ -12,8 +12,8 @@
 //! sizes were measured by running those classes from the 5.63 memory dump, except the Soul
 //! Orb's, which were read from the code. Not compared with the running game.
 //!
-//! Missing: the sparkles every artifact gives off (kinds 0x11 to 0x14, 0x1c to 0x1f, 0x76 and
-//! 0x77) and the ones of the shards (0x135).
+//! `class_emitters` runs the sparkles every artifact gives off. Missing: the ones of the shards
+//! (0x135).
 
 use crate::avatar::Player;
 use crate::clothing_effects::{Figure, Sprite};
