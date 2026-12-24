@@ -42,6 +42,7 @@ mod media;
 mod mod_menu;
 mod network;
 mod npc_effects;
+mod npc_renderers;
 mod disguise;
 mod furniture;
 mod npcs;

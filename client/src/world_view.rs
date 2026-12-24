@@ -1847,6 +1847,7 @@ impl WorldRenderer {
             .chain(crate::tile_extras_view::sheets(world))
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
+            .chain(crate::npc_renderers::sheets())
         {
             if self.textures.contains_key(name) {
                 continue;
