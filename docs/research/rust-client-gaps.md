@@ -334,9 +334,13 @@ you find one, and delete it when it is fixed.
   Shards are drawn. Unit tests only: our server sends no artifact. Future work, rarely worn:
   7256, 11470, 13428, 13430, 13830, 12344, 12346, 12380, 12388, 12390 and 13104.
 - **Effects of worn items** (`item_particles.rs`, `class_emitters.rs`): the particle systems of every
-  `ItemRenderers` file (read in 5.63) and the emitters of 190 items with their own class. Checked
-  against 5.63 for part of them (see the table's notes); the rest is 5.43 only. Missing: classes the client
-  does not draw, and those listed at the end of `class_emitters.rs`.
+  `ItemRenderers` file (read in 5.63) and the emitters and punches of about
+  200 items with their own class. The header of `class_emitters.rs` lists which were compared with
+  5.63; the callbacks (`class_callbacks.rs`) and the rest are 5.43 only. To compare the rest, the class
+  methods (vtable+0x180) must first be defined in Ghidra, a few at a time. Missing: punches of 11720,
+  11882/84, 13116, 13968 and the wolf's leap; emitters of 11140 (0x370, 0x372), 11300, 12640, 11724, 10178
+  and 10054; the elemental glows of `charFlagsMay2019` bits 13-17, Galaxy Skin dust, the Gatotkaca
+  set, and the classes the client does not draw.
 - **Lightning weapons, Legendbot, Cape of Shadows and two-coloured item pictures**
   (`lightning_punch.rs`, `small_details.rs`): read in 5.63, mostly unit tests only. Our server
   sends no punch types, so the lightning was not seen in play. Missing: the shadow copies of state
