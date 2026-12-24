@@ -88,6 +88,7 @@ mod storage;
 mod tile_contents;
 mod tile_emitters;
 mod tile_figures;
+mod tile_files;
 mod tile_hit_effects;
 mod punch_effects;
 mod punch_particles;

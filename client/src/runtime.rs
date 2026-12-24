@@ -2745,6 +2745,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                     client.world_renderer.darkness = Default::default();
                     client.world_renderer.machines = Default::default();
                     client.world_renderer.emitters = Default::default();
+                    client.world_renderer.tile_files = Default::default();
                     client.world_renderer.extras = Default::default();
                     client.world_renderer.clear_captions();
                     client.inventory_page = 0;
@@ -4161,6 +4162,8 @@ fn draw(
                 let scents = client.world_renderer.machines.advance(&input);
                 let started = client.world_renderer.emitters.advance(&input, &avatars.actors);
                 client.world_renderer.emitters.show(&mut connection.session.avatars.v2, started, ms);
+                let wanted = client.world_renderer.tile_files.advance(&input, &connection.session.avatars.actors);
+                client.world_renderer.tile_files.show(&mut connection.session.avatars.v2, wanted);
                 for at in scents {
                     let particle = crate::tile_machines::INCENSE_PARTICLE;
                     connection.session.avatars.effects.native.add(particle, at, Default::default());

@@ -1146,6 +1146,8 @@ pub struct WorldRenderer {
     pub(crate) darkness: crate::darkness::Darkness,
     pub(crate) machines: crate::tile_machines::Machines,
     pub(crate) emitters: crate::tile_emitters::Emitters,
+    /// Blocks whose effects come from the installed game's XML files.
+    pub(crate) tile_files: crate::tile_files::TileFiles,
     pub(crate) extras: crate::tile_extras_view::Extras,
     /// Captions of the tile underfoot and of those just left.
     captions: crate::tile_info::Fading<tile_prompt::Prompt>,
@@ -1834,6 +1836,7 @@ impl WorldRenderer {
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
             .chain(crate::tile_figures::ASSETS)
             .chain(crate::tile_emitters::ASSETS)
+            .chain(crate::tile_files::ASSETS)
             .chain(crate::furniture::ASSETS)
             .chain(crate::clothing_effects::ASSETS)
             .chain(crate::weapon_feedback::ASSETS)
