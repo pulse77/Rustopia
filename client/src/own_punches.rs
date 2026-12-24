@@ -151,6 +151,20 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
             let kind = if item == LOCKSLEY { 0x4da } else { 0x5bc };
             out.plain(Emit { target, angle: body.dir, ..Emit::new(kind, body.hand(arm, 16., 0.)) });
         }
+        // PearlBracelet 1407f3920.
+        12184 => {
+            let [x, y] = body.hand(player.pose.angles[1], 6., 4.);
+            let at = [x + body.dir * 3.5 * sy, y - 3.];
+            out.plain(Emit::new(0x4f1, at));
+            out.plain(Emit { target, angle: (count % 3) as f32, ..Emit::new(0x4f2, at) });
+        }
+        // WizardWand 1406b9680.
+        12412 => {
+            let [x, y] = body.hand(player.pose.angles[0], 6., 4.);
+            let at = [x + body.dir * (16. * sx + 18. * sy), y - 4. * sx];
+            out.plain(Emit { target, angle: body.dir, ..Emit::new(0x55c, at) });
+            out.plain(Emit { target, angle: (count % 3) as f32, ..Emit::new(0x55d, at) });
+        }
         // SchoolBag 140713760: three things from the bag in turn.
         13688 => {
             let at = [body.middle, body.bottom + rand.float(-12., -7.) * sy];

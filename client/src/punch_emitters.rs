@@ -6,10 +6,11 @@
 //!
 //! [`TABLE`] holds the punch types that only place emitters; [`special`] and the functions after
 //! it hold the ones that compute something. Kinds, offsets and frames were compared with the
-//! 5.63 code of every case (dispatch tables `1403d5f0c` and `1403d5d10`, types 1 to 248). The
-//! contents of the small callbacks that place the kinds of types 213, 218, 222, 225, 227, 229,
-//! 231, 232, 233 and 235, and the helpers `EmitPunchParticles_*`, are 5.43 only, unverified in
-//! 5.63. Nothing here was compared with the running game.
+//! 5.63 code of every case (dispatch tables `1403d5f0c` and `1403d5d10`, types 1 to 248), and
+//! so were the callbacks that place the kinds of types 213, 218, 222, 227, 229, 231, 233 and 235
+//! (`1403f38f0` to `1403f4330`). Where the shoes of types 225 and 232 hold their guns, and the
+//! helpers `EmitPunchParticles_*`, are 5.43 only, unverified in 5.63. Nothing here was compared
+//! with the running game.
 use crate::{
     avatar::Player,
     emotes::Rand,
@@ -26,6 +27,7 @@ const FACE: usize = 4;
 const HAND: usize = 5;
 const BACK: usize = 6;
 const HAIR: usize = 7;
+const CHEST: usize = 8;
 
 const MUSIC: u8 = 18;
 const HONOR_GUARD: u8 = 85;
@@ -613,6 +615,21 @@ fn special(p: &mut Punch, kind: u8, items: &ItemDatabase) {
             let size = (1. + 0.1 * (p.state.streak / 2000.).floor()).min(1.9);
             let emit = Emit { scale: size, ..p.aimed(0x219, p.feet(p.body, -4., -16.), 0.) };
             p.out.push(emit);
+        }
+        175 if p.player.looks()[CHEST] == crate::custom_items::DRAGON_CHARM => {
+            // The dragon beside the wearer breathes, 5.63 1403c4eb3. The frames are 5.43 only.
+            let at = p.body.at(6., -40.);
+            let frames = match p.player.custom.dragon.current {
+                index @ 0..=2 => [index, 2],
+                _ => [0; 2],
+            };
+            let emit = Emit { frames: Some(frames), ..p.aimed(0x215, at, bearing(at, p.target)) };
+            p.out.push(emit);
+        }
+        // The hat squirts until the punch ends, `UpdatePunch` 1403e8995.
+        179 => {
+            let angle = f32::from(p.left());
+            p.state.lasting = Some(Emit { angle, scale: p.scale[0], ..Emit::new(0x235, p.body.at(0., 0.)) });
         }
         // A second emitter that belongs to the hand item.
         180 | 203 => {
