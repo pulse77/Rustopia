@@ -3353,6 +3353,9 @@ impl Session {
         for puff in reply.puffs {
             show_puff(&mut self.avatars.effects, puff, 0);
         }
+        for emit in reply.emits {
+            self.avatars.v2.add(emit);
+        }
         for (file, at) in reply.sounds {
             self.play_at(file, at);
         }
@@ -3378,8 +3381,12 @@ impl Session {
         self.card_battle_reply(reply, now);
         Ok(())
     }
-    /// The reply's emitters need 5.63's `AddEmitter` particles, which are not ported.
     fn card_battle_reply(&mut self, reply: crate::card_battle::Reply, now: Duration) {
+        for emitter in &reply.emitters {
+            if let Some(items) = &self.items {
+                emitter.show(&mut self.avatars.v2, items);
+            }
+        }
         for (file, at) in reply.sounds {
             self.play_at(file, at);
         }
