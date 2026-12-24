@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: MIT
+//! Punches of clothes and pets with a class of their own that `own_punches` does not have: what
+//! `OnPunchStart` and `UpdatePunch` of the class send out. What they leave on the tile is in
+//! `item_hits`.
+//!
+//! Everything here is 5.43 only, unverified in 5.63; each item names the 5.43 function it was
+//! read from. The poses of the arms are not in here, and neither are the Eye of Balor (11720),
+//! Neurovision (11882, 11884) and the Crimson Thief Mask (13116): their emitters start at
+//! constants of the program that were not read. Nothing here was compared with the running game.
+use crate::{
+    avatar::Player,
+    emotes::Rand,
+    own_punches::Voice,
+    particle_v2::Emit,
+    punch_effects::Body,
+};
+
+const SHIRT: usize = 1;
+const PANTS: usize = 2;
+const SHOES: usize = 3;
+
+pub const SPACE_ROVER: u8 = 238;
+pub const MATRIX_VISOR: u8 = 239;
+pub const SANTAS_SACK: u8 = 240;
+
+/// `ITEM_ID_IOTM_GROW_BUMBLE_BOT`, shoes that lift their wearer, and the trousers and the shirt
+/// that do away with it.
+const BUMBLE_BOT: u16 = 7384;
+const LOW_PANTS: u16 = 3464;
+const STEALTH_DEVICE: u16 = 10048;
+
+/// The slot and the item of a punch type, if this file has it.
+fn puncher(kind: u8, looks: &[u16; 9]) -> Option<u16> {
+    let (slot, items): (usize, &[u16]) = match kind {
+        SPACE_ROVER => (5, &[10996]),
+        MATRIX_VISOR => (4, &[11384]),
+        SANTAS_SACK => (6, &[11458]),
+        241 => (0, &[11814, 12302, 13324]),
+        243 => (2, &[11704, 11706, 12392]),
+        245 => (4, &[11562, 11768]),
+        248 => (8, &[11818, 12000, 12240, 12564]),
+        _ => return None,
+    };
+    Some(looks[slot]).filter(|id| items.contains(id))
+}
+
+/// The sound the class plays instead of the ordinary punch, where `own_punches::voice` has none.
+pub fn voice(kind: u8, looks: &[u16; 9]) -> Option<Voice> {
+    match puncher(kind, looks)? {
+        id @ 11458 => Some(Voice::Item(id)),
+        10996 | 11562 => Some(Voice::File("audio/laser.wav")),
+        11768 => Some(Voice::File("audio/click_8bit.wav")),
+        _ => None,
+    }
+}
+
+/// What a player's punches remember between updates.
+#[derive(Clone, Debug, Default)]
+pub struct State {
+    /// `m_punchCount`.
+    count: i32,
+    /// The time of the running punch at the last update.
+    elapsed: Option<f32>,
+    /// `cardId` of the Rabbit Top Hat.
+    card: i32,
+    /// Old Mate Ricky punches with one hand and then with the other.
+    right: bool,
+    /// Where the wearer stood when the punch began.
+    origin: [f32; 2],
+    rand: Rand,
+}
+
+/// One frame of a player. A held emitter that is not asked for again stops, as `OnPunchStop`
+/// and `SwitchOffClothingParticles` make it.
+pub fn update(player: &mut Player) {
+    let punch = player.pose.interaction.as_ref().filter(|a| !a.build && a.begun);
+    let punch = punch.map(|a| (a.weapon.kind, a.target, a.elapsed));
+    let before = std::mem::replace(&mut player.clothing_punches.elapsed, punch.map(|p| p.2));
+    let Some((kind, target, elapsed)) = punch else { return };
+    let begins = before.is_none_or(|before| elapsed < before);
+    if begins {
+        let state = &mut player.clothing_punches;
+        state.count = state.count.wrapping_add(1) & i32::MAX;
+    }
+    if player.invisible || player.dead || player.extra.disguise != 0 {
+        return;
+    }
+    let Some(item) = puncher(kind, &player.looks()) else { return };
+    if begins {
+        let mut state = std::mem::take(&mut player.clothing_punches);
+        let body = Body::of(player);
+        state.origin = [body.middle, body.bottom];
+        for emit in start(player, item, target, &mut state) {
+            let emit = finish(player, emit);
+            player.v2.emit(emit);
+        }
+        player.clothing_punches = state;
+    }
+    if let Some(emit) = lasting(player, item, target) {
+        let emit = finish(player, emit);
+        player.v2.hold(u32::from(item) * 16, emit);
+    }
+}
+
+/// What every emitter of an avatar carries.
+fn finish(player: &Player, emit: Emit) -> Emit {
+    let scale = crate::area_items::scale(player)[0];
+    Emit { net_id: player.net_id, facing_left: player.facing_left, scale, ..emit }
+}
+
+/// `MatrixVisorRenderObject::GetFireSpotOffset`, from the feet. `GetClotingAvatarOffset`, which
+/// a few other clothes set, is not in it.
+fn visor(player: &Player) -> [f32; 2] {
+    let [sx, sy] = crate::area_items::scale(player);
+    let worn = player.looks();
+    let y = match (worn[PANTS], worn[SHOES]) {
+        (pants, BUMBLE_BOT) if pants != LOW_PANTS => -33.,
+        (6294, _) if !player.extra.seat.sitting => -27. - 3. * sy,
+        _ => -27.,
+    };
+    [Body::of(player).dir * 4. * sx, y * sy]
+}
+/// The Pineapple Warrior Charm's spirit, 5.43 1407ae490. It swells by a twentieth, which is
+/// left out.
+fn spirit(player: &Player) -> [f32; 2] {
+    let [sx, sy] = crate::area_items::scale(player);
+    let seat = if player.extra.seat.sitting { [-4., 4.] } else { [0.; 2] };
+    [Body::of(player).dir * 16. * sx * 1.25 + seat[0], -40. * sy + seat[1]]
+}
+/// The middle of the tile a point is on (`Tile::GetCenterInWorldCoordinates`).
+fn tile(at: [f32; 2]) -> [f32; 2] {
+    at.map(|v| (v / 32.).floor() * 32. + 16.)
+}
+
+/// What the start of the punch sends out once.
+fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec<Emit> {
+    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (worn, sitting) = (player.looks(), player.extra.seat.sitting);
+    let feet = [body.middle, body.bottom];
+    let at = |x: f32, y: f32| body.at(x * sx, y * sy);
+    let aimed = |kind: u32, at: [f32; 2]| Emit { target, ..Emit::new(kind, at) };
+    match item {
+        // 1407f1580.
+        11384 => {
+            let [x, y] = visor(player);
+            vec![aimed(0x400, [feet[0] + x, feet[1] + y])]
+        }
+        // 140715e40. The sack hangs behind someone looking left only by this offset.
+        11458 => {
+            let aside = if player.facing_left { 18. * sx } else { 0. };
+            let up = state.rand.float(-12., -7.) - if sitting { 10. } else { 0. };
+            vec![Emit {
+                angle: f32::from(player.facing_left),
+                frames: Some([state.count % 3 + 6, 7]),
+                ..aimed(0x407, [feet[0] + aside, feet[1] + up * sy])
+            }]
+        }
+        // 1409c97a0; the muzzle is in `lasting`.
+        11562 if player.pet.item != 0 => {
+            let (pet, offset) = blood_dragon(player);
+            vec![Emit { offset, ..aimed(0x440, pet) }]
+        }
+        // MysticWolfRenderObject::State::ActivatePunchParticles 1407d29a0. The leap of the wolf
+        // and the sparkles that follow it are not recovered.
+        11704 | 11706 if player.pet.item != 0 => {
+            let pet = player.pet.pos;
+            vec![Emit {
+                offset: [0., 16.],
+                angle: f32::from(target[0] < pet[0]),
+                variant: i32::from(item == 11706),
+                ..Emit::new(0x484, [pet[0], pet[1] - 16.])
+            }]
+        }
+        // 14095b8e0.
+        11768 => vec![aimed(0x497, at(0., -28.))],
+        // 14078a4b0: the four suits in turn.
+        11814 => {
+            let variant = state.card;
+            state.card = (state.card + 1) % 4;
+            vec![Emit { variant, ..aimed(0x492, at(0., -40.)) }]
+        }
+        // 14078b200 and State::UpdateState 1407af3b0: spring, summer, autumn, winter.
+        11818 => {
+            let season = Some(player.custom.scarf[1]).filter(|s| *s < 4).unwrap_or(0);
+            vec![Emit { variant: 0x12 + season as i32, ..aimed(0x49a + 5 * season, feet) }]
+        }
+        // 140789c70.
+        12000 => vec![Emit { offset: spirit(player), angle: body.dir, ..aimed(0x4d5, feet) }],
+        // 1407f06d0: the glare and the lightning.
+        12302 => {
+            let emit = Emit { offset: [0., -42. * sy], angle: body.dir, ..aimed(0x525, feet) };
+            vec![emit, Emit { kind: 0x524, ..emit }]
+        }
+        // 1407f3530.
+        12392 if !sitting => {
+            state.right = !state.right;
+            let [x, y] = if state.right { [2., -22.] } else { [20., -32.] };
+            let mut all = vec![aimed(0x54a, at(12., -24.))];
+            if worn[SHIRT] != STEALTH_DEVICE {
+                all.push(Emit { angle: body.dir, ..Emit::new(0x549, at(x, y)) });
+            }
+            all
+        }
+        // 14087a0b0.
+        12564 => {
+            let lifted = worn[SHOES] == BUMBLE_BOT
+                && worn[PANTS] != LOW_PANTS
+                && worn[SHIRT] != STEALTH_DEVICE
+                && !sitting;
+            let frames = Some([state.count % 4 + 21, 17]);
+            let from = at(6., if lifted { -20. } else { -14. });
+            vec![Emit { target: tile(target), frames, ..Emit::new(0x550, from) }]
+        }
+        // 1406b9170: from the other shoulder, 14 pixels ahead of the usual one.
+        13324 => {
+            let [x, y] = body.hand(player.pose.angles[0], 6., 4.);
+            vec![Emit { single: true, ..aimed(0x636, [x + 14. * body.dir, y]) }]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The pet's middle, and its mouth from there: 20 ahead and 2 up.
+fn blood_dragon(player: &Player) -> ([f32; 2], [f32; 2]) {
+    let [x, y] = player.pet.pos;
+    ([x, y - 16.], [if player.pet.left { -20. } else { 20. }, -2.])
+}
+
+/// The emitter that runs for as long as the punch does.
+fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Option<Emit> {
+    let body = Body::of(player);
+    let feet = [body.middle, body.bottom];
+    Some(match item {
+        // TinyTechnodrome 1407047d0 and 140735520: the pet's laser, set again on every frame.
+        10996 if player.pet.item != 0 => {
+            let pet = &player.pet;
+            let ([x, y], still) = (pet.mouth(), pet.vel == [0.; 2]);
+            // `GetPunchPosition` puts it behind the mouth, except for a resting pet that looks
+            // away from its owner.
+            let back = if pet.left && !(still && pet.pos[0] < body.middle) { 12. } else { -12. };
+            Emit { target, ..Emit::new(0x3fe, [x + back + pet.vel[0], y - 12. + pet.vel[1]]) }
+        }
+        11384 => Emit { offset: visor(player), ..Emit::new(0x3ff, feet) },
+        11562 if player.pet.item != 0 => {
+            let (pet, offset) = blood_dragon(player);
+            Emit { offset, ..Emit::new(0x43f, pet) }
+        }
+        12000 => Emit { offset: spirit(player), angle: body.dir, ..Emit::new(0x4d8, feet) },
+        // OceanAura 1407f3290: it stays where the punch began.
+        12240 => {
+            let [x, y] = player.clothing_punches.origin;
+            Emit { target: tile(target), ..Emit::new(0x513, [x, y - 16.]) }
+        }
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+#[path = "clothing_punches_tests.rs"]
+mod tests;

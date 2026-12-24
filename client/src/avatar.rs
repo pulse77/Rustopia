@@ -100,6 +100,7 @@ pub struct Player {
     /// Emitters of the newer effects system this avatar asks for.
     pub v2: crate::particle_v2::Outbox,
     pub emitters: crate::class_emitters::Emitters,
+    pub clothing_punches: crate::clothing_punches::State,
     /// What its punches remember for their emitters.
     pub punches: crate::punch_emitters::State,
     /// The emitters of the item in its hand.
@@ -585,6 +586,7 @@ impl Player {
             gear: Default::default(),
             v2: Default::default(),
             emitters: Default::default(),
+            clothing_punches: Default::default(),
             punches: Default::default(),
             hand_emitters: Default::default(),
             body: Default::default(),
@@ -772,6 +774,7 @@ impl Player {
     pub fn respawned(&mut self) {
         self.dead = false;
         self.extra.just_respawned = true;
+        self.emitters.respawn();
         self.air_jump = false;
         self.pose.respawned();
         self.hurt_flash = 0.;
@@ -1798,6 +1801,7 @@ impl Player {
         self.gear.update(&wearer, dt);
         let body = crate::class_emitters::Body::of(self, self.jump_wings & 0x400_0000 != 0);
         self.emitters.update(&body, dt, &mut self.v2);
+        crate::clothing_punches::update(self);
         let mut gear = std::mem::take(&mut self.gear);
         crate::small_gaps::haze(self, dt, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
         let mut launch = std::mem::take(&mut self.launch);
