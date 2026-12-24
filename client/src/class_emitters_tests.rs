@@ -296,3 +296,34 @@ fn a_player_asks_for_the_emitters_of_what_it_wears() {
     player.state[0] |= 1 << 16;
     assert!(once(&Body::of(&player, false)).is_empty());
 }
+
+#[test]
+fn crowns_and_stages_wait_for_their_pose() {
+    let mut crown = wearing(HAT, 13580);
+    assert!(once(&crown).is_empty());
+    crown.wearer.motion.punching = true;
+    assert_eq!(kinds(&once(&crown)), [0x67c, 0x67d]);
+    let mut stage = wearing(SHOES, 11532);
+    stage.wearer.motion.dancing = true;
+    let asks = once(&stage);
+    assert_eq!(kinds(&asks), [0x426, 0x427]);
+    assert!(asks.iter().all(|a| a.emit.offset == [-2., 8.]));
+}
+
+#[test]
+fn the_glow_of_pure_being_makes_way_for_other_auras() {
+    let mut body = wearing(PANTS, 10914);
+    assert_eq!(kinds(&once(&body)), [0x2f8]);
+    body.wearer.worn[BACK] = 5020;
+    assert_eq!(kinds(&once(&body)), [0x10]);
+}
+
+#[test]
+fn an_air_jump_sends_the_second_burst_of_one_pair_of_quartz_wings_only() {
+    for (id, bursts) in [(11660, 1), (11662, 2)] {
+        let body = Body { winged: true, ..wearing(BACK, id) };
+        let mut state = emitters();
+        state.jump();
+        assert_eq!(state.ask(&body, FRAME).iter().filter(|a| a.emit.kind == 0x45b).count(), bursts, "{id}");
+    }
+}
