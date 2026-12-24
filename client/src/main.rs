@@ -33,6 +33,7 @@ mod hazards;
 mod interaction;
 mod interaction_effects;
 mod inventory;
+mod item_hits;
 mod items;
 mod jammers;
 mod links;

@@ -2929,6 +2929,16 @@ impl Session {
             return;
         }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
+        let own = crate::item_hits::shown(player, items, struck, broken, &mut crate::emotes::Rand::default());
+        for (recipe, emit) in own.emits {
+            self.avatars.v2.add_recipe(&recipe, emit);
+        }
+        for s in own.older {
+            self.avatars.effects.show_older(s);
+        }
+        if own.alone {
+            return;
+        }
         let (by, from) = (crate::weapon_feedback::Hitter::of(player), player.position);
         if !broken {
             for emit in crate::hand_emitters::hit(player, struck.at) {
