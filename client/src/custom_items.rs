@@ -382,7 +382,7 @@ impl Default for Fist {
 /// The dragon beside the wearer: 0 sunny, 1 sunset, 2 night.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dragon {
-    current: i32,
+    pub current: i32,
     /// The dragon that is fading in, or -1.
     next: i32,
     total: f32,

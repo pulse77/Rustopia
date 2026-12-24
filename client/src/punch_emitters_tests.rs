@@ -236,3 +236,25 @@ fn every_type_sends_finite_emitters_the_engine_knows() {
         }
     }
 }
+
+#[test]
+fn the_dragon_beside_the_wearer_breathes() {
+    let mut p = punching(175, false, &[(CHEST, crate::custom_items::DRAGON_CHARM)]);
+    for (dragon, frames) in [(-1, [0, 0]), (0, [0, 2]), (2, [2, 2]), (9, [0, 0])] {
+        p.custom.dragon.current = dragon;
+        let sent = start(&mut p);
+        assert_eq!((kinds(&sent), sent[0].frames), (vec![0x215], Some(frames)));
+        assert!(close(sent[0].at, [1006., 460.]));
+    }
+    assert!(start(&mut punching(175, false, &[])).is_empty());
+}
+
+#[test]
+fn the_water_gun_hat_squirts_until_the_punch_ends() {
+    let mut p = punching(179, true, &[]);
+    assert!(start(&mut p).is_empty());
+    let held = frame(&mut p, 0.01);
+    assert_eq!((held[0].0, held[0].1.kind, held[0].1.angle), (SLOT, 0x235, 1.));
+    p.pose.interaction = None;
+    assert!(frame(&mut p, 0.01).is_empty());
+}
