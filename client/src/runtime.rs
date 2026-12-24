@@ -4195,6 +4195,7 @@ fn draw(
                 for name in fixed.chain(titles.iter().map(String::as_str)) {
                     client.resources.load_art(name, &media.assets, &media.cache);
                 }
+                client.world_renderer.load_effects(&connection.session.avatars.v2, &media.assets, &media.cache);
                 let size = [frame.canvas.width, frame.canvas.height];
                 client.console.resize(&client.resources, &client.selector.log, size);
                 let camera = client.world_renderer.draw_with_hud(

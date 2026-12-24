@@ -1943,16 +1943,14 @@ impl Session {
         if name == b"OnItemEffect" {
             return self.item_effect(&slots);
         }
-        // The call itself stays stored; kinds 1 to 5 are the Balloon Warz splashes.
+        // The call itself stays stored.
         if name == b"OnParticleEffectV2"
             && self.state == State::WorldLoaded
             && let Some(Variant::Vec2(at)) = slots[2]
         {
             let float = |i: usize| if let Some(Variant::Float(v)) = slots[i] { v } else { 0. };
             let (kind, angle, loud) = (variant_u32(&slots[1]) as i32, float(3), float(4) != 0.);
-            if let Some(file) = self.avatars.balloon_warz.splash(kind, at, angle, loud) {
-                queue_at(&mut self.positioned_sounds, file, at);
-            } else if kind > 5 {
+            if kind > 0 {
                 self.avatars.v2.add(crate::particle_v2::Emit { angle, sound: loud, ..crate::particle_v2::Emit::new(kind as u32, at) });
             }
         }
@@ -3636,7 +3634,7 @@ impl Session {
                 crate::balloon_warz::Wearer::new(p, tea)
             })
             .collect();
-        self.avatars.balloon_warz.advance(dt, &wearers);
+        self.avatars.balloon_warz.advance(&mut self.avatars.v2, &wearers);
         let effects = &mut self.avatars.v2;
         for (id, player) in &mut self.avatars.actors {
             effects.collect(*id, &mut player.v2);
