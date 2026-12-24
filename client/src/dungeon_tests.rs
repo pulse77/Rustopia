@@ -73,7 +73,8 @@ fn events_are_read_and_cut_ones_refused() {
     b.extend([1, 6, 255, 3, 1, 10, 0, 20, 0]);
     b.extend([2, 6, 7]);
     b.extend([1, 1, 2, 3]);
-    b.extend([1, 1, 30, 0, 40, 0]);
+    // Six bytes: 140abb0b0 reads the place from the third on; the second is padding.
+    b.extend([1, 1, 0xcc, 30, 0, 40, 0]);
     b.extend([1, 6, 0, 1, 0, 2, 0, 4, 5]);
     let read = Events::read(&b).unwrap();
     assert_eq!(read, Events {

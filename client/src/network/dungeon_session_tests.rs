@@ -166,6 +166,9 @@ fn pressed_panels_answer() {
     let text = Variant::String(b"Ada\nTEST\nhello".to_vec());
     s.callback_for(-1, call("OnSDBroadcast", &[text, Variant::UInt(5)])).unwrap();
     assert!(s.dialog.is_some());
+    // An opening dialog reports itself with the player's icon, and nothing else.
+    let opened = drain(&mut s);
+    assert_eq!(opened, [icon_state_packet(1, 2)]);
     s.party_click(7);
     s.options.server_proto = 1;
     s.dungeon_click(Click::Backpack);
