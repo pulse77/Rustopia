@@ -420,7 +420,7 @@ pub struct State {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Seasons {
     aura: u32,
-    particle: u32,
+    pub(crate) particle: u32,
     /// Seconds of punching, up to 2.
     ticker: f32,
 }

@@ -1531,11 +1531,65 @@ fn npcs_arrive_take_punches_and_kill() {
     assert_eq!(s.avatars.effects.native.iter().count(), 4);
     s.receive(&npc(1, 0, 3, center, 0), Duration::ZERO).unwrap();
     assert!(npcs(&s).0.is_empty() && s.punch_npc(center).is_none());
+    // Type 21 takes its name from the server's list and asks for the item it shows.
+    let mut names = slots("OnSetNpcXMLIndexes");
+    names[1] = Some(Variant::String(b"Chest|HiddenObject".to_vec()));
+    s.callback_for(-1, names).unwrap();
+    let revision = s.scene_revision;
+    let mut hidden = npc(2, crate::npcs::XML, 5, center, 98);
+    hidden[48..52].copy_from_slice(&2i32.to_le_bytes());
+    s.receive(&hidden, Duration::ZERO).unwrap();
+    assert_eq!(npcs(&s).items().collect::<Vec<_>>(), [98]);
+    assert_eq!(s.scene_revision, revision + 1);
+    s.receive(&npc(1, 0, 5, center, 0), Duration::ZERO).unwrap();
     // A blast on the avatar asks for a respawn without naming a tile.
     s.receive(&npc(2, 8, 4, center, 0), Duration::ZERO).unwrap();
     s.tick_npcs_and_particles(0.01);
     let player = s.avatars.local().unwrap();
     assert!(player.dead && player.npc_death && player.contact_death.is_none());
+}
+
+/// Game packet 34 event 5 for player `target`.
+fn player_effect(kind: u8, amount: u8, target: i32) -> Vec<u8> {
+    let mut p = update(34, &[]);
+    p[5..8].copy_from_slice(&[kind, amount, 5]);
+    p[48..52].copy_from_slice(&target.to_le_bytes());
+    p
+}
+
+#[test]
+fn pow_stones_kill_only_the_local_avatar_while_it_burps() {
+    // 5.63 1405504e2 to 14055055a: kind 1 on render action 0x1a.
+    let mut s = modern();
+    let state = |s: &Session| s.avatars.local().map(|p| (p.dead, p.npc_death)).unwrap();
+    s.receive(&player_effect(1, 0, 1), Duration::ZERO).unwrap();
+    assert_eq!(state(&s), (false, false), "not burping");
+    s.receive(&player_effect(0, 1, 1), Duration::ZERO).unwrap();
+    s.receive(&player_effect(1, 0, 9), Duration::ZERO).unwrap();
+    assert_eq!(state(&s), (false, false), "somebody else's stones");
+    s.receive(&player_effect(1, 0, 1), Duration::ZERO).unwrap();
+    assert_eq!(state(&s), (true, true));
+    assert!(s.avatars.local().unwrap().contact_death.is_none());
+}
+
+#[test]
+fn neutron_gun_punches_reach_the_server_on_empty_tiles() {
+    // 5.63 14057d49b: hand item 3716 is the exception to the rule for empty tiles.
+    // The bare hand does reach a tile that holds something.
+    for (hand, block, sent) in [(0, 0, false), (0, 1, true), (3716, 0, true)] {
+        let mut s = modern();
+        s.inventory.stacks.insert(18, crate::inventory::Stack { amount: 1, flags: 0 });
+        assert!(s.inventory.select(18));
+        let start = s.avatars.local().unwrap().position;
+        let tile = [(start[0] / 32.) as i32 + 1, (start[1] / 32.) as i32];
+        let world = s.world.as_mut().unwrap();
+        let i = crate::interaction::index(world, tile).unwrap();
+        (world.tiles[i].foreground, world.tiles[i].background) = (block, 0);
+        let player = s.avatars.local_mut().unwrap();
+        (player.clothing[5], player.clothing[6]) = (hand, 3714);
+        s.edit_tile(tile).unwrap();
+        assert_eq!(s.take_outgoing().is_some(), sent, "hand item {hand}, block {block}");
+    }
 }
 
 #[test]

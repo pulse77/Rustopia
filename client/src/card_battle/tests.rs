@@ -274,3 +274,14 @@ fn only_a_turn_dialog_gets_a_clock() {
     }
     assert!(open(&DIALOG.replace("action|0", "action|x")).1.is_some());
 }
+
+#[test]
+fn a_card_shows_its_own_cell() {
+    let (_, mut items, _) = crate::avatar::tests::scene();
+    (items.records[1].texture_x, items.records[1].texture_y) = (3, 7);
+    let card = |item| Emitter { kind: 0x169, at: [0.; 2], item };
+    assert_eq!(card(Some(1)).cell(&items), Some([3, 7]));
+    for item in [None, Some(-1), Some(99_999)] {
+        assert_eq!(card(item).cell(&items), None);
+    }
+}

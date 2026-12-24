@@ -1145,6 +1145,9 @@ pub struct WorldRenderer {
     pub(crate) fish: crate::fish_tank::FishTanks,
     pub(crate) darkness: crate::darkness::Darkness,
     pub(crate) machines: crate::tile_machines::Machines,
+    pub(crate) emitters: crate::tile_emitters::Emitters,
+    /// Blocks whose effects come from the installed game's XML files.
+    pub(crate) tile_files: crate::tile_files::TileFiles,
     pub(crate) extras: crate::tile_extras_view::Extras,
     /// Captions of the tile underfoot and of those just left.
     captions: crate::tile_info::Fading<tile_prompt::Prompt>,
@@ -1832,6 +1835,8 @@ impl WorldRenderer {
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
             .chain(crate::tile_figures::ASSETS)
+            .chain(crate::tile_emitters::ASSETS)
+            .chain(crate::tile_files::ASSETS)
             .chain(crate::furniture::ASSETS)
             .chain(crate::clothing_effects::ASSETS)
             .chain(crate::weapon_feedback::ASSETS)
@@ -1847,6 +1852,7 @@ impl WorldRenderer {
             .chain(crate::tile_extras_view::sheets(world))
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
+            .chain(crate::npc_renderers::sheets())
         {
             if self.textures.contains_key(name) {
                 continue;
@@ -1928,6 +1934,11 @@ impl WorldRenderer {
         // NPCs and leaf bombs draw from item sheets the world itself may not use.
         for id in crate::npcs::ITEMS.into_iter().chain(crate::particles::ITEMS) {
             if (id as usize) < db.records.len() {
+                let _ = load_once(id);
+            }
+        }
+        for id in world.serialization.iter().flat_map(|info| info.npcs.items()) {
+            if usize::from(id) < db.records.len() {
                 let _ = load_once(id);
             }
         }
@@ -2320,6 +2331,9 @@ impl WorldRenderer {
                         // DrawTile adds m_sinPulse to wavy tiles (5.63 `14045f52d`).
                         let [tx, ty] = if matches!(item.visual_effect, 9 | 10) {
                             [x + wave[0], y + wave[1]]
+                        } else if !background && !shadow {
+                            let [dx, dy] = self.emitters.shake(i);
+                            [x + dx * camera.zoom, y + dy * camera.zoom]
                         } else {
                             [x, y]
                         };
@@ -2795,6 +2809,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             info.npcs.draw(c, &self.textures, &camera, db, face, players.visual_time);
         }
+        crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, false);
         players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Behind);
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
@@ -2818,6 +2833,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             player.pet.draw(c, &self.textures, &camera, player, db, face, players.visual_time);
         }
+        crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, true);
         pets(c, crate::pet_battle::Pass::Front);
         // 5.63 DrawTiles(1) (`140467fb0`, OnRender `14046df25`) after the avatars: flag-0x2000
         // and effect 26 foregrounds, in front of players.
@@ -3103,6 +3119,10 @@ impl WorldRenderer {
             crate::battle::draw_clock(c, res, players, panel);
             crate::battle::draw_scores(c, res, players, panel);
             crate::pet_battle::draw_hud(c, res, &camera, players, panel);
+            if crate::dungeon::is_dungeon(world) {
+                crate::dungeon_view::draw_hud(c, res, &self.textures, players, db, now);
+            }
+            players.party.draw(c, res, now);
         }
         // A pet battle takes over the quick slots.
         let fighting = players.pet_battle().is_some();

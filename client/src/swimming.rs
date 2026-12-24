@@ -30,21 +30,24 @@ const BACK: usize = 6;
 const HAIR: usize = 7;
 const NECK: usize = 8;
 
+/// Whether the clothes slide as on ice, and whether they prevent all sliding.
+pub fn traction(items: &crate::items::ItemDatabase, worn: &[u16; 9]) -> (bool, bool) {
+    let any = |kind| worn.iter().any(|&id| items.records.get(id as usize).is_some_and(|i| i.traction == kind));
+    // 5.62 140b06b40 adds the coat, the penguin, the chucks and the catalog's own traction byte.
+    let slick = (worn[SHIRT] == 7408 && worn[HAT] == 7410)
+        || worn[NECK] == 8374
+        || worn[SHIRT] == 9078
+        || matches!(worn[FEET], 10404 | 14076)
+        || any(1);
+    (slick, worn[FEET] == 5418 || any(2))
+}
+
 impl Footing {
     /// Windows 140242268: both flags last until the next landing, so they also apply in the air.
     pub fn land(&mut self, tile: &crate::world::Tile, items: &crate::items::ItemDatabase, worn: &[u16; 9]) {
         let action = items.records.get(tile.foreground as usize).map_or(0, |i| i.action);
-        let traction = |kind| worn.iter().any(|&id| items.records.get(id as usize).is_some_and(|i| i.traction == kind));
-        // 5.62 140b06b40 adds the coat, the penguin, the chucks and the catalog's own traction byte.
-        self.slick = (action == 29
-            || tile.foreground == 5602
-            || (worn[SHIRT] == 7408 && worn[HAT] == 7410)
-            || worn[NECK] == 8374
-            || worn[SHIRT] == 9078
-            || matches!(worn[FEET], 10404 | 14076)
-            || traction(1))
-            && worn[FEET] != 5418
-            && !traction(2);
+        let (slick, grip) = traction(items, worn);
+        self.slick = (action == 29 || tile.foreground == 5602 || slick) && !grip;
         self.sticky = action == 128;
     }
     /// Windows 14024b4bc, 5.63 14051c465 in ProcessTileWeAreOverLocalOrNot (14051bc90):

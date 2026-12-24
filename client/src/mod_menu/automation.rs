@@ -1,5 +1,6 @@
-//! Auto-harvest, auto-farm, the action recorder and tile search. They act only through the
-//! session's ordinary calls (`edit_tile`, `activate_tile`, `send_chat`) and route requests.
+//! Auto-harvest, the single-mode farms, the action recorder and tile search. They
+//! act only through the session's ordinary calls (`edit_tile`, `activate_tile`, `send_chat`)
+//! and route requests. The full farming cycle is in farm_cycle.rs.
 use super::settings::FarmMode;
 use crate::avatar::Input;
 use crate::items::ItemDatabase;
@@ -11,6 +12,8 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 pub const FIST: u16 = 18;
+/// Attempts on a tile before a farm leaves it alone.
+pub const ATTEMPT_LIMIT: u32 = 40;
 
 /// The avatar can reach `tile` with the given reach beyond its collision box.
 pub fn in_reach(position: [f32; 2], size: [f32; 2], tile: [i32; 2], reach: f32) -> bool {
@@ -22,7 +25,7 @@ pub fn in_reach(position: [f32; 2], size: [f32; 2], tile: [i32; 2], reach: f32) 
         || y >= position[1] + size[1] + reach)
 }
 
-fn distance(position: [f32; 2], tile: [i32; 2]) -> f32 {
+pub fn distance(position: [f32; 2], tile: [i32; 2]) -> f32 {
     (tile[0] as f32 * 32. + 16. - position[0]).hypot(tile[1] as f32 * 32. + 16. - position[1])
 }
 
@@ -53,6 +56,7 @@ pub struct Automation {
     pub status: String,
     pub area: Option<[i32; 4]>,
     pub farm_item: Option<u16>,
+    pub cycle: super::farm_cycle::Cycle,
     attempts: std::collections::HashMap<[i32; 2], u32>,
 }
 
@@ -60,6 +64,12 @@ impl Automation {
     pub fn reset_farm(&mut self) {
         self.farm_item = None;
         self.attempts.clear();
+        self.cycle.restart();
+    }
+    pub fn left_world(&mut self) {
+        self.area = None;
+        self.reset_farm();
+        self.cycle.left_world();
     }
     /// One automation step. Returns a route request when the next job is out of reach.
     pub fn tick(&mut self, connection: &mut Connection, harvest: bool, farm: Option<(FarmMode, bool)>, routing: bool) -> Option<Request> {
@@ -115,6 +125,8 @@ impl Automation {
                                 && items.records.get(id as usize).is_some_and(|i| i.action != 3)
                         }
                         FarmMode::Place => tile.foreground == 0,
+                        // Runs in farm_cycle.rs.
+                        FarmMode::Cycle => false,
                         FarmMode::Plant => {
                             tile.foreground == 0
                                 && y + 1 < world.height as i32
@@ -125,7 +137,7 @@ impl Automation {
                         }
                     };
                     // Give up on a tile the server keeps refusing.
-                    if wanted && self.attempts.get(&[x, y]).copied().unwrap_or(0) < 40 {
+                    if wanted && self.attempts.get(&[x, y]).copied().unwrap_or(0) < ATTEMPT_LIMIT {
                         candidates.push([x, y]);
                     }
                 }

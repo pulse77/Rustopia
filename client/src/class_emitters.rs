@@ -19,7 +19,8 @@ use crate::{
     clothing_particles::Wearer,
     emotes::Rand,
     particle_v2::{
-        ADDITIVE, Birth, Curve, Emit, EmitterVars, Field, Outbox, PREMULTIPLIED, ParticleFn, ParticleSettings, Recipe,
+        Birth, Curve, Emit, EmitterVars, Field, Outbox, ParticleSettings, Recipe,
+        settings::{ADDITIVE, PREMULTIPLIED, ParticleFn},
     },
 };
 use std::{

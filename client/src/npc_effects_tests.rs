@@ -76,3 +76,34 @@ fn being_sick_sprays_ahead_with_or_without_the_face() {
     assert!((118..=121).contains(&sprayed.len()));
     assert_eq!(pose.mood.kind, 0);
 }
+
+#[test]
+fn turkeys_and_tricksters_leave_feathers_and_smoke() {
+    use crate::npcs::{Fields, Npc, PINATA};
+    let fields = |kind, id| Fields { kind, id, pos: [100., 60.], dest: [0.; 2], a: 0, b: 0, speed: 0. };
+    let happens = |event, id| Event { event, npc: fields(0, id) };
+    let mut npcs = NpcList::default();
+    npcs.0 = [(TURKEY, 1), (MINION, 2), (TRICKSTER, 3), (PINATA, 4)]
+        .map(|(kind, id)| Npc { kind, id, ..Npc::default() })
+        .to_vec();
+    let kinds = |event: u8, id: u8, local: Option<&Player>| -> Vec<u32> {
+        emitters(&happens(event, id), &npcs, local).iter().map(|e| e.kind).collect()
+    };
+    for id in [1, 2] {
+        assert_eq!(kinds(7, id, None), [0x80]);
+        assert_eq!(kinds(9, id, None), [0x80]);
+    }
+    assert_eq!(kinds(7, 3, None), [0xb2, 0xdf]);
+    assert!(kinds(7, 4, None).is_empty() && kinds(9, 3, None).is_empty() && kinds(7, 77, None).is_empty());
+    assert_eq!(emitters(&happens(7, 1), &npcs, None), [Emit { angle: 5., ..Emit::new(0x80, [100., 60.]) }]);
+
+    // The sucker swallows a turkey that is close, and hides its steps.
+    let mut player = crate::avatar::tests::scene().2;
+    player.clothing = [0; 9];
+    (player.clothing[5], player.position) = (TURKEY_SUCKER, [80., 50.]);
+    assert_eq!(kinds(7, 1, Some(&player)), [0x80, 0x222, 0x223]);
+    player.position = [20., 50.];
+    assert_eq!(kinds(7, 1, Some(&player)), [0x80]);
+    player.extra.punch_type = SUCKER_PUNCH;
+    assert!(kinds(9, 1, Some(&player)).is_empty());
+}

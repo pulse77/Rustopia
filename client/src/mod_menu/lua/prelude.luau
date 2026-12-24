@@ -500,6 +500,18 @@ mods = {
 	farm_area = function(x1, y1, x2, y2, mode)
 		return act("farm", { x1 = x1, y1 = y1, x2 = x2, y2 = y2, mode = mode })
 	end,
+	farm_cycle = function(x1, y1, x2, y2, item, keep_seeds)
+		if keep_seeds then
+			local ok, reason = act("knob_set", { name = "KeepSeeds", value = keep_seeds })
+			if not ok then
+				return nil, reason
+			end
+		end
+		return act("farm", { x1 = x1, y1 = y1, x2 = x2, y2 = y2, mode = "Cycle", item = item })
+	end,
+	farm_status = function()
+		return read("mods", "farm")
+	end,
 	clear_farm = function()
 		return act("farm", { clear = true })
 	end,

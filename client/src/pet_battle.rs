@@ -6,6 +6,7 @@ use crate::{
     avatar::{Camera, Player, Players},
     emotes::Rand,
     items::ItemDatabase,
+    particle_v2::Emit,
     particles::toward,
     pets::{Owner, Pet, Puff},
     render::{Action, Canvas, Hit, Rect, Resources},
@@ -79,6 +80,8 @@ pub struct Def {
     pub anim: u8,
     pub shot: i32,
     pub hit: i32,
+    /// `PowerParticleV2`. `HitParticleV2` is in the file too, but the original never passes it on.
+    pub emitter: u32,
     pub sound: String,
     pub hit_sound: String,
     pub animation: Option<Animation>,
@@ -168,6 +171,7 @@ pub fn parse(xml: &str) -> Vec<Def> {
                 ),
                 shot: number("PowerParticle"),
                 hit: number("HitParticle"),
+                emitter: number("PowerParticleV2").max(0) as u32,
                 sound: text(body, "PowerSound"),
                 hit_sound: text(body, "PowerHitSound"),
                 animation: animation(body),
@@ -195,6 +199,7 @@ pub fn def(item: u16) -> Option<&'static Def> {
 #[derive(Debug, Default, PartialEq)]
 pub struct Reply {
     pub puffs: Vec<Puff>,
+    pub emits: Vec<Emit>,
     pub sounds: Vec<(&'static str, [f32; 2])>,
     /// `Some(None)` stops the music.
     pub music: Option<Option<&'static str>>,
@@ -218,6 +223,12 @@ impl Reply {
             35 | 233 => self.puff(kind, from, angle, 0.),
             _ if AIMED.contains(&kind) => self.puff(kind, from, angle, dx.hypot(dy)),
             _ => self.puff(kind, from, 0., 0.),
+        }
+    }
+    /// `LaunchPetParticleV2` (5.63 1409d1ec0): the emitter also learns where it is aimed.
+    fn launch_emitter(&mut self, kind: u32, from: [f32; 2], to: [f32; 2]) {
+        if kind != 0 {
+            self.emits.push(Emit { target: to, ..Emit::new(kind, from) });
         }
     }
     fn sound(&mut self, file: &'static str, at: [f32; 2]) {
@@ -272,6 +283,8 @@ struct Fighter {
     end: [f32; 2],
     aim: [f32; 2],
     shot: i32,
+    /// `m_projectileV2`. `m_hitProjectileV2` exists too, but every caller leaves it empty.
+    emitter: u32,
     hit_shot: i32,
     hit_sound: &'static str,
     punching: bool,
@@ -284,6 +297,7 @@ struct Move {
     to: [f32; 2],
     aim: [f32; 2],
     shot: i32,
+    emitter: u32,
     sound: &'static str,
     hit_shot: i32,
     hit_sound: &'static str,
@@ -300,6 +314,7 @@ impl Fighter {
             self.end[1] -= if self.pet.class() == 0x1e { 32. } else { 16. };
         }
         self.shot = 0;
+        self.emitter = 0;
         self.hit_shot = 0;
         self.hit_sound = "";
         self.pet.rotation = 0.;
@@ -311,6 +326,7 @@ impl Fighter {
         }
         self.aim = m.aim;
         self.shot = m.shot;
+        self.emitter = m.emitter;
         self.hit_shot = m.hit_shot;
         self.hit_sound = m.hit_sound;
         self.punching = false;
@@ -320,6 +336,7 @@ impl Fighter {
             act::CHARGE | act::SHOOT => {
                 self.pet.attack_time = self.timer;
                 reply.launch(self.shot, self.pet.mouth(), self.aim);
+                reply.launch_emitter(self.emitter, self.pet.mouth(), self.aim);
             }
             act::STREAM | act::LEAP => self.pet.attack_time = self.timer,
             act::SPLAT => {
@@ -327,6 +344,9 @@ impl Fighter {
                     let y = rand.float(pos[1] - 48., pos[1] + 16.);
                     let x = rand.float(pos[0] - 32., pos[0] + 32.);
                     reply.launch(self.shot, [pos[0], pos[1] - 8.], [x, y]);
+                    let y = rand.float(pos[1] - 48., pos[1] + 16.);
+                    let x = rand.float(pos[0] - 32., pos[0] + 32.);
+                    reply.launch_emitter(self.emitter, [pos[0], pos[1] - 8.], [x, y]);
                 }
             }
             act::DANCE => self.aim = self.end,
@@ -346,6 +366,7 @@ impl Fighter {
                 self.pet.attack_time = self.timer;
                 let mouth = self.pet.mouth();
                 reply.launch(self.shot, [mouth[0], mouth[1] - 384.], self.aim);
+                reply.launch_emitter(self.emitter, [mouth[0], mouth[1] - 384.], self.aim);
             }
             _ => {}
         }
@@ -388,6 +409,9 @@ impl Fighter {
                 }
                 reply.launch(self.shot, self.pet.mouth(), aim);
             }
+            if !confetti {
+                reply.launch_emitter(self.emitter, self.pet.mouth(), self.aim);
+            }
         }
         if self.timer > 0. {
             return;
@@ -416,6 +440,9 @@ impl Fighter {
                 let y = rand.float(pos[1] - 32., pos[1] + 32.);
                 let x = rand.float(pos[0] - 32., pos[0] + 32.);
                 reply.launch(self.shot, pos, [x, y]);
+                let y = rand.float(pos[1] - 32., pos[1] + 32.);
+                let x = rand.float(pos[0] - 32., pos[0] + 32.);
+                reply.launch_emitter(self.emitter, pos, [x, y]);
             }
         }
         if (act::BACK..=act::DEAD).contains(&self.action) {
@@ -608,6 +635,7 @@ impl Battle {
                     end: feet,
                     aim: feet,
                     shot: 0,
+                    emitter: 0,
                     hit_shot: 0,
                     hit_sound: "",
                     punching: false,
@@ -841,7 +869,7 @@ impl Battle {
             _ => return,
         };
         let pet = &mut self.sides[side].pets[slot];
-        pet.perform(Move { action, time, to, aim, shot, sound, hit_shot, hit_sound }, rand, reply);
+        pet.perform(Move { action, time, to, aim, shot, emitter: def.emitter, sound, hit_shot, hit_sound }, rand, reply);
         if anim == 12 {
             pet.pet.attack_time = 0.;
         }

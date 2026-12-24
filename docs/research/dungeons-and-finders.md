@@ -1,0 +1,87 @@
+# Dungeons and finder items
+
+Static work only: nothing was run, and no live dungeon was seen. **C** = read in the 5.63 dump;
+**5.43** = read in 5.43 only, unverified in 5.63; **I** = inferred.
+
+## Finder items
+
+`OnMagicCompassTrackingItemIDChanged` (`14055b410`, C) stores an item id at GameLogicComponent
++0xe8. Two places read it:
+
+| Reader | What it does | Client |
+| --- | --- | --- |
+| pickup filter `140553440` (C) | the magnet collects only that item | `network/session.rs` |
+| `RenderGUIItem` `1404383a0` (C) | item 8304 (Magic Magnet) shows the followed item over its icon, only at the scale of the inventory window (`140769100`) | `finders.rs` |
+
+There is no arrow, glow, distance or client packet. The other items whose names suggest a finder
+(Sonar Bracelet 1232, Geiger Counter 2204 and its relatives, Architect's Compass 6218,
+Quadriscanner 6530, Anomalizing scanners 6938-6944, Treasure Maps 7592-7602, Loot Detector 9096,
+Magical Captain's Compass 10620, Alien Scanner 11406) have no branch of their own in the 5.43
+client apart from how the Loot Detector is worn, so what they do is decided by the server (I).
+
+## Two dungeon systems
+
+**The PvE rooms never run.** `World::IsDungeonWorld()` needs server protocol 999999 (5.43), as in
+`npcs.md`; `OnSetDungeonToken` (`14055f0b0`, C) sets the tokens to 0 below it. Not built.
+
+**Dungeon worlds run.** `GameLogicComponent::IsDungeonWorld(min)` needs terraform type 25 (world
++0x220, read in `140ed76a0`, C) and a server protocol of at least `min`: 0 for the panels, 217 for
+the simulation. Captured live servers report 227. The command mode and message 12 need 229 and are
+not built.
+
+### Messages
+
+| Type | Direction | 5.63 | Meaning |
+| --- | --- | --- | --- |
+| 9 | in | `140abc3f0`, `140535960` (C) | snapshot: time, objects of 8 bytes, players of 24 |
+| 10 | in | `140abb030`, `140535410`, `140abb0b0` (C) | events: shots, new and deleted objects, abilities, moves, fixed objects |
+| 11 | out | `140527650`, `140abd270`, `140535be0` (C) | one input for each 33 ms step, unreliable: left 1, right 2, jump 4, down 8 |
+| 10 | out | `140535e80`, `140abd1a0` (C) | the player's shots, reliable |
+
+The client shows the server's world 250 ms late (`140abe9b0`, C) and slides places between two
+snapshots (`140abe180`, C; `140ab9cb0` does not decompile, so 5.43). It simulates its own avatar
+ahead and, when the server's answer differs by 2 pixels or more, starts from that and repeats the
+later inputs (`140abd7b0`, C). Ordinary physics, movement packets, tile contact and pickup are off
+meanwhile (`140562b30`, C).
+
+`dungeon_physics.rs` cites its constants. The order inside a step is 5.43. That the two timers of
+a deadly tile (`1404e74b0`: 1 s without input, 3 s without a second death) run down with the steps
+is I; no death is shown for it, because that function only sets the timers.
+
+The bits of a player's state come from `SetVisualState` (`140522e20`, C). A punch
+(`IsDungeonPunchActive` `140b78060`, `UsedDungeonPunch` `140b91f10`, `AddSpecialAbility`
+`140c0e640`) and the boss line (`140b57140`) are 5.43.
+
+### Server calls
+
+| Call | 5.63 | Effect |
+| --- | --- | --- |
+| `OnSetDungeonXMLIndexes`, `OnSetNpcXMLIndexes` | `140b0d850`, `140b0d6a0`, `140b0c310` (C) | names behind the numbers of NPCs, effects and abilities, from 1, written over the installed lists |
+| `OnSetDungeonWorldInfo` | `140b0d6c0` (C) | number of bosses that share the health shown |
+| `OnSetDungeonSouls`, `OnModDungeonSouls` | `140b77d20`, `140b77ce0` (C) | the souls in the panel |
+| `OnPartyUIUpdate` | `14055bb50`, `140786940` (C) | three party members, in any world; a press sends `action\|pveprofile` (5.43) |
+
+The left panel (`140b77560`, C) shows health and lives of each player. The backpack button sends
+`action|dungeonBackpackClicked` (`140b77d60`, C).
+
+## The 5.43 functions named Dungeon or PartyUI
+
+| Functions | State |
+| --- | --- |
+| `GameLogicComponent::IsDungeonWorld`, `OnUpdateDungeon`, `NetAvatar::OnUpdateDungeon`, `IsDungeonPunchActive`, `UsedDungeonPunch` | ported: `dungeon.rs`, `dungeon_physics.rs`, `network/dungeon_session.rs` |
+| `OnlineGameController::OnDungeonXMLIndexesSet`, `DungeonContext`, `DungeonInfoModel`, `DungeonPlayerInfo`, `DungeonPlayerInfoModel`, `DungeonWorldUIController` | ported: `dungeon_view.rs`. Missing: the health particles (`PlayHealthParticlesIfItsNeeded`) |
+| `OnPartyUIUpdate`, `PartyUIMenu.c`, `PVEPartyUIHelper` | ported: `party_ui.rs`. `UpdateHPBar` has no caller that fills the bar |
+| `World::IsDungeonWorld`, `OnSetDungeonToken`, `PlayerItems` (`HasDungeonWeapon`, `IncreaseDungeonItem`, `ReduceDungeonItem`, `SlotCountForDungeon`, `isAllowedToAddDungeonItemSlot`), `ItemInfo::IsNeedToCheckDungeonFlag` | not needed: PvE rooms, protocol 999999 |
+| `DungeonWorldInfo` getters | not needed: they return constants |
+| `Background_Dungeon` (weather 52, 5.63 `1402771d0`) | blocked: its `dun_*.rttex` art is not in the installed game |
+| `Rml::*`, `MakeUnique`, `dynamic initializer/atexit` | not needed: library and compiler code |
+
+## Still missing
+
+- What `GameData/WorldRenderers` describes: shots, slashes, muzzle flashes and hits. The numbers
+  and shots are read and sent, but nothing is drawn. The `ParticleSystems`, `ItemIdRender` and the
+  line between a crystal and its shield of `GameData/NPCRenderers` are missing too.
+- The dungeon start window, leaderboard and challenges of 5.63 (`show_dungeon_start_ui`
+  `141686df0`; `OnDungeonRankData` `140bb2450`, `OnDungeonChallengeActivate` `140bbe5c0`,
+  `OnDungeonChallengeGiveUp` `140bbdfa0`): found, not analysed.
+- A live check of the movement against a real dungeon.
