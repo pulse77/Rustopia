@@ -480,3 +480,108 @@ fn a_second_effect_at_the_end_gets_the_direction() {
     let p = system.particles().find(|p| p.kind == 0xe9).unwrap();
     assert!((p.angle + 90.).abs() < 1e-3, "{}", p.angle);
 }
+
+/// Draws every kind with the original's own sheets. Lists the sheets that cannot be read and the
+/// kinds that never colour a pixel; `GT_EFFECTS_OUT` names a folder for pictures of all kinds.
+/// Set GT_ASSETS to the game folder and run with `--release -- --ignored`.
+#[test]
+#[ignore = "needs original assets: set GT_ASSETS"]
+fn every_kind_draws_with_the_original_sheets() {
+    const SIDE: usize = 120;
+    const TIMES: [f32; 4] = [0.05, 0.15, 0.35, 0.8];
+    let root = std::path::PathBuf::from(std::env::var_os("GT_ASSETS").expect("set GT_ASSETS"));
+    let mut textures = HashMap::new();
+    let (mut lost, mut blank) = (std::collections::BTreeSet::new(), Vec::new());
+    let mut cells: Vec<(u32, Canvas)> = Vec::new();
+    for kind in (1..=table::LAST).filter(|&k| table::kind(k).is_some()) {
+        let mut system = System::seeded(7);
+        let mut emit = Emit::new(kind, [0.; 2]);
+        emit.target = [40., -20.];
+        if !system.add(emit) {
+            continue;
+        }
+        let mut cell = Canvas::new((SIDE * TIMES.len()) as u32, SIDE as u32);
+        cell.pixels.chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&[40, 60, 90, 255]));
+        let clean = cell.pixels.clone();
+        let mut now = 0.;
+        for (i, until) in TIMES.into_iter().enumerate() {
+            while now < until {
+                system.advance(1. / 60.);
+                now += 1. / 60.;
+                for sheet in system.missing_sheets(&textures) {
+                    // Downloaded updates come before the installed files, as in the client.
+                    let load = |base: &std::path::Path| crate::assets::load_texture(base.join(&*sheet));
+                    match load(&root.join("cache")).or_else(|_| load(&root)) {
+                        Ok(t) => _ = textures.insert(sheet.to_string(), t),
+                        Err(_) => _ = lost.insert(sheet.to_string()),
+                    }
+                }
+            }
+            let left = (SIDE * i) as f32;
+            cell.clip = Some(Rect { x: left, y: 0., w: SIDE as f32, h: SIDE as f32 });
+            let camera = Camera { origin: [-(left + SIDE as f32 / 2.), -(SIDE as f32 / 2.)], zoom: 1. };
+            system.draw(&mut cell, &textures, &camera, Layer::Behind);
+            system.draw(&mut cell, &textures, &camera, Layer::Front);
+        }
+        if cell.pixels == clean {
+            blank.push(kind);
+            // Why: what the first frames hold, and whether the cells have a picture at all.
+            let mut system = System::seeded(7);
+            system.add(emit);
+            for _ in 0..6 {
+                system.advance(1. / 60.);
+            }
+            let why = system.particles().next().map(|p| {
+                let (at, cell) = (p.settings.anim_frames.first().copied().unwrap_or([0; 2]), p.settings.cell);
+                let sheet = p.settings.texture.as_deref().unwrap_or(SHEET);
+                let inked = textures.get(sheet).is_some_and(|t| {
+                    let inside = |v: usize, i: usize| (v as f32 / cell[i]).floor() == at[i] as f32;
+                    (0..(t.width * t.height) as usize)
+                        .any(|n| inside(n % t.width as usize, 0) && inside((t.height as usize - 1) - n / t.width as usize, 1) && t.rgba[n * 4 + 3] > 0)
+                });
+                format!("{sheet} {at:?} inked {inked} at {:?} scale {:?} alpha {} life {}", p.at, p.scale, p.alpha, p.settings.life_time)
+            });
+            eprintln!("{kind:#x}: emitters {}, {}", system.emitter_count(), why.unwrap_or("no particle".into()));
+        }
+        cells.push((kind, cell));
+    }
+    eprintln!("drawn: {}, blank: {}, sheets: {}", cells.len(), blank.len(), textures.len());
+    eprintln!("lost sheets: {lost:?}");
+    eprintln!("blank kinds: {:x?}", blank);
+    if let Some(out) = std::env::var_os("GT_EFFECTS_OUT") {
+        for (page, group) in cells.chunks(48).enumerate() {
+            let (w, h) = (SIDE * TIMES.len() * 4, SIDE * 12);
+            let mut sheet = vec![0u8; w * h * 4];
+            for (n, (_, cell)) in group.iter().enumerate() {
+                let (x, y, row) = ((n % 4) * SIDE * TIMES.len(), (n / 4) * SIDE, SIDE * TIMES.len() * 4);
+                for line in 0..SIDE - 1 {
+                    let to = ((y + line) * w + x) * 4;
+                    sheet[to..to + row - 4].copy_from_slice(&cell.pixels[line * row..(line + 1) * row - 4]);
+                }
+            }
+            let name = format!("effects-{:03x}-{:03x}.png", group[0].0, group[group.len() - 1].0);
+            let path = std::path::Path::new(&out).join(name);
+            image::save_buffer(path, &sheet, w as u32, h as u32, image::ColorType::Rgba8).unwrap();
+        }
+    }
+    assert!(lost.is_empty(), "{lost:?}");
+}
+
+/// Writes one sheet as a picture: GT_ASSETS, GT_SHEET (such as `game/particles5.rttex`) and GT_EFFECTS_OUT.
+#[test]
+#[ignore = "needs original assets: set GT_ASSETS, GT_SHEET and GT_EFFECTS_OUT"]
+fn one_sheet_as_a_picture() {
+    let get = |name| std::path::PathBuf::from(std::env::var_os(name).expect(name));
+    let t = crate::assets::load_texture(get("GT_ASSETS").join(get("GT_SHEET"))).unwrap();
+    eprintln!("{}x{}, original {}x{}", t.width, t.height, t.original_width, t.original_height);
+    // The rows are stored from the bottom up.
+    let mut rgba: Vec<u8> = t.rgba.chunks_exact(t.width as usize * 4).rev().flatten().copied().collect();
+    for p in rgba.chunks_exact_mut(4) {
+        let a = u32::from(p[3]);
+        for (c, back) in p.iter_mut().zip([40u32, 60, 90]) {
+            *c = ((u32::from(*c) * a + back * (255 - a)) / 255) as u8;
+        }
+        p[3] = 255;
+    }
+    image::save_buffer(get("GT_EFFECTS_OUT").join("sheet.png"), &rgba, t.width, t.height, image::ColorType::Rgba8).unwrap();
+}
