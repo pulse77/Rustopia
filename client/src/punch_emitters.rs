@@ -32,6 +32,7 @@ const CHEST: usize = 8;
 const MUSIC: u8 = 18;
 const HONOR_GUARD: u8 = 85;
 const PUNCHING_HAIR: u8 = 151;
+const DAYLIGHT_DRAGON: u8 = 175;
 const FOX_SPIRIT: u8 = 183;
 const PINEAPPLE_PIZZA: u8 = 199;
 const PET_LASER: u8 = 144;
@@ -498,6 +499,16 @@ fn carried(p: &mut Punch, raw: u8) {
         let emit = Emit { frames, ..p.aimed(0x1cf, at, f32::from(left)) };
         p.out.push(emit);
     }
+    if raw == DAYLIGHT_DRAGON && p.player.looks()[CHEST] == crate::custom_items::DRAGON_CHARM {
+        // The dragon beside the wearer breathes, 5.63 1403c4eb3. The frames are 5.43 only.
+        let at = p.body.at(6., -40.);
+        let frames = match p.player.custom.dragon.current {
+            index @ 0..=2 => [index, 2],
+            _ => [0; 2],
+        };
+        let emit = Emit { frames: Some(frames), ..p.aimed(0x215, at, bearing(at, p.target)) };
+        p.out.push(emit);
+    }
 }
 
 /// The punch types that need more than a place and an angle.
@@ -614,16 +625,6 @@ fn special(p: &mut Punch, kind: u8, items: &ItemDatabase) {
         174 => {
             let size = (1. + 0.1 * (p.state.streak / 2000.).floor()).min(1.9);
             let emit = Emit { scale: size, ..p.aimed(0x219, p.feet(p.body, -4., -16.), 0.) };
-            p.out.push(emit);
-        }
-        175 if p.player.looks()[CHEST] == crate::custom_items::DRAGON_CHARM => {
-            // The dragon beside the wearer breathes, 5.63 1403c4eb3. The frames are 5.43 only.
-            let at = p.body.at(6., -40.);
-            let frames = match p.player.custom.dragon.current {
-                index @ 0..=2 => [index, 2],
-                _ => [0; 2],
-            };
-            let emit = Emit { frames: Some(frames), ..p.aimed(0x215, at, bearing(at, p.target)) };
             p.out.push(emit);
         }
         // The hat squirts until the punch ends, `UpdatePunch` 1403e8995.
