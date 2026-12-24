@@ -152,6 +152,7 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("example_auto_reply.luau", include_str!("examples/example_auto_reply.luau")),
     ("example_place_and_break.luau", include_str!("examples/example_place_and_break.luau")),
     ("example_harvest.luau", include_str!("examples/example_harvest.luau")),
+    ("example_farm_cycle.luau", include_str!("examples/example_farm_cycle.luau")),
     ("example_collect_drops.luau", include_str!("examples/example_collect_drops.luau")),
     ("example_count_blocks.luau", include_str!("examples/example_count_blocks.luau")),
     ("example_chat_log.luau", include_str!("examples/example_chat_log.luau")),

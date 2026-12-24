@@ -111,7 +111,7 @@ impl Flag {
             Flag::DesyncView => "Desync view",
             Flag::AutoHarvest => "Auto-harvest ready trees",
             Flag::AutoFarm => "Auto-farm the area",
-            Flag::FarmMove => "Move to reach farm tiles",
+            Flag::FarmMove => "Move to reach farm tiles (full cycle always moves)",
             Flag::CaptureTraffic => "Capture packets",
             Flag::HideMovement => "Hide movement packets",
             Flag::RecordLoop => "Loop playback",
@@ -174,6 +174,8 @@ pub enum FarmMode {
     Break,
     Place,
     Plant,
+    /// Harvest, collect, place, break and replant by itself (farm_cycle.rs).
+    Cycle,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -217,6 +219,7 @@ pub enum Knob {
     Jitter,
     Loss,
     GuessRate,
+    KeepSeeds,
 }
 
 pub struct KnobSpec {
@@ -263,6 +266,7 @@ impl Knob {
         Knob::Jitter,
         Knob::Loss,
         Knob::GuessRate,
+        Knob::KeepSeeds,
     ];
     pub fn spec(self) -> KnobSpec {
         let (label, min, max, decimals) = match self {
@@ -298,6 +302,7 @@ impl Knob {
             Knob::Jitter => ("Jitter (ms)", 0., 1000., 0),
             Knob::Loss => ("Movement packet loss (%)", 0., 100., 0),
             Knob::GuessRate => ("Password guess delay (s, 0 = max packet rate)", 0., 2., 2),
+            Knob::KeepSeeds => ("Seeds to keep back", 0., 200., 0),
         };
         KnobSpec { label, min, max, decimals }
     }
@@ -317,6 +322,10 @@ pub struct ModSettings {
     pub freecam_speed: f32,
     pub time_scale: f32,
     pub farm_mode: FarmMode,
+    /// Full cycle: the block to farm, with its seed. `None` takes the item selected at the start.
+    pub farm_crop: Option<u16>,
+    /// Full cycle: seeds planted only when nothing is left growing.
+    pub keep_seeds: f32,
     pub binds: Vec<(Bind, String)>,
     pub waypoints: BTreeMap<String, Vec<Waypoint>>,
     pub panel: [f32; 2],
@@ -347,6 +356,8 @@ impl Default for ModSettings {
             freecam_speed: 900.,
             time_scale: 1.,
             farm_mode: FarmMode::Break,
+            farm_crop: None,
+            keep_seeds: 0.,
             binds: vec![
                 (Bind::Menu, "F1".into()),
                 (Bind::Flag(Flag::Fly), "F2".into()),
@@ -445,6 +456,7 @@ impl ModSettings {
             Knob::PickupMargin => &mut self.interaction.pickup_margin,
             Knob::Loss => &mut self.link.loss_percent,
             Knob::GuessRate => &mut self.guess_rate,
+            Knob::KeepSeeds => &mut self.keep_seeds,
             Knob::SendInterval | Knob::Latency | Knob::Jitter => unreachable!(),
         }
     }

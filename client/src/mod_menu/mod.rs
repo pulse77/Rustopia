@@ -7,6 +7,7 @@
 //! wires this menu to them. The menu runs against any game server, live or private.
 mod api;
 pub mod automation;
+pub mod farm_cycle;
 pub mod keys;
 #[cfg(feature = "lua")]
 pub mod lua;
@@ -143,6 +144,8 @@ pub struct ModMenu {
     #[cfg(feature = "lua")]
     pub lua: lua::Panel,
     auto: automation::Automation,
+    /// The route the farming cycle started last.
+    farm_route: Option<u32>,
     password: automation::PasswordGuesser,
     recorder: automation::Recorder,
     found: Vec<[i32; 2]>,
@@ -225,6 +228,7 @@ impl ModMenu {
             #[cfg(feature = "lua")]
             lua: Default::default(),
             auto: Default::default(),
+            farm_route: None,
             password: Default::default(),
             recorder: Default::default(),
             found: Vec::new(),
@@ -302,8 +306,7 @@ impl ModMenu {
             self.world_name = name;
             self.cancel_route();
             self.found.clear();
-            self.auto.area = None;
-            self.auto.reset_farm();
+            self.auto.left_world();
             self.trace_play = None;
         }
     }
@@ -349,8 +352,11 @@ impl ModMenu {
         if flag == Flag::Freecam && !on {
             self.freecam = None;
         }
-        if flag == Flag::AutoFarm && on {
-            self.auto.reset_farm();
+        if flag == Flag::AutoFarm {
+            self.stop_farm_route();
+            if on {
+                self.auto.reset_farm();
+            }
         }
         self.say(format!("{}: {}", Bind::Flag(flag).label(), if on { "on" } else { "off" }));
     }
@@ -610,6 +616,18 @@ impl ModMenu {
         self.end_route("cancelled");
     }
 
+    fn farm_routing(&self) -> bool {
+        self.route.active() && self.farm_route == Some(self.route_id)
+    }
+
+    /// Ends the route if the farming cycle started it.
+    fn stop_farm_route(&mut self) {
+        if self.farm_routing() {
+            self.cancel_route();
+        }
+        self.farm_route = None;
+    }
+
     fn end_route(&mut self, result: impl Into<String>) {
         if self.route.active() {
             self.route_end = result.into();
@@ -706,8 +724,14 @@ impl ModMenu {
                 self.settings.farm_mode = match self.settings.farm_mode {
                     FarmMode::Break => FarmMode::Place,
                     FarmMode::Place => FarmMode::Plant,
-                    FarmMode::Plant => FarmMode::Break,
+                    FarmMode::Plant => FarmMode::Cycle,
+                    FarmMode::Cycle => FarmMode::Break,
                 };
+                self.stop_farm_route();
+                self.auto.reset_farm();
+            }
+            Cmd::FarmAnySelected => {
+                self.settings.farm_crop = None;
                 self.auto.reset_farm();
             }
             Cmd::ClearFarmArea => {
@@ -862,6 +886,18 @@ impl ModMenu {
                             list.remove(i);
                         }
                     }
+                }
+            }
+            Cmd::FarmSelected => {
+                let selected = c.session.inventory.selected;
+                let Some(items) = c.session.items.clone() else { return };
+                match farm_cycle::Crop::of(&items, selected) {
+                    Ok(crop) => {
+                        self.settings.farm_crop = Some(crop.block);
+                        self.auto.reset_farm();
+                        self.say(format!("Farming {}.", overlay::item_name(&items, crop.block)));
+                    }
+                    Err(e) => self.say(e),
                 }
             }
             Cmd::Record => self.recorder.toggle_record(c),
@@ -1120,8 +1156,38 @@ impl ModMenu {
                 None => {}
             }
         }
-        // Automation.
-        if self.settings.on(Flag::AutoHarvest) || self.settings.on(Flag::AutoFarm) {
+        // Automation. The full cycle runs alone: auto-harvest would walk elsewhere.
+        if self.settings.on(Flag::AutoFarm) && self.settings.farm_mode == FarmMode::Cycle {
+            // Freecam uses the movement keys for the camera.
+            let manual = keyboard != Input::default() && !self.on(Flag::Freecam) || self.recorder.playing();
+            let routing = if self.farm_routing() {
+                farm_cycle::Routing::Farm
+            } else if self.route.active() {
+                farm_cycle::Routing::Other
+            } else {
+                farm_cycle::Routing::Idle
+            };
+            let (area, crop, keep) = (self.auto.area, self.settings.farm_crop, self.settings.keep_seeds as u8);
+            let act = self.auto.cycle.tick(connection, area, crop, keep, manual, routing);
+            self.auto.status = self.auto.cycle.status.clone();
+            match act {
+                farm_cycle::Act::None => {}
+                farm_cycle::Act::Walk(tile) => {
+                    // Always on foot, whatever the pathfinder is set to.
+                    self.start_route_as(connection, tile, PathMode::Walk);
+                    self.farm_route = Some(self.route_id);
+                }
+                farm_cycle::Act::Halt => {
+                    self.stop_farm_route();
+                    input = if self.on(Flag::Freecam) { Input::default() } else { keyboard };
+                }
+                farm_cycle::Act::Keys(keys) => {
+                    controls.fly = None;
+                    controls.steer = None;
+                    input = keys;
+                }
+            }
+        } else if self.settings.on(Flag::AutoHarvest) || self.settings.on(Flag::AutoFarm) {
             let farm = self.settings.on(Flag::AutoFarm).then_some((self.settings.farm_mode, self.settings.on(Flag::FarmMove)));
             if let Some(automation::Request::Route(tile)) =
                 self.auto.tick(connection, self.settings.on(Flag::AutoHarvest), farm, self.route.active())
@@ -1541,11 +1607,36 @@ impl ModMenu {
                     FarmMode::Break => "Mode: break",
                     FarmMode::Place => "Mode: place selected item",
                     FarmMode::Plant => "Mode: plant selected seed",
+                    FarmMode::Cycle => "Mode: full cycle",
                 };
                 p.buttons(&[(Cmd::CycleFarmMode, mode), (Cmd::ClearFarmArea, "Clear area")]);
                 toggles(self, p, &[Flag::AutoFarm, Flag::FarmMove]);
                 if let Some([a, b, c2, d]) = self.auto.area {
                     p.line(&format!("Area {a},{b} to {c2},{d}"), ui::TEXT);
+                }
+                if self.settings.farm_mode == FarmMode::Cycle {
+                    p.buttons(&[(Cmd::FarmSelected, "Farm selected item"), (Cmd::FarmAnySelected, "Choose at start")]);
+                    let crop = self.settings.farm_crop.or(self.auto.cycle.crop.map(|crop| crop.block));
+                    let crop = match (crop, session.and_then(|s| s.items.as_ref())) {
+                        (Some(id), Some(items)) => format!("Crop: {} and its seed", overlay::item_name(items, id)),
+                        _ => "Crop: the block or seed selected at the start".into(),
+                    };
+                    p.line(&crop, ui::TEXT);
+                    p.slider(Knob::KeepSeeds, self.settings.keep_seeds, 0.);
+                    for text in [
+                        "Harvests, collects, places, breaks and replants by itself.",
+                        "Every free tile above solid ground in the area is used for",
+                        "blocks first, then for a tree. Other blocks and trees stay.",
+                        "Seeds kept back are planted only when nothing is growing.",
+                        "Moving yourself pauses it; it goes on 3 seconds after.",
+                    ] {
+                        p.line(text, ui::DIM);
+                    }
+                    let n = self.auto.cycle.counts();
+                    p.line(
+                        &format!("{} harvested, {} broken, {} planted, {} collected", n.harvested, n.broken, n.planted, n.collected),
+                        ui::TEXT,
+                    );
                 }
                 if !self.auto.status.is_empty() {
                     p.line(&self.auto.status.clone(), ui::ON);
@@ -1747,7 +1838,7 @@ mod tests {
     fn knobs_round_trip_and_clamp() {
         let mut s = ModSettings::default();
         for knob in
-            Knob::PHYSICS.into_iter().chain([Knob::FlySpeed, Knob::Latency, Knob::Jitter, Knob::Loss, Knob::TimeScale, Knob::GuessRate])
+            Knob::PHYSICS.into_iter().chain([Knob::FlySpeed, Knob::Latency, Knob::Jitter, Knob::Loss, Knob::TimeScale, Knob::GuessRate, Knob::KeepSeeds])
         {
             let spec = knob.spec();
             s.set_knob(knob, spec.max + 1000.);

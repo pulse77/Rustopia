@@ -75,6 +75,10 @@ impl ModMenu {
                 return done;
             }
             "farm" => {
+                let item = match &request["item"] {
+                    Value::Null => None,
+                    id => Some(id.as_u64().and_then(|id| u16::try_from(id).ok()).ok_or("item must be an item ID")?),
+                };
                 if request["clear"] == true {
                     self.auto.area = None;
                 }
@@ -85,6 +89,11 @@ impl ModMenu {
                 if !request["mode"].is_null() {
                     self.settings.farm_mode = named::<FarmMode>(&request["mode"], "farm mode")?;
                 }
+                if let Some(id) = item {
+                    // A seed stands for its block.
+                    self.settings.farm_crop = Some(id & !1);
+                }
+                self.stop_farm_route();
                 self.auto.reset_farm();
                 return done;
             }
@@ -203,11 +212,21 @@ impl ModMenu {
         for knob in Knob::PHYSICS.iter().chain(Knob::GENERAL) {
             knobs.insert(format!("{knob:?}"), json!(self.settings.knob(*knob)));
         }
+        let counts = self.auto.cycle.counts();
         json!({
             "ok": true,
             "flags": flags,
             "settings": knobs,
-            "farm": { "area": self.auto.area, "mode": self.settings.farm_mode, "status": self.auto.status },
+            "farm": {
+                "area": self.auto.area,
+                "mode": self.settings.farm_mode,
+                "status": self.auto.status,
+                "crop": self.settings.farm_crop.or(self.auto.cycle.crop.map(|crop| crop.block)),
+                "harvested": counts.harvested,
+                "broken": counts.broken,
+                "planted": counts.planted,
+                "collected": counts.collected,
+            },
             "recorder": {
                 "recording": self.recorder.recording(),
                 "playing": self.recorder.playing(),
@@ -259,6 +278,25 @@ mod tests {
         let reply = menu.command(None, "knob_set", &json!({ "name": "FlySpeed", "value": 900 })).unwrap().unwrap();
         assert_eq!((reply["previous"].as_f64(), reply["value"].as_f64()), (Some(400.), Some(900.)));
         assert!(menu.command(None, "chat", &json!({})).is_none());
+    }
+
+    #[test]
+    fn the_full_cycle_is_set_up_by_command() {
+        let mut menu = ModMenu::default();
+        let farm = json!({ "x1": 1, "y1": 3, "x2": 6, "y2": 3, "mode": "Cycle", "item": 3 });
+        menu.command(None, "farm", &farm).unwrap().unwrap();
+        assert_eq!((menu.settings.farm_mode, menu.settings.farm_crop), (FarmMode::Cycle, Some(2)));
+        let mods = menu.command(None, "mods", &json!({})).unwrap().unwrap();
+        assert_eq!(mods["farm"]["area"], json!([1, 3, 6, 3]));
+        assert_eq!((&mods["farm"]["mode"], &mods["farm"]["crop"]), (&json!("Cycle"), &json!(2)));
+        assert_eq!(mods["farm"]["harvested"], 0);
+        assert!(menu.command(None, "farm", &json!({ "item": 70000 })).unwrap().is_err());
+        // The choices are saved with the other settings, and older files still load.
+        let saved = serde_json::to_vec(&menu.settings).unwrap();
+        let back: super::super::settings::ModSettings = serde_json::from_slice(&saved).unwrap();
+        assert_eq!((back.farm_mode, back.farm_crop), (FarmMode::Cycle, Some(2)));
+        let old: super::super::settings::ModSettings = serde_json::from_str("{\"farm_mode\":\"Plant\"}").unwrap();
+        assert_eq!((old.farm_mode, old.farm_crop, old.keep_seeds), (FarmMode::Plant, None, 0.));
     }
 
     #[test]
