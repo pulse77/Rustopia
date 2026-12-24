@@ -1,39 +1,65 @@
-# Parked: the ParticleV2 emitter system
+# The ParticleV2 emitter system
 
-Parked on 2026-12-22 to work on clothing and the shop first. **No client code exists yet.**
-`balloon_warz.rs` draws kinds 1 to 7 with a small private version. Findings are from 5.63 unless
-marked 5.43; none was compared with the running game.
-
-What waits for it: weapon punch effects, card battle effects (0x161-0x170), pet battle
-`PowerParticleV2`/`HitParticleV2`, mannequin sparkles (0x5e8), turkey deaths (0x80, 0x222, 0x223,
-0xb2, 0xdf), other `OnParticleEffectV2` kinds, and the effects of ItemRenderers XML clothing.
-Our server sends 0x17 when blocks drop (`server/src/item_effects.hpp`).
+The client's version of the original's newer effects system is `client/src/particle_v2/`. It was
+parked on 2026-12-22 and written on 2026-12-24. Findings are from 5.63 unless marked 5.43. Nothing
+was compared with the running game yet: 2.994 has no ParticleV2, so only live 5.63 can show it.
 
 ## What exists
 
-A data extractor and its results, kept outside git in `references/particle-v2-trace/` of the main
-checkout, because the results are read from the original game:
+- `mod.rs`: what callers use. `Emit` describes an emitter, `Outbox` collects one avatar's calls and
+  `System` runs everything. A one-off effect is added; a lasting one is held on every update and
+  stops when a frame passes without the call.
+- `settings.rs`: the original's emitter and particle settings with their defaults, and `Recipe` for
+  emitters the original describes with callbacks.
+- `kinds.txt`: what each kind sets, as formulas of random draws and emitter inputs. It holds
+  numbers and file names only. `table.rs` reads a line when its kind is first used.
+- `engine.rs`: emitters, particles, curves, motions, sounds and drawing.
+- `tools/analysis/particle_v2/`: `trace.py` runs 5.63's own Init and settings code in unicorn and
+  records formulas; `table.py` writes `kinds.txt` from it in under a minute. The image and name file
+  come from the environment, see the top of each script.
+- `WorldRenderer::load_effects` loads a sheet when a kind that uses it first appears.
 
-- `trace.py <hex kinds>` runs 5.63's own Init and settings code in unicorn, one kind at a time, and
-  prints each field as a formula of the random draws and emitter inputs. Run it with `-I` and
-  standard input closed. `trace_.py` is the copy `all.py` imports.
-- `all.py <lo> <hi>` takes decimal kinds and writes `res_<lo>.pkl`. `stat.py`, `pathw.py` and
-  `loss.py` summarise the results.
-- 1719 of 1818 kinds are done; decimal 1001-1099 are missing (`all.py 1001 1100`).
+`table.py` runs each of the 1818 kinds with two sets of sample values, and the results agree:
 
 | Result | Kinds |
 | --- | --- |
-| Clean | 1464 |
-| No settings written (may be unused or set up elsewhere) | 203 |
-| Partial | 28 |
-| Differ between two test seeds | 22 |
-| Failed | 2 (0xde, 0x589) |
+| In the table | 1816 |
+| Written by hand in `table.rs` (0x589, three of four stars copy another particle) | 1 |
+| Left out (0xde) | 1 |
 
-Most seed differences are an unused texture height: for loader `14086ab10` use the cell width as
-the height. Check 0x1f5, 0x20e, 0x286, 0x2e3 and 0x60e. These need app state or callbacks: 0x61,
-0x7d, 0xd1, 0xd2, 0xe0, 0xfc, 0xfe, 0x134, 0x136, 0x137, 0x187, 0x18f, 0x1d7, 0x1e6, 0x20a, 0x283,
-0x284, 0x286, 0x2df, 0x326, 0x340, 0x36b, 0x3a3, 0x3c8, 0x3df, 0x3e5, 0x452, 0x5ef, 0x604.
-Kinds 1 and 6 match `balloon_warz.rs`, which supports the method.
+204 kinds write no particle settings: their callers supply them. Without a `Recipe` they do nothing.
+
+## Not supported
+
+`table::UNSUPPORTED` lists the kinds that do nothing, with the reason:
+
+- 0x7d, 0xde and 0xe0 draw the picture of an item.
+- 0x1dd draws the avatar a second time.
+- 0xfe only adds particles (kind 303) to the older system.
+
+Partly done or approximate:
+
+- 0xd2 also adds a particle (kind 168) to the older system, which is missing.
+- 0x169, 0x15e and 0x15f draw a cell of `vilpix` that the caller chooses with `Emit::frames`.
+- Blending 2, the default, is drawn as normal alpha blending. No kind uses 3 (multiply) or
+  4 (darken).
+- Ordered particles are drawn by their caller in the original. Here `Emit::behind` picks the layer.
+- Five kinds ask for smoothed pictures, which is ignored.
+- For 0x589 the emitter, sheet, life, blending and scale are 5.63; the directions, speeds, cells and
+  alpha are from 5.43 only.
+- Drawing in screen space (5.43 only) and the avatar's shadow (`useAvatarShadow`) are missing.
+
+## How it runs
+
+- Update: all particles, then all emitters. A particle is drawn from its first update on.
+- Emitter: delay; then elapsed time and timer; emit when the timer is out; re-roll the interval.
+  It ends when no emissions are left (unless infinite) or its life is over (unless infinite).
+- Emission: the toggle changes with every particle, nothing comes while the alive count is at the
+  maximum, the callback runs first and the kind's settings go over it.
+- A particle that moves with its emitter ends with it. Gravity adds by age and is not accumulated.
+- The position offset at +0x1cc is stored by many kinds and never read in Update or EmitParticle,
+  so it moves nothing.
+- A full pool gives up its first particle, or its emitter with the lowest priority.
 
 ## Values of the first kinds
 
@@ -59,8 +85,7 @@ p5 is `game/particles5.rttex`, p2 `particles2`, both in 32 px cells; times in se
 | 0xdf | p2 [14,8], 8 particles, speed 80-200, gravity 100, rotation rate 15 to 5, scale to .1-.4 |
 | 0x5e8 | `particles10`, velocity y -25, blending 1, life 2, +0xbc = 840; scale curve a (.8-1) at 0 and .1, b (1-1.2) at .2, a at .3, c (.1-.2) at 1 |
 
-The cells of 0x80, 0xb2, 0x5e8 and 0x169 were not printed; the result files hold frame 0 of every
-kind.
+All other values are in `kinds.txt`.
 
 ## Addresses
 
@@ -71,6 +96,10 @@ kind.
   `1409cda40`, EmitParticle `140862070`.
 - Particle: InitSettings `1409d55b0`; parts 1-4 `14086ac20` (first kind 0x37b), `1408c8110`,
   `14091e1c0`, `14096b390`.
+- Particle Update `1409d6840` and RenderV2 `1409d5c00`; system Update `1409d37c0`, Render
+  `1409d2430` and RenderBackground `1409d2510`; motions `1409d66c0` (sine) and `1409d67e0` (to the
+  moving target); sine of the game clock `140d0f9c0`; paintball colours `140862a30`; rainbow colour
+  `1403fd390`.
 - Texture loaders: `14086ab10` (width only), `14086a740` (width and height), `14086a860` (`gd_dth`,
   64 px), `14086a9b0` (`particles2`).
 - AddCurve: `14003ff90` (float), `1400400a0` (Vec2). Keyframes are time then value, linear between
@@ -95,21 +124,11 @@ kind.
 - Sounds, only with the sound flag: kinds 1-5 squish; 0x2e `cracker_bang`; 0x21 `ch_start` on the
   first emission; 0x1d8 `boom` on the tenth.
 
-5.43 only: particle Update and Render, LaunchPetParticleV2 (`140fe9b10`: emitter at the first
-point, target at the second, no sound), background and specific-order drawing. Particle animations
-and callbacks that follow an owner are not decoded.
+5.43 only: LaunchPetParticleV2 (`140fe9b10`: emitter at the first point, target at the second, no
+sound).
 
-## What remains, in order
+## What remains
 
-1. Finish kinds 1001-1099.
-2. Survey the fields, inputs and secondary-emitter data the table uses.
-3. Generate a compact table of formulas and branches.
-4. Write the emitter, particle and drawing code with tests (`particle_v2`).
-5. Confirm particle Update and Render in 5.63.
-6. Collect the emitter ids of weapon punches and pet powers, then connect the callers.
-7. Handle the partial kinds and replace the private version in `balloon_warz.rs`.
-
-Callers to connect: `session.rs` (`OnParticleEffectV2` for kinds above 7, `card_battle_reply`, the
-per-frame update beside `balloon_warz.advance`), `avatar.rs` `Players`, `world_view.rs` (beside
-`balloon_warz.draw`, with a background pass earlier, and the asset list), `weapon_punch.rs` (guns,
-bows, dragon shoes), `npcs.rs` (turkey deaths), `tile_figures.rs` (item 13000), `pet_battle.rs`.
+1. Compare a few kinds with a live 5.63 recording: size, blending and timing.
+2. Item pictures (0x7d, 0xde, 0xe0) and the second avatar (0x1dd).
+3. The older system's kinds 168 and 303 for 0xd2 and 0xfe.

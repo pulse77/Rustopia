@@ -224,7 +224,8 @@ impl Emitter {
 
     fn inputs(&self, index: i32, slot: usize, clock: f64) -> Inputs {
         let v = &self.vars;
-        let mut on = Inputs { clock, ..Inputs::default() };
+        let mut on = Inputs::default();
+        on.clock = clock;
         for (name, value) in [
             ("px", v.pos[0]),
             ("py", v.pos[1]),
