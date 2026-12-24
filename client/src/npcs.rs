@@ -5,7 +5,9 @@
 use crate::{
     assets::TextureData,
     avatar::Camera,
+    particle_v2::Emit,
     particles::{Add, Particles, sprite, toward},
+    projectiles::{self, BOSS_SHEET, SHOT_SHEET, TURKEY_BOSS},
     render::Canvas,
 };
 use std::collections::HashMap;
@@ -26,7 +28,7 @@ const LIMIT: usize = 106;
 const GHOSTS: &str = "game/ghast.rttex";
 const BOSS: &str = "game/slobby_page1.rttex";
 const MINIONS: &str = "game/tiles_page16.rttex";
-pub const ASSETS: [&str; 3] = [GHOSTS, BOSS, MINIONS];
+pub const ASSETS: [&str; 5] = [GHOSTS, BOSS, MINIONS, BOSS_SHEET, SHOT_SHEET];
 const PINATA_ITEM: u16 = 718;
 const JAR_ITEM: u16 = 3720;
 const MACHINE_ITEM: u16 = 6082;
@@ -56,6 +58,10 @@ pub struct Npc {
     /// `m_floatval2`: the client's own timer.
     pub timer: f32,
     pub facing_left: bool,
+    /// Seconds the turkey boss still flashes after a hit (`projectiles.rs`).
+    pub hurt: f32,
+    /// A beach enemy's sprites (`projectiles.rs`).
+    pub puffs: Vec<projectiles::Puff>,
 }
 
 /// The local avatar as the NPCs see it.
@@ -134,8 +140,9 @@ impl Event {
     }
 }
 
+/// The NPCs, and the newer emitters they started since the session last took them.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct NpcList(pub Vec<Npc>);
+pub struct NpcList(pub Vec<Npc>, pub Vec<Emit>);
 
 impl NpcList {
     pub fn get(&self, id: u8) -> Option<&Npc> {
@@ -179,13 +186,17 @@ impl NpcList {
             7 => {
                 if let Some(n) = self.0.iter_mut().find(|n| n.id == f.id) {
                     n.pos = f.pos;
-                    die(n, particles);
+                    die(n, particles, &mut self.1);
                 }
                 self.remove(f.id);
             }
             _ => {
                 for n in self.0.iter_mut().filter(|n| n.id == f.id) {
-                    n.receive(event, particles);
+                    if projectiles::owns(n.kind) {
+                        projectiles::receive(n, event, &mut self.1);
+                    } else {
+                        n.receive(event, particles);
+                    }
                 }
             }
         }
@@ -197,11 +208,13 @@ impl NpcList {
     }
 
     fn add(&mut self, f: Fields, particles: &mut Particles, mut blaster: impl FnMut([f32; 2]) -> bool) {
+        let mut new = Npc::from(f);
+        projectiles::added(&mut new, particles.rand());
         // An NPC with the same ID is replaced, whatever its type.
         if let Some(old) = self.0.iter_mut().find(|n| n.id == f.id) {
-            *old = Npc::from(f);
+            *old = new;
         } else if self.0.len() < LIMIT {
-            self.0.push(Npc::from(f));
+            self.0.push(new);
         } else {
             return;
         }
@@ -224,7 +237,14 @@ impl NpcList {
         if !dt.is_finite() || dt <= 0. {
             return touches;
         }
-        self.0.retain_mut(|n| n.tick(dt, victim, particles, &mut touches));
+        let Self(npcs, emits) = self;
+        npcs.retain_mut(|n| {
+            if projectiles::owns(n.kind) {
+                projectiles::tick(n, dt, victim, particles.rand(), emits, &mut touches)
+            } else {
+                n.tick(dt, victim, particles, &mut touches)
+            }
+        });
         touches
     }
 
@@ -238,7 +258,8 @@ impl NpcList {
         punch_type: i32,
     ) -> Option<Vec<u8>> {
         self.0.iter().find_map(|n| {
-            if !matches!(n.kind, PINATA | TURKEY | MINION | 21)
+            // The boss has a check of its own, 1409f42f0, with the same reach.
+            if !matches!(n.kind, PINATA | TURKEY | TURKEY_BOSS | MINION | 21)
                 && !(is_ghost(n.kind) && n.kind != BOSS_GHOST && hand == 6086 && back == 3714)
             {
                 return None;
@@ -270,19 +291,24 @@ impl NpcList {
         now: std::time::Duration,
     ) {
         for n in &self.0 {
+            if projectiles::owns(n.kind) {
+                projectiles::draw(n, c, textures, camera, now.as_millis() as u64);
+                continue;
+            }
             n.draw(c, textures, camera, items, sees_ghosts(face), now.as_millis() as u64);
         }
     }
 }
 
-fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
+pub(crate) fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-/// The effects of ClientNPCList::Die. The ParticleV2 emitters of the turkeys (0x80, 0x222,
+/// The effects of ClientNPCList::Die. The ParticleV2 emitters of the small turkeys (0x80, 0x222,
 /// 0x223) and the trickster (0xb2, 0xdf) are not ported.
-fn die(n: &Npc, particles: &mut Particles) {
+fn die(n: &Npc, particles: &mut Particles, emits: &mut Vec<Emit>) {
     match n.kind {
+        TURKEY_BOSS => projectiles::die(n, particles, emits),
         BLAST => {
             for _ in 0..4 {
                 let angle = particles.rand().float(0., 360.);
@@ -335,12 +361,12 @@ impl Npc {
     }
 
     /// The step toward `dest` at `speed`, ending exactly on it.
-    fn step(&self, dt: f32) -> [f32; 2] {
+    pub(crate) fn step(&self, dt: f32) -> [f32; 2] {
         let gap = [self.dest[0] - self.pos[0], self.dest[1] - self.pos[1]];
         let far = gap[0].hypot(gap[1]);
         if self.speed * dt <= far { gap.map(|v| v / far.max(f32::MIN_POSITIVE) * self.speed * dt) } else { gap }
     }
-    fn walk(&mut self, by: [f32; 2]) {
+    pub(crate) fn walk(&mut self, by: [f32; 2]) {
         self.pos = [self.pos[0] + by[0], self.pos[1] + by[1]];
     }
 

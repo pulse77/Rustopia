@@ -3474,10 +3474,10 @@ impl Session {
             }
         });
         let particles = &mut self.avatars.effects.native;
-        let touches = world
+        let (touches, emits) = world
             .serialization
             .as_mut()
-            .map(|info| info.npcs.tick(dt, victim, particles))
+            .map(|info| (info.npcs.tick(dt, victim, particles), std::mem::take(&mut info.npcs.1)))
             .unwrap_or_default();
         let camera = self.view.map_or([1024., 768.], |v| [v[2] - v[0], v[3] - v[1]]);
         let actors = &self.avatars.actors;
@@ -3541,6 +3541,9 @@ impl Session {
         let effects = &mut self.avatars.v2;
         for (id, player) in &mut self.avatars.actors {
             effects.collect(*id, &mut player.v2);
+        }
+        for emit in emits {
+            effects.add(emit);
         }
         effects.advance(dt);
         for (file, at) in std::mem::take(&mut effects.sounds) {

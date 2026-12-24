@@ -51,6 +51,7 @@ mod card_battle;
 mod pet_battle;
 mod pets;
 mod prelogin;
+mod projectiles;
 mod protocol;
 mod pve;
 mod render;

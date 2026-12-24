@@ -1538,6 +1538,47 @@ fn npcs_arrive_take_punches_and_kill() {
     assert!(player.dead && player.npc_death && player.contact_death.is_none());
 }
 
+/// Game packet 34 event 5 for player `target`.
+fn player_effect(kind: u8, amount: u8, target: i32) -> Vec<u8> {
+    let mut p = update(34, &[]);
+    p[5..8].copy_from_slice(&[kind, amount, 5]);
+    p[48..52].copy_from_slice(&target.to_le_bytes());
+    p
+}
+
+#[test]
+fn pow_stones_kill_only_the_local_avatar_while_it_burps() {
+    // 5.63 1405504e2 to 14055055a: kind 1 on render action 0x1a.
+    let mut s = modern();
+    let state = |s: &Session| s.avatars.local().map(|p| (p.dead, p.npc_death)).unwrap();
+    s.receive(&player_effect(1, 0, 1), Duration::ZERO).unwrap();
+    assert_eq!(state(&s), (false, false), "not burping");
+    s.receive(&player_effect(0, 1, 1), Duration::ZERO).unwrap();
+    s.receive(&player_effect(1, 0, 9), Duration::ZERO).unwrap();
+    assert_eq!(state(&s), (false, false), "somebody else's stones");
+    s.receive(&player_effect(1, 0, 1), Duration::ZERO).unwrap();
+    assert_eq!(state(&s), (true, true));
+    assert!(s.avatars.local().unwrap().contact_death.is_none());
+}
+
+#[test]
+fn neutron_gun_punches_reach_the_server_on_empty_tiles() {
+    // 5.63 14057d49b: hand item 3716 is the exception to the rule for empty tiles.
+    for (hand, sent) in [(0, false), (3716, true)] {
+        let mut s = modern();
+        s.inventory.select(18);
+        let start = s.avatars.local().unwrap().position;
+        let tile = [(start[0] / 32.) as i32 + 1, (start[1] / 32.) as i32];
+        let world = s.world.as_mut().unwrap();
+        let i = crate::interaction::index(world, tile).unwrap();
+        (world.tiles[i].foreground, world.tiles[i].background) = (0, 0);
+        let player = s.avatars.local_mut().unwrap();
+        (player.clothing[5], player.clothing[6]) = (hand, 3714);
+        s.edit_tile(tile).unwrap();
+        assert_eq!(s.take_outgoing().is_some(), sent, "hand item {hand}");
+    }
+}
+
 #[test]
 fn thrown_dropped_and_collected_items_fly() {
     let mut s = modern();
