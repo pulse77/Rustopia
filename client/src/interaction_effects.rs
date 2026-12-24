@@ -885,6 +885,15 @@ impl InteractionEffects {
         self.native.add(0x61, position, add);
     }
 
+    /// One older particle that a newer effect brings along, on the same way as those of a hit.
+    pub fn show_older(&mut self, s: crate::clothing_effects::Spawn) {
+        if s.kind == 1 {
+            self.emit(s.at, s.add.value);
+        } else if !self.bits.spawn(s) {
+            self.native.add(s.kind, s.at, s.add);
+        }
+    }
+
     /// Windows OnBuild1400b626c: action8 emits once, before returning without a hand pose.
     pub fn emit_consumable(&mut self, item: u16, position: [f32; 2]) {
         self.emit_native_particle(if item == 822 { 36 } else { 1 }, position);
