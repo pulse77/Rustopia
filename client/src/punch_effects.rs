@@ -212,6 +212,11 @@ pub fn sound(
         230 => Some(worn[BACK]),
         _ => None,
     };
+    match crate::own_punches::voice(kind, &player.looks()) {
+        Some(crate::own_punches::Voice::Item(id)) => return Some(own(id).map(Cow::Owned)),
+        Some(crate::own_punches::Voice::File(file)) => return Some(Some(Cow::Borrowed(file))),
+        None => {}
+    }
     if let Some(id) = speaker {
         let fallback = matches!(kind, 139 | 140).then_some("audio/galac_mini.wav");
         return Some(own(id).map(Cow::Owned).or(fallback.map(Cow::Borrowed)));

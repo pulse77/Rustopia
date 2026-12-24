@@ -402,7 +402,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
         arm: player.pose.angles[1],
         player: &*player,
         state: &mut state,
-        rand,
+        rand: &mut *rand,
         now_ms,
         body,
         seat,
@@ -418,6 +418,15 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
     let Punch { out, .. } = punch;
     for emit in out {
         send(player, emit);
+    }
+    for (recipe, emit) in crate::own_punches::begin(player, kind, target, state.count, rand).0 {
+        match recipe {
+            Some(recipe) => {
+                let emit = finish(player, emit);
+                player.v2.emit_recipe(recipe, emit);
+            }
+            None => send(player, emit),
+        }
     }
     player.punches = state;
 }
