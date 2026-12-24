@@ -2946,12 +2946,20 @@ impl Session {
             self.avatars.effects.show_older(s);
         }
         if own.alone {
+            if broken {
+                // What an earlier punch left on the tile ends with it all the same.
+                let nothing = crate::tile_hit_effects::Shown::default();
+                self.avatars.effects.stamps.show(&mut self.avatars.v2, &nothing, struck.at, broken);
+            }
             return;
         }
         let (by, from) = (crate::weapon_feedback::Hitter::of(player), player.position);
         if !broken {
             for emit in crate::hand_emitters::hit(player, struck.at) {
                 self.avatars.v2.add(emit);
+            }
+            if crate::hand_emitters::hits_alone(player) {
+                return;
             }
         }
         let puncher = crate::tile_hit_effects::By::of(player);

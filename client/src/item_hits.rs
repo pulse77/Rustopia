@@ -457,6 +457,10 @@ fn puncher(player: &Player) -> Option<u16> {
 /// To be shown before every other effect of the hit, and instead of them when it is `alone`.
 pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: bool, rand: &mut Rand) -> Shown {
     let mut out = Shown::default();
+    // An avatar disguised as a block shows no particles (`m_bNoParticles`).
+    if player.extra.disguise != 0 {
+        return out;
+    }
     if broken && struck.foreground == 0 && struck.background == 0 || player.state[0] & 0x10000 != 0 {
         return out;
     }

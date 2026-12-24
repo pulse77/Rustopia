@@ -120,6 +120,9 @@ fn hits_leave_the_marks_of_the_item() {
     assert_eq!(kinds(&wearing(HAND, WINTER_STAFF, 0, false)), [(0x23c, at), (0x23d, at)]);
     assert!(kinds(&wearing(HAND, LANCE, 0, false)).is_empty());
     assert!(kinds(&wearing(HAND, 2, 0, false)).is_empty());
+    // No ordinary effect follows, whatever the punch.
+    assert!(hits_alone(&wearing(HAND, LANCE, 0, false)) && hits_alone(&wearing(HAND, WINTER_STAFF, STEALTH, false)));
+    assert!(!hits_alone(&wearing(HAND, 2, 0, false)));
     let mut p = wearing(HAND, WINTER_STAFF, 0, false);
     p.invisible = true;
     assert!(kinds(&p).is_empty());
