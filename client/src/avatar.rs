@@ -16,6 +16,17 @@ pub struct Input {
     pub jump: bool,
     pub jump_pressed: bool,
 }
+/// Where a dungeon puts an avatar.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DungeonMove {
+    /// Upper left corner.
+    pub position: [f32; 2],
+    pub velocity: [f32; 2],
+    pub grounded: bool,
+    pub left: bool,
+    pub jump: bool,
+    pub flags: u32,
+}
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Movement {
     pub position: [f32; 2],
@@ -1103,6 +1114,29 @@ impl Player {
             packet,
             now,
         ));
+    }
+    /// One frame in a dungeon, where `dungeon.rs` moves the avatar in place of [`Player::step`]
+    /// (5.63 `OnUpdateDungeon` 140562b30, `SetVisualState` 140522e20): only the looks advance.
+    pub(crate) fn step_dungeon(&mut self, moved: DungeonMove, dt: f32, now: Duration) {
+        self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
+        self.pose.clock = now.as_millis() as u64;
+        self.remote = None;
+        self.position = moved.position;
+        self.velocity = moved.velocity;
+        self.grounded = moved.grounded;
+        self.facing_left = moved.left;
+        self.jump_held = moved.jump;
+        // Bits 18, 19 and 26: hand item, back item and double jump.
+        self.effects.set_active(moved.flags);
+        self.jump_wings = moved.flags & 0x400_0000;
+        self.animate(moved.grounded, dt.max(0.));
+    }
+    /// Highest running speed and gravity from the server's character state.
+    pub(crate) fn pace(&self) -> [f32; 2] {
+        self.movement.map_or([250., 1000.], |m| [m.speed_limit, m.gravity])
+    }
+    pub(crate) fn burned(&mut self) {
+        self.hurt_visual(Hurt::Fire);
     }
     pub fn step(
         &mut self,
@@ -3127,7 +3161,7 @@ pub fn overlaps_solid(
 /// whose one-pixel top the avatar is not standing on. Returns the tile and whether it is a
 /// jump-through tile (the caller checks its alignment). The scan order is 5.43 only,
 /// unverified in 5.63 (the 5.63 ProcessFloor 1405176f0 calls the same probe).
-fn floor_tile(
+pub(crate) fn floor_tile(
     world: &World,
     items: &ItemDatabase,
     pos: [f32; 2],
@@ -3325,7 +3359,7 @@ fn approach(value: f32, step: f32) -> f32 {
     value.signum() * (value.abs() - step).max(0.)
 }
 #[derive(Clone, Copy)]
-enum CollisionQuery {
+pub(crate) enum CollisionQuery {
     Support,
     Sweep(usize),
 }
@@ -3340,7 +3374,7 @@ pub(crate) fn collides_ignoring_one_way(
 ) -> Result<bool, String> {
     Ok(!matches!(collision_type, 2 | 5 | 7) && world.solid_for(index, collision_type, user_id)?)
 }
-fn blocked(
+pub(crate) fn blocked(
     world: &World,
     items: &ItemDatabase,
     pos: [f32; 2],
@@ -3427,6 +3461,8 @@ pub struct Players {
     pub balloon_warz: crate::balloon_warz::BalloonWarz,
     pub v2: crate::particle_v2::System,
     pub card_battles: crate::card_battle::CardBattles,
+    pub dungeon: crate::dungeon::Dungeon,
+    pub party: crate::party_ui::Party,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
     pub zoom: f32,
@@ -3452,6 +3488,8 @@ impl Default for Players {
             balloon_warz: Default::default(),
             v2: Default::default(),
             card_battles: Default::default(),
+            dungeon: Default::default(),
+            party: Default::default(),
             local_id: None,
             zoom: 2.,
             camera_focus: None,

@@ -78,6 +78,11 @@ pub struct ModernWorldSerialization {
 }
 
 impl ModernWorldSerialization {
+    /// `m_terraformType`: 5.63 `World::LoadFromMem` 140ed76a0 reads it into +0x220, between the
+    /// base and the current weather. 25 is a dungeon.
+    pub fn terraform(&self) -> u16 {
+        u16::from_le_bytes([self.suffix[22], self.suffix[23]])
+    }
     pub fn active_weather(&self) -> u16 {
         if self.current_weather == 0 { self.base_weather } else { self.current_weather }
     }

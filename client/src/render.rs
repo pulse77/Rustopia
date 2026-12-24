@@ -112,6 +112,9 @@ pub enum Action {
     AuctionPage(crate::auction_page::Click),
     Storage(crate::world_lock_storage::Click),
     Guide(crate::guide_popups::Click),
+    Dungeon(crate::dungeon_view::Click),
+    /// The profile of a party member.
+    PartyMember(i32),
     SecureAccount,
     /// Confirm the purchase popup.
     StoreBuy,

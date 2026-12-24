@@ -875,6 +875,12 @@ impl InteractionEffects {
         sound
     }
 
+    /// META_PE_SHRAPNEL_BOOM: the pieces of a block, without a player who broke it.
+    pub fn emit_pieces(&mut self, position: [f32; 2], block: u16) {
+        let add = crate::particles::Add { value: block.into(), ..Default::default() };
+        self.native.add(0x61, position, add);
+    }
+
     /// Windows OnBuild1400b626c: action8 emits once, before returning without a hand pose.
     pub fn emit_consumable(&mut self, item: u16, position: [f32; 2]) {
         self.emit_native_particle(if item == 822 { 36 } else { 1 }, position);
