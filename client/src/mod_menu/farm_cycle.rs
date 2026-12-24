@@ -275,8 +275,8 @@ pub struct Memory {
     effort: Option<(Goal, Duration)>,
     /// Damage last seen on the block being broken.
     damage: u8,
-    /// Requested pickups and their amounts.
-    picking: HashMap<u32, u8>,
+    /// The farm's blocks and seeds on the ground, as last seen.
+    drops: Vec<WorldObject>,
     /// Placing and breaking: drops wait until the blocks are used up.
     breaking: bool,
 }
@@ -363,18 +363,14 @@ impl Memory {
                 self.give_up(goal, now);
             }
         }
-        let present: HashMap<u32, bool> = s.world.objects.iter().map(|o| (o.uid, o.picked_at.is_some())).collect();
-        let mut collected = 0;
-        self.picking.retain(|uid, amount| {
-            if !present.contains_key(uid) {
-                collected += u32::from(*amount);
-            }
-            present.get(uid).copied().unwrap_or(false)
-        });
-        self.counts.collected += collected;
-        for drop in s.drops().filter(|o| o.item != GEMS && o.picked_at.is_some()) {
-            self.picking.insert(drop.uid, drop.amount);
-        }
+        // A near server takes a drop away before the next frame, so its pickup is never seen
+        // under way: one that is gone from where the player stands was picked up too.
+        let present: BTreeSet<u32> = s.world.objects.iter().map(|o| o.uid).collect();
+        let gone = self.drops.iter().filter(|o| !present.contains(&o.uid));
+        self.counts.collected +=
+            gone.filter(|o| o.picked_at.is_some() || s.touches(o)).map(|o| u32::from(o.amount)).sum::<u32>();
+        self.drops.clear();
+        self.drops.extend(s.drops().filter(|o| o.item != GEMS).cloned());
     }
 
     /// Records a step that was carried out. `sent`: a request went to the server.

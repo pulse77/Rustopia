@@ -28,6 +28,8 @@ struct Sim {
     refuses: Vec<[i32; 2]>,
     /// No route leads to these tiles.
     unreachable: Vec<[i32; 2]>,
+    /// The server answers a pickup within the same frame.
+    near: bool,
     broken: u32,
     steps: Vec<Step>,
 }
@@ -65,6 +67,7 @@ impl Sim {
             walking: None,
             refuses: Vec::new(),
             unreachable: Vec::new(),
+            near: false,
             broken: 0,
             steps: Vec::new(),
         }
@@ -163,6 +166,9 @@ impl Sim {
             }
         }
         self.pick_up();
+        if self.near {
+            self.pick_up();
+        }
         if self.steps.last() != Some(&step) {
             self.steps.push(step);
         }
@@ -240,6 +246,15 @@ impl Sim {
     fn trees(&self) -> usize {
         self.world.tiles.iter().filter(|t| t.foreground == SEED).count()
     }
+}
+
+#[test]
+fn a_near_server_changes_no_counts() {
+    let mut sim = Sim::new().give(SEED, 6);
+    sim.near = true;
+    sim.until("three harvests of the whole row", |s| s.memory.counts.harvested >= 18);
+    let counts = sim.memory.counts;
+    assert!(counts.collected >= counts.broken, "{counts:?}");
 }
 
 #[test]

@@ -1853,10 +1853,10 @@ fn raymans_fist_sends_one_punch_on_release() {
     let mut s = session();
     s.inventory.select(18);
     s.avatars.local_mut().unwrap().clothing[5] = crate::avatar::RAYMANS_FIST;
-    assert!(s.edit_tile([2, 1]).unwrap());
+    assert!(s.interact_at([80., 48.]).unwrap());
     assert!(s.take_outgoing().is_none(), "the press only starts the charge");
     // The charge bypasses the punch reload, but a press while charging sends nothing.
-    assert!(!s.edit_tile([3, 1]).unwrap());
+    assert!(!s.interact_at([112., 48.]).unwrap());
     assert!(s.take_outgoing().is_none());
     assert!(s.pointer_released().unwrap());
     let packet = s.take_outgoing().expect("release punches");
@@ -1869,6 +1869,15 @@ fn raymans_fist_sends_one_punch_on_release() {
         b
     });
     assert!(!s.pointer_released().unwrap());
+    // A script's edit is a whole click: it lets go by itself, but not of the player's own charge.
+    s.clock += Duration::from_secs(1);
+    assert!(s.edit_tile([2, 1]).unwrap());
+    assert!(s.take_outgoing().is_some());
+    assert!(!s.avatars.local().unwrap().punch_power.charging);
+    s.clock += Duration::from_secs(1);
+    assert!(s.interact_at([80., 48.]).unwrap());
+    assert!(!s.edit_tile([3, 1]).unwrap());
+    assert!(s.avatars.local().unwrap().punch_power.charging);
     // Without the fist item a press punches at once.
     let mut s = session();
     let world = s.world.as_mut().unwrap();

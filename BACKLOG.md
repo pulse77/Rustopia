@@ -1,6 +1,6 @@
 
 ### Next steps
-- Autofarm: try the full cycle ("Cycle" farm mode, F1 menu and Lua) in a real world. So far it has only run in a simulated one. Backgrounds and special blocks can't be farmed.
+- Autofarm: the full cycle runs by itself in the real client on the private server (2026-12-24: break, collect, plant, wait, harvest). Not tried on a slow connection. Backgrounds and special blocks can't be farmed.
 - Effects: compare the newer effects (ParticleV2) with the running 5.63 game: size, blending and timing.
 - Audio: a normal launch has sound again since 2026-12-24 (title music checked). Check sound effects inside a world.
 - Optimize FPS.

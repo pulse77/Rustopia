@@ -85,7 +85,8 @@ fn serve(stream: TcpStream, token: &str, tx: Sender<Pending>) {
                     .unwrap_or_else(|_| json!({ "ok": false, "error": "client did not answer" }))
             }
         };
-        if writeln!(out, "{answer}").is_err() {
+        // In one piece: small writes would wait for each other.
+        if out.write_all(format!("{answer}\n").as_bytes()).is_err() {
             return;
         }
     }

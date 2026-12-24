@@ -2277,8 +2277,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .chain(),
         )
         // Closing the window emits AppExit in PostUpdate of the final frame.
-        .add_systems(Last, persist)
-        .run();
+        .add_systems(Last, persist);
+    #[cfg(target_os = "linux")]
+    app.add_systems(Update, unlock_hidden_frames);
+    app.run();
     Ok(())
 }
 #[derive(Resource)]
@@ -2803,6 +2805,20 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     } else {
         client.connection = Some(connection);
     }
+}
+/// Wayland desktops tell a window they don't show to draw about once a second, and a synced
+/// window waits for that: the game, its movement and its scripts would crawl. Without focus
+/// the game runs at 60 updates a second by itself (`WinitSettings::game`), so it needs no sync.
+#[cfg(target_os = "linux")]
+fn unlock_hidden_frames(mut window: Single<&mut Window, With<PrimaryWindow>>) {
+    let mode = present_mode(window.focused);
+    if window.present_mode != mode {
+        window.present_mode = mode;
+    }
+}
+#[cfg(target_os = "linux")]
+fn present_mode(focused: bool) -> bevy::window::PresentMode {
+    if focused { bevy::window::PresentMode::Fifo } else { bevy::window::PresentMode::AutoNoVsync }
 }
 fn move_players(
     mut commands: Commands,

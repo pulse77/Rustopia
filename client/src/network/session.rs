@@ -3785,7 +3785,12 @@ impl Session {
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
         self.last_tile_touched = None;
         self.touch_pressed = true;
-        self.edit_tile_at(tile, [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.])
+        let charging = |s: &Self| s.avatars.local().is_some_and(|p| p.punch_power.charging);
+        let before = charging(self);
+        let sent = self.edit_tile_at(tile, [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.])?;
+        // This is a whole click. Nobody else would let go of a Rayman's Fist charged by it, and
+        // a charging player can do nothing else.
+        if !before && charging(self) { self.pointer_released() } else { Ok(sent) }
     }
     /// 5.63 IsInFTUE (1405522f0): GameLogic +0x3d4 (OnFTUEWorldSwitchSetActive) or the local
     /// avatar's packet-20 secondary flags (+0x194) bit 0x8000.
