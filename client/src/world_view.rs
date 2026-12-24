@@ -1141,6 +1141,8 @@ pub struct WorldRenderer {
     opaque: HashMap<String, Vec<bool>>,
     /// `_icon` sheets already looked for and absent, so the lookup happens once per sheet.
     missing_icons: std::collections::HashSet<String>,
+    /// Effect sheets that could not be loaded, so each is tried once.
+    missing_effects: std::collections::HashSet<std::sync::Arc<str>>,
     pub(crate) screen_color: ScreenColor,
     pub(crate) fish: crate::fish_tank::FishTanks,
     pub(crate) darkness: crate::darkness::Darkness,
@@ -1672,6 +1674,20 @@ impl WorldRenderer {
     ) -> Option<[i32; 2]> {
         target(world, db, players, viewport, screen)
     }
+    /// Loads the sheets that the running effects need; most kinds never appear.
+    pub(crate) fn load_effects(&mut self, effects: &crate::particle_v2::System, root: &Path, cache: &Path) {
+        for name in effects.missing_sheets(&self.textures) {
+            if self.missing_effects.contains(&name) {
+                continue;
+            }
+            let load = |base: &Path| crate::media::safe_cache_path(base, &name).and_then(assets::load_texture);
+            match load(cache).or_else(|_| load(root)) {
+                Ok(texture) => _ = self.textures.insert(name.to_string(), texture),
+                Err(_) => _ = self.missing_effects.insert(name),
+            }
+        }
+    }
+
     pub(crate) fn load_item(
         &mut self,
         id: u16,
@@ -3069,7 +3085,6 @@ impl WorldRenderer {
         players.effects.trails.draw(c, &self.textures, &camera);
         players.effects.sparks.draw(c, &self.textures, &camera);
         players.effects.bits.draw(c, &self.textures, &camera);
-        players.balloon_warz.draw(c, &self.textures, &camera);
         players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Front);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);

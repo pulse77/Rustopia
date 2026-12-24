@@ -149,6 +149,8 @@ pub struct ParticleSettings {
     pub texture: Option<Arc<str>>,
     /// Size of one cell of the sheet in pixels.
     pub cell: [f32; 2],
+    /// Columns and rows of the sheet, for the few kinds that give these instead of `cell`.
+    pub grid: Option<[i32; 2]>,
     /// Cells of the sheet; an empty list draws the first cell.
     pub anim_frames: Vec<[i32; 2]>,
     pub anim_frame_interval: f32,
@@ -195,6 +197,8 @@ pub struct ParticleSettings {
     pub life_time: f32,
     pub world_pos: [f32; 2],
     pub target_pos: [f32; 2],
+    /// Kept for its place in the original's structure: 5.63 stores it and never adds it to the
+    /// position of a particle.
     pub pos_offset: [f32; 2],
     pub secondary: Secondary,
     /// Drawn before the avatars.
@@ -240,6 +244,7 @@ impl Default for ParticleSettings {
             interpolate_rotation_rate: false,
             texture: None,
             cell: [32.; 2],
+            grid: None,
             anim_frames: Vec::new(),
             anim_frame_interval: 0.,
             anim_frame_timer: 0.,

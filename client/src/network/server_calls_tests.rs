@@ -229,10 +229,13 @@ fn packet_36_shows_a_war_balloon_splash_with_its_sound() {
     // +0x20 is 1 for the first splash of a balloon only.
     splash[36..40].copy_from_slice(&1f32.to_le_bytes());
     s.receive(&splash, Duration::ZERO).unwrap();
-    let sounds = s.take_positioned_sounds();
-    assert_eq!((sounds.len(), &*sounds[0].file, sounds[0].at), (1, "audio/squish.wav", [10., 20.]));
+    s.avatars.v2.advance(0.01);
+    assert_eq!(s.avatars.v2.particles().count(), 10);
+    assert_eq!(std::mem::take(&mut s.avatars.v2.sounds), [("audio/squish.wav", [10., 20.])]);
     s.receive(&game(36, 3, 0, [10., 20.], &[]), Duration::ZERO).unwrap();
-    assert!(s.take_positioned_sounds().is_empty());
+    s.avatars.v2.advance(0.01);
+    assert_eq!(s.avatars.v2.particles().count(), 20);
+    assert!(s.avatars.v2.sounds.is_empty());
 }
 
 #[test]
