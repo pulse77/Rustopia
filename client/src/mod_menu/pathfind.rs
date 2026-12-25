@@ -12,6 +12,11 @@ pub fn place(t: [i32; 2], size: [f32; 2]) -> [f32; 2] {
     [t[0] as f32 * 32. + (32. - size[0]) * 0.5, (t[1] as f32 * 32. + 32. - size[1]).max(0.)]
 }
 
+/// Where an avatar floats in the middle of a tile.
+pub fn centre(t: [i32; 2], size: [f32; 2]) -> [f32; 2] {
+    [0, 1].map(|i| t[i] as f32 * 32. + (32. - size[i]) * 0.5)
+}
+
 /// The tile an avatar stands in: its centre column and the row of its feet.
 pub fn key(position: [f32; 2], size: [f32; 2]) -> [i32; 2] {
     [
@@ -76,15 +81,7 @@ impl Terrain<'_> {
             && (t[0] as u32) < self.world.width
             && (t[1] as u32) < self.world.height
             && self.free(place(t, self.size))
-    }
-    /// Straight movement from `a` to `b` stays free, checked every few pixels.
-    pub fn clear(&self, a: [f32; 2], b: [f32; 2]) -> bool {
-        let distance = (b[0] - a[0]).hypot(b[1] - a[1]);
-        let steps = (distance / 4.).ceil().max(1.) as usize;
-        (0..=steps).all(|i| {
-            let f = i as f32 / steps as f32;
-            self.free([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f])
-        })
+            && self.free(centre(t, self.size))
     }
 }
 
@@ -110,18 +107,14 @@ fn nearest_free(terrain: &Terrain, target: [i32; 2]) -> Option<[i32; 2]> {
     None
 }
 
-/// A flight route from `start` (top-left position) to `target`, as top-left waypoints.
+/// A flight route from `start` (top-left position) to `target`: a position in the centre of every
+/// block on the way. Consecutive blocks touch, and a diagonal pair has both corners free.
 pub fn fly_route(terrain: &Terrain, start: [f32; 2], target: [i32; 2], noclip: bool) -> Result<Vec<[f32; 2]>, String> {
     let (w, h) = (terrain.world.width as i32, terrain.world.height as i32);
     if target[0] < 0 || target[1] < 0 || target[0] >= w || target[1] >= h {
         return Err("That tile is outside the world.".into());
     }
-    if noclip {
-        let p = place(target, terrain.size);
-        let limit = [w as f32 * 32. - terrain.size[0], h as f32 * 32. - terrain.size[1]];
-        return Ok(vec![[p[0].clamp(0., limit[0]), p[1].clamp(0., limit[1])]]);
-    }
-    let goal = nearest_free(terrain, target).ok_or("No free space near that tile.")?;
+    let goal = if noclip { target } else { nearest_free(terrain, target).ok_or("No free space near that tile.")? };
     let begin = key(start, terrain.size);
     let begin = [begin[0].clamp(0, w - 1), begin[1].clamp(0, h - 1)];
     let index = |t: [i32; 2]| (t[1] * w + t[0]) as usize;
@@ -131,7 +124,7 @@ pub fn fly_route(terrain: &Terrain, start: [f32; 2], target: [i32; 2], noclip: b
     let mut passable: Vec<Option<bool>> = vec![None; count];
     let mut free = |t: [i32; 2]| -> bool {
         let i = index(t);
-        *passable[i].get_or_insert_with(|| t == begin || terrain.tile_free(t))
+        *passable[i].get_or_insert_with(|| noclip || t == begin || terrain.tile_free(t))
     };
     let heuristic = |t: [i32; 2]| {
         let dx = (t[0] - goal[0]).abs() as f32;
@@ -177,35 +170,55 @@ pub fn fly_route(terrain: &Terrain, start: [f32; 2], target: [i32; 2], noclip: b
         tiles.push([at as i32 % w, at as i32 / w]);
     }
     tiles.reverse();
-    let mut points: Vec<[f32; 2]> = std::iter::once(start)
-        .chain(tiles.iter().skip(1).map(|t| place(*t, terrain.size)))
-        .collect();
-    if points.len() == 1 {
-        points.push(place(goal, terrain.size));
-    }
-    // String pulling: from each kept point jump to the farthest visible one.
-    let mut smooth = Vec::new();
-    let mut i = 0;
-    while i + 1 < points.len() {
-        let mut j = points.len() - 1;
-        while j > i + 1 && !terrain.clear(points[i], points[j]) {
-            j -= 1;
-        }
-        smooth.push(points[j]);
-        i = j;
-    }
-    Ok(smooth)
+    // Already in the block of the target: only its centre is left.
+    let skip = usize::from(tiles.len() > 1);
+    Ok(tiles.iter().skip(skip).map(|t| centre(*t, terrain.size)).collect())
 }
 
-/// Velocity that moves `position` toward `next` at `speed` without overshooting in `dt`.
-pub fn steer(position: [f32; 2], next: [f32; 2], speed: f32, dt: f32) -> [f32; 2] {
-    let d = [next[0] - position[0], next[1] - position[1]];
-    let distance = d[0].hypot(d[1]);
-    if distance < 0.01 || dt <= 0. {
-        return [0., 0.];
+/// Follows a flight route by jumping from block to block.
+#[derive(Default)]
+pub struct Flight {
+    /// The positions still ahead.
+    pub points: Vec<[f32; 2]>,
+    /// Where the last jump ended.
+    at: Option<[f32; 2]>,
+    next: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hop {
+    Wait,
+    To([f32; 2]),
+    /// Something else moved the avatar, most likely the server.
+    Displaced,
+    /// The next block is no longer free.
+    Blocked,
+    Arrived,
+}
+
+impl Flight {
+    /// Starts on a new route. The gap since the last jump still counts.
+    pub fn follow(&mut self, points: Vec<[f32; 2]>) {
+        (self.points, self.at) = (points, None);
     }
-    let v = speed.min(distance / dt);
-    [d[0] / distance * v, d[1] / distance * v]
+
+    /// Decides what happens at `now`; jumps are at least `gap` seconds apart.
+    pub fn tick(&mut self, now: f32, gap: f32, position: [f32; 2], free: impl Fn([f32; 2]) -> bool) -> Hop {
+        if self.at.is_some_and(|at| (at[0] - position[0]).hypot(at[1] - position[1]) > 4.) {
+            return Hop::Displaced;
+        }
+        let Some(&next) = self.points.first() else { return Hop::Arrived };
+        if now < self.next {
+            return Hop::Wait;
+        }
+        if !free(next) {
+            return Hop::Blocked;
+        }
+        self.points.remove(0);
+        self.at = Some(next);
+        self.next = now + gap;
+        Hop::To(next)
+    }
 }
 
 /// One walking or jumping move, as key timings.
@@ -425,22 +438,61 @@ mod tests {
         let route = fly_route(&terrain, start, [12, floor - 1], false).unwrap();
         let end = *route.last().unwrap();
         assert_eq!(key(end, player.size), [12, floor - 1]);
-        let mut previous = start;
+        let mut previous = key(start, player.size);
         for point in &route {
-            assert!(terrain.clear(previous, *point), "segment {previous:?} -> {point:?} hits the wall");
-            previous = *point;
+            let tile = key(*point, player.size);
+            assert_eq!(*point, centre(tile, player.size));
+            assert!((0..2).all(|i| (tile[i] - previous[i]).abs() <= 1), "{previous:?} -> {tile:?} skips a block");
+            assert!(terrain.free(*point), "{tile:?} is in the wall");
+            previous = tile;
         }
         assert!(route.iter().any(|p| p[1] < (floor - 1) as f32 * 32. - 32.), "route must rise over the wall");
     }
 
     #[test]
-    fn noclip_route_is_direct_and_steering_never_overshoots() {
+    fn a_flight_keeps_a_block_away_from_spikes_around_the_corner() {
+        let (mut world, mut items, player) = scene();
+        let mut spike = items.records[1].clone();
+        spike.action = 6; // deadly
+        items.records.push(spike);
+        // A wall with a spike on its top: the short way round would brush the spike.
+        for y in 4..8 {
+            world.tiles[y * 20 + 8].foreground = 1;
+        }
+        world.tiles[3 * 20 + 8].foreground = 2;
+        assert_ne!(crate::avatar::tile_danger(&world, &items, 3 * 20 + 8), Danger::None);
+        let terrain = Terrain { world: &world, items: &items, user: None, size: player.size, avoid_hazards: true };
+        let route = fly_route(&terrain, place([5, 7], player.size), [11, 7], false).unwrap();
+        for point in &route {
+            let [x, y] = key(*point, player.size);
+            assert!((x - 8).abs() > 1 || (y - 3).abs() > 1 || x != 8 && y != 3, "{x},{y} touches the spike");
+        }
+        assert_eq!(key(*route.last().unwrap(), player.size), [11, 7]);
+    }
+
+    #[test]
+    fn a_noclip_flight_still_visits_every_block() {
         let (world, items, player) = scene();
         let terrain = Terrain { world: &world, items: &items, user: None, size: player.size, avoid_hazards: false };
-        assert_eq!(fly_route(&terrain, [0., 0.], [3, 2], true).unwrap().len(), 1);
-        let v = steer([0., 0.], [3., 4.], 1000., 0.1);
-        assert!((v[0] * 0.1 - 3.).abs() < 1e-4 && (v[1] * 0.1 - 4.).abs() < 1e-4);
-        assert_eq!(steer([1., 1.], [1., 1.], 100., 0.1), [0., 0.]);
+        // Row 8 is solid.
+        let route = fly_route(&terrain, place([3, 5], player.size), [3, 9], true).unwrap();
+        let tiles: Vec<_> = route.iter().map(|p| key(*p, player.size)).collect();
+        assert_eq!(tiles, [[3, 6], [3, 7], [3, 8], [3, 9]]);
+    }
+
+    #[test]
+    fn jumps_keep_their_gap_and_stop_when_something_is_wrong() {
+        let (a, b) = ([6., 1.], [38., 1.]);
+        let mut flight = Flight::default();
+        flight.follow(vec![a, b]);
+        assert_eq!(flight.tick(10., 0.2, [0., 0.], |_| true), Hop::To(a));
+        assert_eq!(flight.tick(10.1, 0.2, a, |_| true), Hop::Wait);
+        assert_eq!(flight.tick(10.25, 0.2, [0., 90.], |_| true), Hop::Displaced);
+        assert_eq!(flight.tick(10.25, 0.2, a, |_| false), Hop::Blocked);
+        assert_eq!(flight.tick(10.25, 0.2, a, |_| true), Hop::To(b));
+        assert_eq!(flight.tick(10.26, 0.2, b, |_| true), Hop::Arrived);
+        flight.follow(vec![a]);
+        assert_eq!(flight.tick(10.3, 0.2, b, |_| true), Hop::Wait);
     }
 
     #[test]

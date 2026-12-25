@@ -21,6 +21,24 @@ fn recorded_modern_jump_header_matches_all_sixty_one_bytes() {
     assert!(!player.last_packet_reliable());
 }
 
+/// A jump of a flying route is reported at once, once, and restarts the 200 ms timer.
+#[test]
+fn a_position_sent_now_is_an_ordinary_packet_and_is_not_sent_twice() {
+    let (_, _, mut player) = tests::scene();
+    let ms = Duration::from_millis;
+    player.packet_for_profile(ms(0), Modern562).unwrap();
+    player.correct([70., 33.]).unwrap();
+    assert!(player.packet_for_profile(ms(50), Modern562).is_none(), "a change alone waits for the timer");
+    player.send_now();
+    let packet = player.packet_for_profile(ms(60), Modern562).unwrap();
+    assert_eq!(f32::from_le_bytes(packet[28..32].try_into().unwrap()), 70.);
+    assert_eq!(packet[16] & 4, 0, "not marked as a position reset");
+    assert_eq!(packet[36..44], [0; 8], "no speed");
+    for at in [61, 200, 259] {
+        assert!(player.packet_for_profile(ms(at), Modern562).is_none(), "sent again after {at} ms");
+    }
+}
+
 #[test]
 fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
     // 5.63 AvatarPacketSender::OnUpdate 0x1404f2600 and the idle check at 0x14051c3e0.

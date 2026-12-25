@@ -189,7 +189,7 @@ pub struct Waypoint {
 pub enum Knob {
     FlySpeed,
     AirJumps,
-    PathSpeed,
+    PathStep,
     FreecamSpeed,
     TimeScale,
     Gravity,
@@ -259,7 +259,7 @@ impl Knob {
     pub const GENERAL: &'static [Knob] = &[
         Knob::FlySpeed,
         Knob::AirJumps,
-        Knob::PathSpeed,
+        Knob::PathStep,
         Knob::FreecamSpeed,
         Knob::TimeScale,
         Knob::Latency,
@@ -272,7 +272,7 @@ impl Knob {
         let (label, min, max, decimals) = match self {
             Knob::FlySpeed => ("Fly speed", 50., 3000., 0),
             Knob::AirJumps => ("Extra air jumps", 0., 10., 0),
-            Knob::PathSpeed => ("Route speed", 50., 3000., 0),
+            Knob::PathStep => ("Fly route: ms per block", 50., 1000., 0),
             Knob::FreecamSpeed => ("Freecam speed", 100., 5000., 0),
             Knob::TimeScale => ("Simulation speed", 0.05, 4., 2),
             Knob::Gravity => ("Gravity x", 0., 4., 2),
@@ -317,7 +317,7 @@ pub struct ModSettings {
     pub link: LinkConditions,
     pub fly_speed: f32,
     pub air_jumps: f32,
-    pub path_speed: f32,
+    pub path_step_ms: f32,
     pub path_mode: PathMode,
     pub freecam_speed: f32,
     pub time_scale: f32,
@@ -351,7 +351,7 @@ impl Default for ModSettings {
             link: LinkConditions::default(),
             fly_speed: 400.,
             air_jumps: 0.,
-            path_speed: 500.,
+            path_step_ms: 200.,
             path_mode: PathMode::Fly,
             freecam_speed: 900.,
             time_scale: 1.,
@@ -429,7 +429,7 @@ impl ModSettings {
         match knob {
             Knob::FlySpeed => &mut self.fly_speed,
             Knob::AirJumps => &mut self.air_jumps,
-            Knob::PathSpeed => &mut self.path_speed,
+            Knob::PathStep => &mut self.path_step_ms,
             Knob::FreecamSpeed => &mut self.freecam_speed,
             Knob::TimeScale => &mut self.time_scale,
             Knob::Gravity => &mut t.gravity_scale,

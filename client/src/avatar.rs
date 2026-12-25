@@ -2022,6 +2022,10 @@ impl Player {
             self.force_send = true;
         }
     }
+    /// Makes the next movement packet due at once. It is an ordinary packet and restarts the timer.
+    pub fn send_now(&mut self) {
+        self.next_send = Duration::ZERO;
+    }
     /// 5.63 AvatarPacketSender::OnUpdate (0x1404f2600). A state waits for the next
     /// 200 ms slot unless its flags hold 0x800 (punch, build, death, respawn) or the
     /// idle check forced it. An unchanged state is sent once more, reliably, and then

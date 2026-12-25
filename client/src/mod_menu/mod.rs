@@ -80,7 +80,7 @@ struct WalkExec {
 struct Route {
     target: Option<[i32; 2]>,
     mode: PathMode,
-    points: Vec<[f32; 2]>,
+    flight: pathfind::Flight,
     planner: Option<pathfind::WalkPlanner>,
     walk: Option<WalkExec>,
     replans: u32,
@@ -671,8 +671,8 @@ impl ModMenu {
                 };
                 match pathfind::fly_route(&terrain, player.position, target, self.on(Flag::Noclip)) {
                     Ok(points) => {
-                        self.say(format!("Flying to {},{} ({} legs)", target[0], target[1], points.len()));
-                        self.route.points = points;
+                        self.say(format!("Flying to {},{} ({} blocks)", target[0], target[1], points.len()));
+                        self.route.flight.follow(points);
                     }
                     Err(e) => {
                         self.say(e);
@@ -1143,9 +1143,10 @@ impl ModMenu {
         // Routes.
         if self.route.active() {
             match self.route_step(connection, dt) {
-                Some(RouteControl::Fly(v)) => {
-                    controls.fly = Some(self.settings.path_speed);
-                    controls.steer = Some(v);
+                Some(RouteControl::Hover) => {
+                    // No gravity between the jumps, or the avatar would fall and report it.
+                    controls.fly = Some(0.);
+                    controls.steer = Some([0.; 2]);
                     input = Input::default();
                 }
                 Some(RouteControl::Walk(i)) => {
@@ -1208,94 +1209,117 @@ impl ModMenu {
         }
     }
 
+    /// Plans again from where the avatar is now. After three times the route ends.
+    fn replan(&mut self, connection: &mut Connection) -> bool {
+        self.route.replans += 1;
+        if self.route.replans > 3 {
+            self.say("Route blocked; giving up.");
+            self.end_route("blocked");
+            return false;
+        }
+        self.plan_route(connection);
+        self.route.active()
+    }
+
+    /// Puts the avatar in the centre of the next block of a flight when it is time to. Every
+    /// jump is reported in the same frame, and that restarts the ordinary packet timer.
+    fn fly_step(&mut self, connection: &mut Connection) -> Option<RouteControl> {
+        let (noclip, avoid_hazards) = (self.on(Flag::Noclip), !self.on(Flag::GodMode));
+        let gap = self.settings.path_step_ms.max(1.) / 1000.;
+        let session = &mut connection.session;
+        let (world, items) = session.world.as_ref().zip(session.items.as_ref())?;
+        let player = session.avatars.local_mut()?;
+        if player.dead || player.frozen || player.freeze_state != 0 {
+            return Some(RouteControl::Hover);
+        }
+        let terrain = pathfind::Terrain { world, items, user: player.user_id, size: player.size, avoid_hazards };
+        let free = |p| noclip || terrain.free(p);
+        match self.route.flight.tick(self.time, gap, player.position, free) {
+            pathfind::Hop::Wait => {}
+            pathfind::Hop::To(next) => {
+                let side = next[0] - player.position[0];
+                if side.abs() > 1. {
+                    player.facing_left = side < 0.;
+                }
+                if player.correct(next).is_ok() {
+                    player.send_now();
+                }
+            }
+            pathfind::Hop::Displaced | pathfind::Hop::Blocked => {
+                if !self.replan(connection) {
+                    return None;
+                }
+            }
+            pathfind::Hop::Arrived => self.arrive(),
+        }
+        Some(RouteControl::Hover)
+    }
+
     fn route_step(&mut self, connection: &mut Connection, dt: f32) -> Option<RouteControl> {
         let (position, size) = connection.session.avatars.local().map(|p| (p.position, p.size))?;
+        if self.route.mode == PathMode::Fly {
+            return self.fly_step(connection);
+        }
         // Replan when stuck.
         if (position[0] - self.route.progress_pos[0]).hypot(position[1] - self.route.progress_pos[1]) > 4. {
             self.route.progress_pos = position;
             self.route.progress_at = self.time;
-        } else if self.time - self.route.progress_at > 1.5 && self.route.planner.is_none() {
-            self.route.replans += 1;
-            if self.route.replans > 3 {
-                self.say("Route blocked; giving up.");
-                self.end_route("blocked");
-                return None;
-            }
-            self.plan_route(connection);
+        } else if self.time - self.route.progress_at > 1.5 && self.route.planner.is_none() && !self.replan(connection) {
+            return None;
         }
-        match self.route.mode {
-            PathMode::Fly => {
-                while let Some(next) = self.route.points.first() {
-                    if (next[0] - position[0]).hypot(next[1] - position[1]) < 0.75 {
-                        self.route.points.remove(0);
-                    } else {
-                        break;
-                    }
+        if let Some(planner) = &mut self.route.planner {
+            let session = &connection.session;
+            if let (Some(world), Some(items)) = (session.world.as_ref(), session.items.as_ref()) {
+                planner.advance(world, items, Duration::from_millis(6));
+            }
+            let result = planner.result.take();
+            match result {
+                Some(Ok(path)) => {
+                    let reached = path.last().map(|p| p.1);
+                    self.route_partial = reached.is_some() && reached != self.route.target;
+                    self.say(match reached {
+                        Some(k) if Some(k) == self.route.target => format!("Walking: {} moves.", path.len()),
+                        _ => format!("Walking as close as possible: {} moves.", path.len()),
+                    });
+                    self.route.planner = None;
+                    self.route.walk = Some(WalkExec { path, index: 0, t: 0. });
+                    self.route.progress_at = self.time;
                 }
-                match self.route.points.first() {
-                    Some(next) => Some(RouteControl::Fly(pathfind::steer(position, *next, self.settings.path_speed, dt))),
-                    None => {
-                        self.arrive();
-                        Some(RouteControl::Fly([0., 0.]))
-                    }
+                Some(Err(e)) => {
+                    self.say(e);
+                    self.end_route(self.status.clone());
+                }
+                None => {
+                    self.route.progress_at = self.time;
                 }
             }
-            PathMode::Walk => {
-                if let Some(planner) = &mut self.route.planner {
-                    let session = &connection.session;
-                    if let (Some(world), Some(items)) = (session.world.as_ref(), session.items.as_ref()) {
-                        planner.advance(world, items, Duration::from_millis(6));
-                    }
-                    let result = planner.result.take();
-                    match result {
-                        Some(Ok(path)) => {
-                            let reached = path.last().map(|p| p.1);
-                            self.route_partial = reached.is_some() && reached != self.route.target;
-                            self.say(match reached {
-                                Some(k) if Some(k) == self.route.target => format!("Walking: {} moves.", path.len()),
-                                _ => format!("Walking as close as possible: {} moves.", path.len()),
-                            });
-                            self.route.planner = None;
-                            self.route.walk = Some(WalkExec { path, index: 0, t: 0. });
-                            self.route.progress_at = self.time;
-                        }
-                        Some(Err(e)) => {
-                            self.say(e);
-                            self.end_route(self.status.clone());
-                        }
-                        None => {
-                            self.route.progress_at = self.time;
-                        }
-                    }
-                    return Some(RouteControl::Walk(Input::default()));
+            return Some(RouteControl::Walk(Input::default()));
+        }
+        let exec = self.route.walk.as_mut()?;
+        let Some((mv, expected)) = exec.path.get(exec.index).copied() else {
+            self.arrive();
+            return None;
+        };
+        let input = mv.input(exec.t, exec.t == 0.);
+        exec.t += dt;
+        if exec.t >= mv.duration {
+            let landed = connection.session.avatars.local().is_some_and(|p| p.grounded);
+            if pathfind::key(position, size) == expected || !landed && exec.t < mv.duration + 0.5 {
+                if pathfind::key(position, size) == expected {
+                    exec.index += 1;
+                    exec.t = 0.;
                 }
-                let exec = self.route.walk.as_mut()?;
-                let Some((mv, expected)) = exec.path.get(exec.index).copied() else {
-                    self.arrive();
+            } else {
+                self.route.replans += 1;
+                if self.route.replans > 5 {
+                    self.say("Lost the route; giving up.");
+                    self.end_route("blocked");
                     return None;
-                };
-                let input = mv.input(exec.t, exec.t == 0.);
-                exec.t += dt;
-                if exec.t >= mv.duration {
-                    let landed = connection.session.avatars.local().is_some_and(|p| p.grounded);
-                    if pathfind::key(position, size) == expected || !landed && exec.t < mv.duration + 0.5 {
-                        if pathfind::key(position, size) == expected {
-                            exec.index += 1;
-                            exec.t = 0.;
-                        }
-                    } else {
-                        self.route.replans += 1;
-                        if self.route.replans > 5 {
-                            self.say("Lost the route; giving up.");
-                            self.end_route("blocked");
-                            return None;
-                        }
-                        self.plan_route(connection);
-                    }
                 }
-                Some(RouteControl::Walk(input))
+                self.plan_route(connection);
             }
         }
+        Some(RouteControl::Walk(input))
     }
 
     // ---- drawing -------------------------------------------------------------------
@@ -1343,7 +1367,7 @@ impl ModMenu {
         let key = self.world_key();
         let waypoints = self.settings.waypoints.get(&key).cloned().unwrap_or_default();
         let marks = overlay::Marks {
-            route: &self.route.points,
+            route: &self.route.flight.points,
             walk: &walk,
             target: self.route.target,
             corrections: &corrections,
@@ -1499,18 +1523,18 @@ impl ModMenu {
                 p.buttons(&[(Cmd::TeleportField, "Go"), (Cmd::TeleportDoor, "Main door")]);
                 p.heading("Pathfinder  (Ctrl+click a tile)");
                 let mode = match self.settings.path_mode {
-                    PathMode::Fly => "Mode: fly (positional)",
+                    PathMode::Fly => "Mode: fly (block by block)",
                     PathMode::Walk => "Mode: walk and jump",
                 };
                 p.buttons(&[(Cmd::CyclePathMode, mode), (Cmd::CancelRoute, "Cancel route")]);
-                p.slider(Knob::PathSpeed, self.settings.path_speed, 500.);
+                p.slider(Knob::PathStep, self.settings.path_step_ms, 200.);
                 if let Some(t) = self.route.target {
                     let state = if let Some(planner) = &self.route.planner {
                         format!("planning ({} spots searched)", planner.expanded)
                     } else if let Some(w) = &self.route.walk {
                         format!("move {}/{}", w.index + 1, w.path.len())
                     } else {
-                        format!("{} legs left", self.route.points.len())
+                        format!("{} blocks left", self.route.flight.points.len())
                     };
                     p.line(&format!("Route to {},{}: {state}", t[0], t[1]), ui::ON);
                 }
@@ -1813,7 +1837,8 @@ impl ModMenu {
 }
 
 enum RouteControl {
-    Fly([f32; 2]),
+    /// Stay in the air; `fly_step` moves the avatar.
+    Hover,
     Walk(Input),
 }
 
