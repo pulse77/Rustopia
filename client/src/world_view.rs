@@ -2044,7 +2044,14 @@ impl WorldRenderer {
         });
         self.captions.advance(players.visual_time, underfoot);
     }
-    pub(crate) fn clear_captions(&mut self) {
+    /// Drops what belongs to the world just left.
+    pub(crate) fn forget_world(&mut self) {
+        self.fish.clear();
+        self.darkness = Default::default();
+        self.machines = Default::default();
+        self.emitters = Default::default();
+        self.tile_files = Default::default();
+        self.extras = Default::default();
         self.captions.clear();
     }
 

@@ -53,6 +53,8 @@ pub enum Action {
     Quit,
     Field(usize),
     GrowId,
+    /// The Connect button of the Online page.
+    Connect,
     Slider(usize),
     Toggle(usize),
     CloseMessage,
@@ -1918,7 +1920,7 @@ pub fn compose(
                     y(20.),
                     false,
                     MUTED_BLUE,
-                    Action::Toggle(99),
+                    Action::Connect,
                 );
                 // Draw last so menu rows cover underlying fields and win hit testing.
                 let enabled = !v.auth.state.is_busy() && !v.auth.state.is_authenticated();

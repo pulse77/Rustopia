@@ -3627,6 +3627,11 @@ impl Camera {
             ((p[1] - self.origin[1]) * self.zoom) as i32 as f32,
         ]
     }
+
+    /// Where a point of the window lies in the world.
+    pub fn unproject(self, p: [f32; 2]) -> [f32; 2] {
+        [p[0] / self.zoom + self.origin[0], p[1] / self.zoom + self.origin[1]]
+    }
 }
 
 /// 5.43 ParticleEmitter::GetPaintballColor 140e9d9d0 (opaque): the eight paintball colours;

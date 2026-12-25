@@ -3,20 +3,66 @@
 //! `--control`/MCP (control.rs) and the Lua executor (mod_menu/lua) both send
 //! `{"cmd": "...", ...}` here and get JSON back. Commands go through the same calls as
 //! the menus and keys. Everything runs on the game thread.
-use super::*;
-use crate::control::Held;
+use super::client::Client;
+use crate::control::{Channel, Held, Pending};
 use crate::items::ItemInfo;
 use crate::network::wire;
+use crate::render::{Action, Page};
+use bevy::prelude::*;
 use serde_json::{Value, json};
 
 #[cfg(feature = "mod-menu")]
-pub(super) type Mods = crate::mod_menu::ModMenu;
+type Mods = crate::mod_menu::ModMenu;
 #[cfg(not(feature = "mod-menu"))]
-pub(super) type Mods = ();
+type Mods = ();
+
+/// Answers `--control` requests on the game thread. See control.rs and mcp.rs.
+pub(super) fn control(
+    channel: Option<Res<Channel>>,
+    mut held: ResMut<Held>,
+    mut client: ResMut<Client>,
+    #[cfg(feature = "mod-menu")] mut mods: ResMut<Mods>,
+    time: Res<Time>,
+    mut commands: Commands,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let Some(channel) = channel else { return };
+    #[cfg(not(feature = "mod-menu"))]
+    let mut mods = ();
+    let now = time.elapsed_secs();
+    let pending: Vec<_> = channel.requests.lock().unwrap().try_iter().collect();
+    for Pending { request, reply } in pending {
+        let answer = match control_command(&mut client, &mut mods, &mut held, &request, now, &mut commands) {
+            Ok(Some(value)) => value,
+            Ok(None) => {
+                exit.write(AppExit::Success);
+                json!({ "ok": true, "quitting": true })
+            }
+            Err(error) => json!({ "ok": false, "error": error }),
+        };
+        let _ = reply.send(answer);
+    }
+}
+
+/// Runs Lua scripts between the network poll and movement. See mod_menu/lua.
+#[cfg(feature = "lua")]
+pub(super) fn run_scripts(
+    time: Res<Time>,
+    mut client: ResMut<Client>,
+    mut mods: ResMut<Mods>,
+    mut held: ResMut<Held>,
+    mut scripts: NonSendMut<crate::mod_menu::lua::Scripts>,
+) {
+    let input = mods.take_lua_input();
+    let mut host = ClientHost { client: &mut client, mods: &mut mods, held: &mut held, now: time.elapsed_secs() };
+    let events = scripts.events(host.client.connection.as_mut(), &input.keys, time.delta_secs());
+    scripts.frame(&mut host, input, &events, time.elapsed_secs_f64());
+    client.dirty |= scripts.show(&mut mods.lua);
+}
 
 /// Handles the commands only `--control` offers, then the shared ones.
 /// `Ok(None)` means the client is quitting.
-pub(super) fn control_command(
+fn control_command(
     client: &mut Client,
     mods: &mut Mods,
     held: &mut Held,
@@ -50,14 +96,14 @@ pub(super) fn control_command(
         if client.page != Page::Online {
             client.action(Action::Page(Page::Online), now);
         }
-        client.action(Action::Toggle(99), now);
+        client.action(Action::Connect, now);
         return Ok(Some(json!({ "ok": true, "note": "signing in with the saved login; poll status" })));
     }
     run(client, mods, held, request, now).map(Some)
 }
 
 /// Runs one shared command.
-pub(super) fn run(
+fn run(
     client: &mut Client,
     mods: &mut Mods,
     held: &mut Held,
@@ -508,11 +554,11 @@ fn from_hex(text: &str) -> Result<Vec<u8>, String> {
 
 /// The game as the Lua executor sees it.
 #[cfg(feature = "lua")]
-pub(super) struct ClientHost<'a> {
-    pub client: &'a mut Client,
-    pub mods: &'a mut Mods,
-    pub held: &'a mut Held,
-    pub now: f32,
+struct ClientHost<'a> {
+    client: &'a mut Client,
+    mods: &'a mut Mods,
+    held: &'a mut Held,
+    now: f32,
 }
 
 #[cfg(feature = "lua")]

@@ -3657,6 +3657,18 @@ impl Session {
             .map(|p| p.net_id)
             .min()
     }
+    /// Does something for the player. A refusal is shown as the hint.
+    pub fn attempt<T>(&mut self, what: impl FnOnce(&mut Self) -> Result<T, String>) {
+        if let Err(error) = what(self) {
+            self.interaction_hint = error;
+        }
+    }
+
+    /// What the item database says about an item.
+    pub fn item(&self, id: u16) -> Option<&crate::items::ItemInfo> {
+        self.items.as_ref()?.records.get(usize::from(id))
+    }
+
     /// Primary pointer input repeats while held for ordinary edits. Enter the
     /// door underfoot only on the press, never falling through to a punch.
     pub fn primary_pointer(&mut self, point: [f32; 2], pressed: bool) -> Result<bool, String> {

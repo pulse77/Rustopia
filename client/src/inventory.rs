@@ -7,6 +7,10 @@ use std::collections::BTreeMap;
 
 use crate::{items::ItemDatabase, protocol::ProtocolVersion};
 
+/// The two items that every player has, in no particular amount.
+pub const FIST: u16 = 18;
+pub const WRENCH: u16 = 32;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stack {
     pub amount: u8,

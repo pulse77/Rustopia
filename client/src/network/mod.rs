@@ -36,8 +36,7 @@ use media_job::fetch_picture;
 pub use media_job::default_cache as default_media_cache;
 use enet_socket::NewPacketSocket;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
-pub use session::Bubble;
-pub use session::CONSOLE_HISTORY_LIMIT;
+pub use session::{Bubble, CONSOLE_HISTORY_LIMIT, Session};
 mod config;
 pub mod diagnostics;
 pub use config::{ConnectionOptions, TransportMode};
@@ -57,7 +56,7 @@ pub struct Connection {
     host: Host<NewPacketSocket>,
     peer: PeerID,
     transport: TransportMode,
-    pub session: session::Session,
+    pub session: Session,
     start: Instant,
     media_config: Option<MediaConfig>,
     media_job: Option<media_job::MediaJob>,
@@ -134,7 +133,7 @@ impl Connection {
             .transpose()?
             .filter(|db| db.version >= 12);
         let transport = options.transport;
-        let mut session = session::Session::with_options(name, wire_cache, options)?;
+        let mut session = Session::with_options(name, wire_cache, options)?;
         if session.profile.modern() {
             session.updater = media_config.clone();
         }

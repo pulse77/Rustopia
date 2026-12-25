@@ -5,13 +5,13 @@ use super::settings::FarmMode;
 use crate::avatar::Input;
 use crate::items::ItemDatabase;
 use crate::network::diagnostics::{GameAction, Journal};
+pub use crate::inventory::FIST;
 use crate::network::Connection;
 use crate::world::{TileExtra, World};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::time::Duration;
 
-pub const FIST: u16 = 18;
 /// Attempts on a tile before a farm leaves it alone.
 pub const ATTEMPT_LIMIT: u32 = 40;
 
