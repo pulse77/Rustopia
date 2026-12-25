@@ -13,7 +13,7 @@ you find one, and delete it when it is fixed.
 - **Future work, low priority:** the Seed Diary, card battles, pet battles, and items that very few
   players use. Everyday gameplay comes first. What already works of these stays in.
 - **Skipped for now:** the mailbox, music, build grids, weather backgrounds and ad placement.
-- **Parked:** pets with their own drawing code ([parked-pets.md](parked-pets.md)).
+- **Partly done:** pets with their own drawing code; 21 are left ([parked-pets.md](parked-pets.md)).
 - **Needs the original running next to ours:** about 170 `partial` rows of
   [coverage-status.tsv](coverage/coverage-status.tsv), mostly exact looks and timing.
 - **Still to be decided:** whether to merge the iPhone touch branch, `codex/ios-playability`.
@@ -37,9 +37,10 @@ you find one, and delete it when it is fixed.
 - **Dungeons** ([dungeons-and-finders.md](dungeons-and-finders.md)): live dungeon worlds (terraform 25,
   server protocol 217 and up) with snapshots, prediction, monsters, punch, shots, panels and the party
   panel. Packet layouts, gates and physics constants were read in 5.63; collisions, hit stages and
-  interpolation in 5.43 only. Missing: the start window with leaderboard and challenges, the arm aim
-  of shots the server fires, particle systems of `NPCRenderers`. The older PvE rooms need protocol
-  999999 and never run. Our server has no dungeons (server note): unit tests only.
+  interpolation in 5.43 only. The start window, its challenges and its league table were read in
+  5.63. Missing: a live check of that window, the arm aim of shots the server fires, particle systems
+  of `NPCRenderers`. The older PvE rooms need protocol 999999 and never run. Our server has no
+  dungeons (server note): unit tests only.
 - **Finder items** (`finders.rs`): the Magic Magnet (8304) shows the item it follows on its icon. 5.63
   draws nothing else and sends nothing. The other finder items have no code of their own in the
   5.43 client, so the server probably decides what they do.
@@ -164,9 +165,9 @@ you find one, and delete it when it is fixed.
 - **Punch effects** (`punch_effects.rs`, `punch_particles.rs`): laser beams, the thrown rose, the
   spring fist and the blue flames were seen in the Rust client with a forced punch type. The emitters of the punch
   types are in `punch_emitters.rs` (5.63), those of items with their own class in `own_punches.rs`
-  (mostly 5.43 only). Missing: types 173, 197 and 223, per-frame and lasting beams, hand items newer
-  than about 14400; type 145's sound and type 151's
-  hair pose; seated hands and avatar scale. The rose's two looks and type 173's tenth punch are
+  (mostly 5.43 only). Those that follow four masks and wings, and the Mystic Wolf's leap, are in
+  `mask_punches.rs`. Missing: type 145's sound and type 151's hair pose; seated hands; avatar scale
+  where a shot does not start at the shoulder; the ball of type 173 does not follow the bat. The rose's two looks and type 173's tenth punch are
   random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
   arm targets of most types and the firework's odds. Server note: our server knows the punch types
   of older items only, so most newer weapons throw the plain fist there.
@@ -267,36 +268,33 @@ you find one, and delete it when it is fixed.
   world. Missing: the icon of
   avatar flag bits 21/22 outside a battle. The flicker of the staging platform and goal icons is a stand-in. Not compared with the running original.
 - **Pets:** worn pets are drawn and move (`pets.rs`). Still missing:
-  - pets with a render object of their own (`OWN_RENDERER` in `pets.rs`), pets described by an
-    ItemRenderers XML and silkworm pets (class 0x15, `DrawSilkworm`) are not drawn. **Parked on
-    2026-12-22** with unconnected code: [parked-pets.md](parked-pets.md);
+  - 21 pets with a render object of their own and Shadow-You (16384) are not drawn; the ids are in
+    [parked-pets.md](parked-pets.md). The rules of the 40 that are drawn are mostly 5.43 only;
+  - clouds of the Food Replicator (12850) and the punch effects of the Avocado Advocate (13426);
   - the shadow pet's trail (particle 0x7f): it is tracked (`Particles::shadows`), but `pets.rs`
     has no draw call for it;
-  - the UFO pet does not look up beds and chairs;
-  - pets do not check the 10th clothing value, as 5.63 `Setup` (`14043fa40`) does. It is the
-    ancestral slot (NetAvatar+0x2e8, stored by `OnSetClothing` at `1405112db`);
   - movement per class comes from the 5.43 bodies. In 5.63 only `Update`'s own logic and
     `RenderAPet`'s constants were compared; nothing was compared with the running original.
-- **Weapon punches:** `weapon_punch.rs` plays the sounds, shots, flames and arm poses. Still
-  missing:
-  - the switch to punch type 245 by a state flag (bit 19 of what 5.43 calls `m_charFlagsMay2019`);
+- **Weapon punches:** `weapon_punch.rs` plays the sounds, shots, flames and arm poses.
+  `worn_punch_types.rs` holds the clothes and transformations that change the type (5.63), and
+  `class_punch_poses.rs` the arms of the items with a class of their own (types 236 to 248; read in
+  5.43, compared with 5.63). A class without a pose stretches the fist. These newer parts have unit
+  tests only. Still missing:
   - the pet's boxing arm for pet punch (7) in the world;
-  - particle 0x166;
-  - the Rayman, star fighter and transformation punches;
-  - particles 0x17b and 0x17c do not follow the local player;
-  - avatar scale is ignored for the muzzle position;
-  - the punch code reads the worn items, where 5.43 `UpdatePunch` reads the transmuted ones in
-    many places;
-  - items such as the speaking hats and shoes show no claw-slash sparks on the target;
+  - a hand pet worn beside the Blood Dragon or a Mystic Wolf should give the punch to that pet;
+  - the arm of the Astral Crest (14146, 14148) and the changing face of 13188;
+  - the pose of a wearer of face item 4288, which 5.63 takes from punch type 27;
+  - particles 0x17b and 0x17c do not follow the local player (`particles.rs`);
+  - avatar scale is used for the shoulder only, not for eyes and heads;
   - outside flames, the pet attacks briefly at the start for some punch types and not at all for
     others, where 5.43 keeps it attacking for the first 0.2 s;
-  - pet flame types 206 and 229, and the arm of the eye beam with face item 0x20a2;
   - the `OnPunchStart` constants were read from 5.43 and matched to the 5.63 case table by strings
     and particle numbers, not compared float by float;
   - not compared with the running original.
 - **Pet battles** ([pet-battles.md](pet-battles.md)): drawn and playable. Still missing:
-  - silkworm pets (class 21, 9 battle pets) and 7 pets described by ItemRenderers XML (15278,
-    15336, 15338, 15394, 15592, 15606, 16090) are not drawn;
+  - the Discoball Companion (15278) is not drawn: its item names no sheet, and 5.43 does not use
+    ItemRenderers files in battles. The six others with such a file show their item's sheet, by the
+    same 5.43 rule; not checked in 5.63;
   - `PowerParticleV2` is passed on; 5.63 itself never uses `HitParticleV2`;
   - the original keeps avatar pointers, here a battle ends when its player leaves;
   - not compared with the running original.
@@ -320,13 +318,20 @@ you find one, and delete it when it is fixed.
   broadcasts, figures' lines and `add_smalltext_forced`. The codes come only from the server's
   `OnEmoticonDataChanged`, whose format is known from a live 5.59 capture; the replacing rules are from
   5.43. Server note: our server never sends the list, so codes stay text there. Missing: pictures while
-  typing. The swear filter (`swearFilter`, on by default) is missing everywhere.
+  typing.
+- **Swear filter** (`swear_filter.rs`, unit tests only): follows the setting for the console, talk
+  bubbles, Super Duper Broadcasts and texts on blocks; sent chat is checked whatever the setting says.
+  Whole words come from the installed `GameData/Localization/file.db`, patterns from the download
+  `Profanity_Filter_Update.dat`. Without that download the original uses a list inside the program,
+  which is not in this repository: put it, in upper case and one per line, in `swear_words.txt` in the
+  client's own folder. Missing: texts typed into dialogs, new symbols each time a sign is shown again,
+  and the counts sent to the publisher (left out on purpose).
 - **Small things** (`small_gaps.rs`, unit tests only, since our server sends none of it): items flying to
   a part of the screen, bedrock patterns on a new Kraken's Block, glue blobs, the Flaming Pepper haze,
   the diamond figure on mannequins, the hidden Exit World row and the tutorial's inventory height. The
   flights know three screen parts by name; the gem counter's name was not found.
-- **Super Duper Broadcast:** shown in the console and as a dialog with a visit button. Missing: the
-  swear filter. Server note: 5.63 (14055c8e0) reads the visit flag from the
+- **Super Duper Broadcast:** shown in the console and as a dialog with a visit button.
+  Server note: 5.63 (14055c8e0) reads the visit flag from the
   second value, but `sdb_send` in `server/src/late_features.hpp` sends an empty string there and the
   flag third, so on our server the visit button never shows.
 - **Ancestral slot** (`more_clothes.rs`): the artifacts' new looks for Winter Robe, Techno Visor,
@@ -337,8 +342,10 @@ you find one, and delete it when it is fixed.
   `ItemRenderers` file (read in 5.63) and the emitters and punches of about
   200 items with their own class. The header of `class_emitters.rs` lists which were compared with
   5.63; the callbacks (`class_callbacks.rs`) and the rest are 5.43 only. To compare the rest, the class
-  methods (vtable+0x180) must first be defined in Ghidra, a few at a time. Missing: punches of 11720,
-  11882/84, 13116, 13968 and the wolf's leap; emitters of 11140 (0x370, 0x372), 11300, 12640, 11724, 10178
+  methods (vtable+0x180) must first be defined in Ghidra, a few at a time. The punches of 11720,
+  11882/84, 13116 and 13968 are in `mask_punches.rs` (unit tests only; the last mostly 5.43 only).
+  Missing: the drawing of the wolf's leap (`pets.rs` has to add `clothing_punches.wolf.offset`) and
+  the glowing ball of 11882/84 on an empty tile; emitters of 11140 (0x370, 0x372), 11300, 12640, 11724, 10178
   and 10054; the elemental glows of `charFlagsMay2019` bits 13-17, Galaxy Skin dust, the Gatotkaca
   set, and the classes the client does not draw.
 - **Lightning weapons, Legendbot, Cape of Shadows and two-coloured item pictures**

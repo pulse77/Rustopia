@@ -154,7 +154,7 @@ impl Body {
         step(step(self.at(-7., -12.), along, ahead), along - 90. * self.dir, above)
     }
     /// The angle of an arm that points from `from` to `target`.
-    fn arm(self, from: [f32; 2], target: [f32; 2]) -> f32 {
+    pub fn arm(self, from: [f32; 2], target: [f32; 2]) -> f32 {
         ((bearing(from, target) - 90.) * self.dir).rem_euclid(360.)
     }
 }
@@ -514,16 +514,28 @@ pub fn pose(player: &mut Player, rand: &mut Rand, dt: f32) -> bool {
             }
         }
         152 => turn(None, Some((-244., 860.))),
-        // 5.43 `MeklethRenderObject::UpdatePunch` 14081bdf0.
-        crate::hand_emitters::OWN_CLASS if worn[HAND] == crate::hand_emitters::MEKLETH => {
-            turn(Some((0., 1200.)), Some((-250., 1200.)));
+        // A lightning ball in one hand, a dragon or a spirit beside the wearer, and a pizza.
+        133 | 199 => {
+            turn(Some((0., 450.)), None);
+            spin(&mut player.pose.angles[1], dt);
+        }
+        162 => {
+            turn(None, Some((20., 900.)));
+            // Not mirrored for a wearer who faces left.
+            player.pose.angles[0] = (bearing(body.at(0., -14.), target) - 90.).rem_euclid(360.);
+        }
+        164 | 194 => {
+            turn(Some((0., 450.)), None);
+            if kind == 194 {
+                player.pose.angles[1] = body.arm(body.shoulder(), target);
+            }
         }
         167 | 174 | 200 => spin(&mut player.pose.angles[1], dt),
         169 => {
             turn(Some((0., 900.)), None);
             player.pose.angles[1] = body.arm(body.shoulder(), target);
         }
-        173 => turn(Some((270., 860.)), Some((0., 450.))),
+        166 | 173 | 175 | 183 => turn(Some((270., 860.)), Some((0., 450.))),
         176 | 210 => turn(Some((0., 450.)), Some((0., 450.))),
         179 => turn(Some((0., 900.)), Some((200., 1800.))),
         188 => turn(Some((200., 900.)), Some((200., 900.))),
@@ -537,7 +549,6 @@ pub fn pose(player: &mut Player, rand: &mut Rand, dt: f32) -> bool {
         }
         193 | 197 | 201 | 204 | 223 => turn(Some((0., 450.)), Some((feet, 450.))),
         235 => turn(Some((feet, 450.)), Some((0., 450.))),
-        194 => player.pose.angles[1] = body.arm(body.shoulder(), target),
         209 => spin(&mut player.pose.angles[0], dt),
         211 => {
             turn(None, Some((-250., 1200.)));
@@ -555,8 +566,9 @@ pub fn pose(player: &mut Player, rand: &mut Rand, dt: f32) -> bool {
         }
         186 => face = 0x1d,
         195 => face = 0x11,
-        202 => face = 0,
-        164 | 177 | 178 | 181 | 184 | 198 | 205 | 225 | 227 | 231 | 232 | 234 => {}
+        // The face stays as well.
+        149 | 202 => return true,
+        177 | 178 | 181 | 184 | 198 | 205 | 225 | 227 | 231 | 232 | 234 => {}
         _ => return false,
     }
     player.pose.body_frame = face;

@@ -4,12 +4,12 @@
 //! `item_hits`.
 //!
 //! Everything here is 5.43 only, unverified in 5.63; each item names the 5.43 function it was
-//! read from. The poses of the arms are not in here, and neither are the Eye of Balor (11720),
-//! Neurovision (11882, 11884) and the Crimson Thief Mask (13116): their emitters start at
-//! constants of the program that were not read. Nothing here was compared with the running game.
+//! read from. The poses of the arms are in `class_punch_poses`, and what follows the wearer of
+//! four masks and wings in `mask_punches`. Nothing here was compared with the running game.
 use crate::{
     avatar::Player,
     emotes::Rand,
+    mask_punches::{self, CRIMSON_MASK, EYE_OF_BALOR, NEUROVISION, NEUROVISION_DARK},
     own_punches::Voice,
     particle_v2::Emit,
     punch_effects::Body,
@@ -37,7 +37,7 @@ fn puncher(kind: u8, looks: &[u16; 9]) -> Option<u16> {
         SANTAS_SACK => (6, &[11458]),
         241 => (0, &[11814, 12302, 13324]),
         243 => (2, &[11704, 11706, 12392]),
-        245 => (4, &[11562, 11768]),
+        245 => (4, &[11562, 11768, EYE_OF_BALOR, NEUROVISION, NEUROVISION_DARK, CRIMSON_MASK]),
         248 => (8, &[11818, 12000, 12240, 12564]),
         _ => return None,
     };
@@ -47,8 +47,8 @@ fn puncher(kind: u8, looks: &[u16; 9]) -> Option<u16> {
 /// The sound the class plays instead of the ordinary punch, where `own_punches::voice` has none.
 pub fn voice(kind: u8, looks: &[u16; 9]) -> Option<Voice> {
     match puncher(kind, looks)? {
-        id @ 11458 => Some(Voice::Item(id)),
-        10996 | 11562 => Some(Voice::File("audio/laser.wav")),
+        id @ (11458 | CRIMSON_MASK) => Some(Voice::Item(id)),
+        10996 | 11562 | NEUROVISION | NEUROVISION_DARK => Some(Voice::File("audio/laser.wav")),
         11768 => Some(Voice::File("audio/click_8bit.wav")),
         _ => None,
     }
@@ -66,6 +66,10 @@ pub struct State {
     /// Where the wearer stood when the punch began.
     origin: [f32; 2],
     rand: Rand,
+    /// What some classes remember of their arms.
+    pub swing: crate::class_punch_poses::Swing,
+    /// The leap of a Mystic Wolf.
+    pub wolf: mask_punches::Wolf,
 }
 
 /// One frame of a player. A held emitter that is not asked for again stops, as `OnPunchStop`
@@ -73,7 +77,9 @@ pub struct State {
 pub fn update(player: &mut Player) {
     let punch = player.pose.interaction.as_mut().filter(|a| !a.build && a.begun);
     let Some(action) = punch else { return };
-    let (kind, target) = (action.weapon.kind, action.target);
+    // `kind` is 0 where the fist stretches.
+    let kind = if action.weapon.fired != 0 { action.weapon.fired } else { action.weapon.kind };
+    let target = action.target;
     // Not by its time: one punch can follow another before that has moved on.
     let begins = !std::mem::replace(&mut action.announced, true);
     if begins {
@@ -82,6 +88,10 @@ pub fn update(player: &mut Player) {
     }
     if player.invisible || player.dead || player.extra.disguise != 0 {
         return;
+    }
+    if let Some((slot, recipe, emit)) = mask_punches::wings(player, target) {
+        let emit = finish(player, emit);
+        player.v2.hold_recipe(slot, recipe, emit);
     }
     let Some(item) = puncher(kind, &player.looks()) else { return };
     if begins {
@@ -98,10 +108,14 @@ pub fn update(player: &mut Player) {
         let emit = finish(player, emit);
         player.v2.hold(u32::from(item) * 16, emit);
     }
+    for (number, emit) in mask_punches::held(player, item, target) {
+        let emit = finish(player, emit);
+        player.v2.hold(u32::from(item) * 16 + number, emit);
+    }
 }
 
 /// What every emitter of an avatar carries.
-fn finish(player: &Player, emit: Emit) -> Emit {
+pub(crate) fn finish(player: &Player, emit: Emit) -> Emit {
     let scale = crate::area_items::scale(player)[0];
     Emit { net_id: player.net_id, facing_left: player.facing_left, scale, ..emit }
 }
@@ -159,7 +173,7 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
             vec![Emit { offset, ..aimed(0x440, pet) }]
         }
         // MysticWolfRenderObject::State::ActivatePunchParticles 1407d29a0. The leap of the wolf
-        // and the sparkles that follow it are not recovered.
+        // is in `mask_punches`.
         11704 | 11706 if player.pet.item != 0 => {
             let pet = player.pet.pos;
             vec![Emit {
@@ -168,6 +182,11 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
                 variant: i32::from(item == 11706),
                 ..Emit::new(0x484, [pet[0], pet[1] - 16.])
             }]
+        }
+        // Three pictures in turn.
+        CRIMSON_MASK if player.pet.item != 0 => {
+            let angle = ((state.count - 1).rem_euclid(3)) as f32;
+            vec![Emit { angle, ..aimed(0x609, mask_punches::thief(player)) }]
         }
         // 14095b8e0.
         11768 => vec![aimed(0x497, at(0., -28.))],

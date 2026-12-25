@@ -79,7 +79,7 @@ fn every_family_sends_its_own_emitters() {
         (187, (HAT, 0), vec![0x270, 0x26f, 0x271, 0x270]),
         (201, (HAT, 0), vec![0x2f3, 0x2f3, 0x2f3, 0x2f5]),
         (221, (HAT, 0), vec![0x360, 0x35c, 0x361]),
-        (227, (HAT, 0), vec![0x387, 0x385, 0x386]),
+        (227, (HAT, 0), vec![0x387, 0x385]),
         (237, (HAND, crate::hand_emitters::MEKLETH), vec![0x4dc]),
         (237, (HAT, 0), vec![]),
         // These have none.
@@ -189,6 +189,28 @@ fn a_charged_fist_glows_and_then_flies() {
     p.v2.once.clear();
     frame(&mut p, 0.01);
     assert!(p.v2.once.is_empty(), "once");
+}
+
+#[test]
+fn a_flash_goes_with_its_avatar_until_the_punch_ends() {
+    for (kind, flash) in [(205, 0x302), (225, 0x375), (227, 0x386), (231, 0x399), (232, 0x3b4)] {
+        let mut p = punching(kind, false, &[]);
+        assert!(!kinds(&start(&mut p)).contains(&flash), "{kind} only holds it");
+        let first = frame(&mut p, 0.01)[0].1;
+        p.position[0] += 5.;
+        let (slot, second) = frame(&mut p, 0.01)[0];
+        assert_eq!((slot, first.kind, second.kind), (SLOT + 3, flash, flash));
+        assert!(close(second.at, [first.at[0] + 5., first.at[1]]), "{kind}");
+        p.pose.interaction = None;
+        assert!(frame(&mut p, 0.01).is_empty());
+    }
+    let mut p = punching(229, false, &[]);
+    (p.pet.item, p.pet.pos) = (2, [980., 500.]);
+    start(&mut p);
+    let first = frame(&mut p, 0.01)[0].1;
+    p.pet.pos[1] -= 3.;
+    let second = frame(&mut p, 0.01)[0].1;
+    assert_eq!((first.kind, first.at[1] - second.at[1]), (0x392, 3.));
 }
 
 #[test]

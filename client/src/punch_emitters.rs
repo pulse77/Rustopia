@@ -72,6 +72,9 @@ pub struct State {
     frame: i32,
     /// An emitter that runs until the punch ends.
     lasting: Option<Emit>,
+    /// An emitter that goes with the avatar or its pet until the punch ends, and its place from
+    /// there.
+    follows: Option<(Emit, [f32; 2])>,
     /// `bFireRate`: an emitter that is sent again every so many seconds.
     repeats: Option<(Emit, f32)>,
     /// The level of a Rayman's Fist that is being charged, and its target.
@@ -81,7 +84,7 @@ pub struct State {
 impl State {
     /// Forgets what the last punch left running.
     pub fn reset(&mut self) {
-        (self.lasting, self.repeats, self.timer) = (None, None, 0.);
+        (self.lasting, self.follows, self.repeats, self.timer) = (None, None, None, 0.);
     }
 }
 
@@ -420,7 +423,12 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
         punch.rows(kind);
         special(&mut punch, kind, items);
     }
-    let Punch { out, .. } = punch;
+    let Punch { mut out, .. } = punch;
+    if let Some(index) = out.iter().position(|e| FOLLOWS.contains(&(kind, e.kind))) {
+        let emit = out.remove(index);
+        let [x, y] = root(player, kind);
+        state.follows = Some((emit, [emit.at[0] - x, emit.at[1] - y]));
+    }
     for emit in out {
         send(player, emit);
     }
@@ -434,6 +442,15 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
         }
     }
     player.punches = state;
+}
+
+/// The flashes that `UpdatePunch` moves along on every frame (`1403e78b0`): their punch type and
+/// their kind.
+const FOLLOWS: [(u8, u32); 6] = [(205, 0x302), (225, 0x375), (227, 0x386), (229, 0x392), (231, 0x399), (232, 0x3b4)];
+
+/// What such a flash is fastened to: the pet for type 229, or else the avatar.
+fn root(player: &Player, kind: u8) -> [f32; 2] {
+    if kind == 229 { player.pet.pos } else { Body::of(player).at(0., 0.) }
 }
 
 /// Hands an emitter over, with what every emitter of an avatar carries.
@@ -1102,6 +1119,17 @@ fn burst(player: &mut Player, state: &mut State, target: [f32; 2], elapsed: f32,
         let emit = Emit { at: body.at(0., 0.), target, ..emit };
         let emit = finish(player, emit);
         player.v2.hold(SLOT, emit);
+    }
+    if let Some((emit, [x, y])) = state.follows {
+        let from = root(player, state.kind);
+        let speed = player.velocity[0];
+        let angle = if state.kind == 205 && speed.abs() > 0.1 {
+            if speed < 0. { -180. } else { 0. }
+        } else {
+            emit.angle
+        };
+        let emit = finish(player, Emit { at: [from[0] + x, from[1] + y], angle, ..emit });
+        player.v2.hold(SLOT + 3, emit);
     }
     match state.kind {
         PET_LASER => {

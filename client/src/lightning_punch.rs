@@ -34,6 +34,7 @@ const CHEST: usize = 8;
 const SPEAR: u8 = 47;
 const TRIDENT: u8 = 49;
 const SUN_BLADE: u8 = 131;
+const LIGHTNING_BALL: u8 = 133;
 const SPIRIT_SPEAR: u8 = 135;
 const GAUNTLETS: u8 = 148;
 const DOOM_STAFF: u8 = 150;
@@ -266,6 +267,14 @@ pub fn burn(kind: u8, player: &Player, target: [f32; 2], elapsed: f32, rand: &mu
             let aim = near(rand, target, 12.);
             let (angle, reach) = (bearing(from, aim), length(from, aim));
             vec![shot(PURPLE_BEAM, from, angle, reach, id), shot(PURPLE_BALL, from, angle, 1., id)]
+        }
+        // The Lightning Ball, from anywhere around the head (`1403e78b0`, type 133).
+        LIGHTNING_BALL => {
+            let [sx, sy] = crate::area_items::scale(player);
+            let (ahead, above) = (rand.int(0, 18) as f32, rand.int(0, 8) as f32 + 32.);
+            let from = [middle + ahead * dir * sx, bottom - above * sy];
+            let aim = near(rand, target, 12.);
+            pair([BLUE_BEAM, BLUE_BALL], from, bearing(from, aim), length(from, aim))
         }
         SPIRIT_SPEAR => {
             if player.extra.seat.sitting {

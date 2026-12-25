@@ -128,3 +128,44 @@ fn transmuted_clothes_look_like_their_link() {
     assert_eq!(p.clothing[5], 98);
     assert!(crate::avatar::parse_links(";|x:y,").is_empty());
 }
+
+#[test]
+fn some_plain_starts_still_have_a_pose() {
+    for (kind, face) in [(85, 4), (133, 4), (162, 4), (166, 4), (175, 4), (182, 4), (183, 4), (199, 4)] {
+        let mut p = punching(kind, 0);
+        assert!(start(&mut p).is_empty(), "{kind}");
+        assert_eq!(p.pending_sounds, ["audio/punch_miss.wav"], "{kind}");
+        assert!(p.pose.stretched().is_none(), "{kind}");
+        update(&mut p, &mut Rand::seeded(1), 0.016);
+        assert_eq!(p.pose.body_frame, face, "{kind}");
+    }
+    // The Lightning Ball strikes from around the head.
+    let mut p = punching(133, 0);
+    start(&mut p);
+    let shots = update(&mut p, &mut Rand::seeded(1), 0.016);
+    assert_eq!(kinds(&shots), [0x147, 0x148]);
+    let [x, y] = shots[1].at;
+    assert!((1000. ..1018.).contains(&x) && (461. ..=468.).contains(&y), "{x} {y}");
+}
+
+#[test]
+fn two_pets_breathe_only_what_clothes_make_of_it() {
+    for kind in [206, 229] {
+        for (face, flames) in [(0, vec![]), (0x1390, vec![0xed])] {
+            let mut p = punching(kind, 0);
+            p.clothing[4] = face;
+            begin(&mut p, &crate::hazards::tests::database(5667), &mut Rand::seeded(1), 1000);
+            assert_eq!(kinds(&update(&mut p, &mut Rand::seeded(1), 0.016)), flames, "{kind} {face:x}");
+        }
+    }
+}
+
+#[test]
+fn the_shoulder_of_a_bigger_avatar_is_higher() {
+    let p = punching(3, 0);
+    let mut rand = Rand::seeded(1);
+    let mut s = stance(&p, [1064., 480.], &mut rand);
+    assert_eq!(s.shoulder(), [993., 486.]);
+    s.scale = [2.; 2];
+    assert_eq!(s.shoulder(), [986., 472.]);
+}
