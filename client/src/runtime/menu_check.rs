@@ -128,7 +128,7 @@ pub(super) fn check_live_menu(
         "deadline exceeded"
     } else if client.message.is_some() && idle {
         "login stopped"
-    } else if check.step == Step::OpenOnline && now >= 1.7 && visible(Action::Page(Page::Online)) {
+    } else if check.step == Step::OpenOnline && now >= 1.7 && visible(Action::Play) {
         println!("menu-check: Play Online");
         client.action(Action::Page(Page::Online), now);
         check.step = Step::Connect;

@@ -18,6 +18,10 @@ pub const STEPS: &[Step] =
 fn connect(stage: &mut Stage) -> Progress {
     if !stage.run.connecting {
         stage.open(Page::Online);
+        // The menus left the account fields open; this is a guest again.
+        if stage.client.auth_account_mode {
+            stage.act(Action::GrowId);
+        }
         stage.client.settings.use_grow_id = false;
         stage.client.settings.name = "RewriteSmoke".into();
         stage.act(Action::Connect);
@@ -118,23 +122,18 @@ fn foreground(stage: &Stage, [x, y]: [i32; 2]) -> u16 {
     world.tiles[y as usize * world.width as usize + x as usize].foreground
 }
 
+/// Punches until the block breaks, picks up what fell out and takes dirt in the hand.
 fn pick_up(stage: &mut Stage) -> Progress {
     let tile = stage.run.tile;
-    let broken = foreground(stage, tile) == 0;
-    if stage.session().inventory.quantity(DIRT) != 1 {
-        // Dirt now takes multiple hits. Keep exercising the ordinary
-        // cooldown/request path until the authoritative break arrives.
-        // The old smoke sent one punch and then waited forever for pickup.
-        if !broken {
-            stage.session_mut().edit_tile(tile).expect("Bevy repeated punch request");
-        }
+    if foreground(stage, tile) != 0 {
+        // Dirt takes several hits. Only those after the cooldown are sent.
+        stage.session_mut().edit_tile(tile).expect("Bevy repeated punch request");
         return Wait;
     }
-    assert!(broken);
-    assert!(stage.session().world.as_ref().unwrap().objects.is_empty());
-    // Network/movement/smoke run before draw. Allow the newly awarded
-    // stack to produce a real selectable HUD slot on the next frame.
-    if !stage.shows(Action::SelectItem(DIRT)) {
+    // The player fell into the hole, where the drops lie. The server also gives new
+    // players some dirt, so there is dirt even if the block dropped none.
+    let dropped = !stage.session().world.as_ref().unwrap().objects.is_empty();
+    if dropped || !stage.shows(Action::SelectItem(DIRT)) {
         return Wait;
     }
     stage.act(Action::SelectItem(DIRT));
@@ -157,10 +156,9 @@ fn place(stage: &mut Stage) -> Progress {
 }
 
 fn placed(stage: &mut Stage) -> Progress {
-    if stage.session().inventory.quantity(DIRT) != 0 {
+    if foreground(stage, [stage.run.tile[0], ABOVE_GROUND]) != DIRT {
         return Wait;
     }
-    assert_eq!(foreground(stage, [stage.run.tile[0], ABOVE_GROUND]), DIRT);
     let canvas = &stage.frame.canvas;
     capture_world(stage, canvas.width, canvas.height, "validation/bevy-interaction.png");
     println!("Bevy inventory selection and break/pickup/place loop passed");

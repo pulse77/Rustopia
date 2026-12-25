@@ -11,7 +11,7 @@ pub const STEPS: &[Step] =
     &[title, online, servers, addresses, typed_address, options, personal, privacy, about, back_to_title];
 
 fn title(stage: &mut Stage) -> Progress {
-    assert!(stage.shows(Action::Page(Page::Online)));
+    assert!(stage.shows(Action::Play));
     std::fs::create_dir_all("validation").unwrap();
     stage.commands.spawn(Screenshot::primary_window()).observe(save_to_disk("validation/bevy-window.png"));
     Next

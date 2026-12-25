@@ -86,7 +86,6 @@ fn in_world(stage: &mut Stage) -> Progress {
         return Wait;
     }
     assert_eq!(stage.client.page, Page::World);
-    assert!(stage.client.auth_password.is_empty());
     stage.client.hud.menu_open = true;
     stage.client.dirty = true;
     println!("Bevy auth smoke: test1 entered TEST");

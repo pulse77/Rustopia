@@ -135,6 +135,12 @@ entry, logout, account switching, reconnection, cancellation, and
 unconfirmed/mismatched identity rejection. They use only the synthetic fixture
 accounts.
 
+The cancel and dismiss checks need a sign-in page that takes its time. Send
+`delay_ms=5000` to the test server's `/mock-auth/control` first. The window must
+have the keyboard focus. `--smoke-test` plays through the menus; with
+`--server` it also walks, breaks, picks up and places in the world TEST, which
+needs a server started with `--flat-worlds`.
+
 ## Chat
 
 In a world, press Enter or click the chat bubble to open chat. Type a message
