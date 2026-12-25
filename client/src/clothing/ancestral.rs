@@ -12,11 +12,11 @@
 //! sizes were measured by running those classes from the 5.63 memory dump, except the Soul
 //! Orb's, which were read from the code. Not compared with the running game.
 //!
-//! `class_emitters` runs the sparkles every artifact gives off. Missing: the ones of the shards
+//! `clothing::emitters` runs the sparkles every artifact gives off. Missing: the ones of the shards
 //! (0x135).
 
 use crate::avatar::Player;
-use crate::clothing_effects::{Figure, Sprite};
+use crate::clothing::effects::{Figure, Sprite};
 use std::f32::consts::TAU;
 
 const FACE: usize = 4;
@@ -288,5 +288,5 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
 }
 
 #[cfg(test)]
-#[path = "more_clothes_tests.rs"]
+#[path = "ancestral_tests.rs"]
 mod tests;

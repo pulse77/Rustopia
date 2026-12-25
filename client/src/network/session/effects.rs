@@ -3,10 +3,9 @@ use super::calls::variant_u32;
 use super::*;
 use crate::{
     avatar::{Player, Players},
-    clothing_render::{self, Wardrobe},
-    emotes, hand_emitters,
+    clothing::{self, render::Wardrobe},
+    emotes,
     interaction_effects::InteractionEffects,
-    item_hits,
     items::ItemInfo,
     particle_v2, particles,
     pets::Puff,
@@ -244,7 +243,7 @@ impl Session {
         }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
         let (v2, effects) = (&mut self.avatars.v2, &mut self.avatars.effects);
-        let own = item_hits::shown(player, items, struck, broken, &mut emotes::Rand::default());
+        let own = clothing::item_hits::shown(player, items, struck, broken, &mut emotes::Rand::default());
         for (recipe, emit) in own.emits {
             v2.add_recipe(&recipe, emit);
         }
@@ -259,10 +258,10 @@ impl Session {
             return;
         }
         if !broken {
-            for emit in hand_emitters::hit(player, struck.at) {
+            for emit in clothing::hand_emitters::hit(player, struck.at) {
                 v2.add(emit);
             }
-            if hand_emitters::hits_alone(player) {
+            if clothing::hand_emitters::hits_alone(player) {
                 return;
             }
         }
@@ -328,7 +327,7 @@ fn hit_with_clothes(
     let Some(player) = avatars.actors.get_mut(&net_id) else { return false };
     let mut wardrobe = std::mem::take(&mut player.wardrobe);
     let aimed = if struck.foreground != 0 { struck.foreground } else { struck.background };
-    let scene = clothing_render::Scene { ms: now.as_millis() as u64, aimed, ..Default::default() };
+    let scene = clothing::render::Scene { ms: now.as_millis() as u64, aimed, ..Default::default() };
     let ordinary = wardrobe.hit_tile(player, items, &scene, struck.at, destroyed);
     put_on(player, wardrobe, &mut avatars.effects.native);
     ordinary

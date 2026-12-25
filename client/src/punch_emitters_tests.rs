@@ -80,7 +80,7 @@ fn every_family_sends_its_own_emitters() {
         (201, (HAT, 0), vec![0x2f3, 0x2f3, 0x2f3, 0x2f5]),
         (221, (HAT, 0), vec![0x360, 0x35c, 0x361]),
         (227, (HAT, 0), vec![0x387, 0x385]),
-        (237, (HAND, crate::hand_emitters::MEKLETH), vec![0x4dc]),
+        (237, (HAND, crate::clothing::hand_emitters::MEKLETH), vec![0x4dc]),
         (237, (HAT, 0), vec![]),
         // These have none.
         (0, (HAT, 0), vec![]),
@@ -261,7 +261,7 @@ fn every_type_sends_finite_emitters_the_engine_knows() {
 
 #[test]
 fn the_dragon_beside_the_wearer_breathes() {
-    let mut p = punching(175, false, &[(CHEST, crate::custom_items::DRAGON_CHARM)]);
+    let mut p = punching(175, false, &[(CHEST, crate::clothing::custom::DRAGON_CHARM)]);
     for (dragon, frames) in [(-1, [0, 0]), (0, [0, 2]), (2, [2, 2]), (9, [0, 0])] {
         p.custom.dragon.current = dragon;
         let sent = start(&mut p);

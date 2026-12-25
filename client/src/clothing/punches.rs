@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: MIT
-//! Punches of clothes and pets with a class of their own that `own_punches` does not have: what
+//! Punches of clothes and pets with a class of their own that `clothing::own_punches` does not have: what
 //! `OnPunchStart` and `UpdatePunch` of the class send out. What they leave on the tile is in
-//! `item_hits`.
+//! `clothing::item_hits`.
 //!
 //! Everything here is 5.43 only, unverified in 5.63; each item names the 5.43 function it was
-//! read from. The poses of the arms are in `class_punch_poses`, and what follows the wearer of
-//! four masks and wings in `mask_punches`. Nothing here was compared with the running game.
+//! read from. The poses of the arms are in `clothing::punch_poses`, and what follows the wearer of
+//! four masks and wings in `clothing::mask_punches`. Nothing here was compared with the running game.
 use crate::{
     avatar::Player,
+    clothing::{
+        self,
+        mask_punches::{CRIMSON_MASK, EYE_OF_BALOR, NEUROVISION, NEUROVISION_DARK},
+        own_punches::Voice,
+    },
     emotes::Rand,
-    mask_punches::{self, CRIMSON_MASK, EYE_OF_BALOR, NEUROVISION, NEUROVISION_DARK},
-    own_punches::Voice,
     particle_v2::Emit,
     punch_effects::Body,
 };
@@ -44,7 +47,7 @@ fn puncher(kind: u8, looks: &[u16; 9]) -> Option<u16> {
     Some(looks[slot]).filter(|id| items.contains(id))
 }
 
-/// The sound the class plays instead of the ordinary punch, where `own_punches::voice` has none.
+/// The sound the class plays instead of the ordinary punch, where `clothing::own_punches::voice` has none.
 pub fn voice(kind: u8, looks: &[u16; 9]) -> Option<Voice> {
     match puncher(kind, looks)? {
         id @ (11458 | CRIMSON_MASK) => Some(Voice::Item(id)),
@@ -67,9 +70,9 @@ pub struct State {
     origin: [f32; 2],
     rand: Rand,
     /// What some classes remember of their arms.
-    pub swing: crate::class_punch_poses::Swing,
+    pub swing: crate::clothing::punch_poses::Swing,
     /// The leap of a Mystic Wolf.
-    pub wolf: mask_punches::Wolf,
+    pub wolf: clothing::mask_punches::Wolf,
 }
 
 /// One frame of a player. A held emitter that is not asked for again stops, as `OnPunchStop`
@@ -89,7 +92,7 @@ pub fn update(player: &mut Player) {
     if player.invisible || player.dead || player.extra.disguise != 0 {
         return;
     }
-    if let Some((slot, recipe, emit)) = mask_punches::wings(player, target) {
+    if let Some((slot, recipe, emit)) = clothing::mask_punches::wings(player, target) {
         let emit = finish(player, emit);
         player.v2.hold_recipe(slot, recipe, emit);
     }
@@ -108,7 +111,7 @@ pub fn update(player: &mut Player) {
         let emit = finish(player, emit);
         player.v2.hold(u32::from(item) * 16, emit);
     }
-    for (number, emit) in mask_punches::held(player, item, target) {
+    for (number, emit) in clothing::mask_punches::held(player, item, target) {
         let emit = finish(player, emit);
         player.v2.hold(u32::from(item) * 16 + number, emit);
     }
@@ -116,14 +119,14 @@ pub fn update(player: &mut Player) {
 
 /// What every emitter of an avatar carries.
 pub(crate) fn finish(player: &Player, emit: Emit) -> Emit {
-    let scale = crate::area_items::scale(player)[0];
+    let scale = crate::clothing::area_items::scale(player)[0];
     Emit { net_id: player.net_id, facing_left: player.facing_left, scale, ..emit }
 }
 
 /// `MatrixVisorRenderObject::GetFireSpotOffset`, from the feet. `GetClotingAvatarOffset`, which
 /// a few other clothes set, is not in it.
 fn visor(player: &Player) -> [f32; 2] {
-    let [sx, sy] = crate::area_items::scale(player);
+    let [sx, sy] = crate::clothing::area_items::scale(player);
     let worn = player.looks();
     let y = match (worn[PANTS], worn[SHOES]) {
         (pants, BUMBLE_BOT) if pants != LOW_PANTS => -33.,
@@ -135,7 +138,7 @@ fn visor(player: &Player) -> [f32; 2] {
 /// The Pineapple Warrior Charm's spirit, 5.43 1407ae490. It swells by a twentieth, which is
 /// left out.
 fn spirit(player: &Player) -> [f32; 2] {
-    let [sx, sy] = crate::area_items::scale(player);
+    let [sx, sy] = crate::clothing::area_items::scale(player);
     let seat = if player.extra.seat.sitting { [-4., 4.] } else { [0.; 2] };
     [Body::of(player).dir * 16. * sx * 1.25 + seat[0], -40. * sy + seat[1]]
 }
@@ -146,7 +149,7 @@ fn tile(at: [f32; 2]) -> [f32; 2] {
 
 /// What the start of the punch sends out once.
 fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec<Emit> {
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     let (worn, sitting) = (player.looks(), player.extra.seat.sitting);
     let feet = [body.middle, body.bottom];
     let at = |x: f32, y: f32| body.at(x * sx, y * sy);
@@ -173,7 +176,7 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
             vec![Emit { offset, ..aimed(0x440, pet) }]
         }
         // MysticWolfRenderObject::State::ActivatePunchParticles 1407d29a0. The leap of the wolf
-        // is in `mask_punches`.
+        // is in `clothing::mask_punches`.
         11704 | 11706 if player.pet.item != 0 => {
             let pet = player.pet.pos;
             vec![Emit {
@@ -186,7 +189,7 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
         // Three pictures in turn.
         CRIMSON_MASK if player.pet.item != 0 => {
             let angle = ((state.count - 1).rem_euclid(3)) as f32;
-            vec![Emit { angle, ..aimed(0x609, mask_punches::thief(player)) }]
+            vec![Emit { angle, ..aimed(0x609, clothing::mask_punches::thief(player)) }]
         }
         // 14095b8e0.
         11768 => vec![aimed(0x497, at(0., -28.))],
@@ -273,5 +276,5 @@ fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Option<Emit> {
 }
 
 #[cfg(test)]
-#[path = "clothing_punches_tests.rs"]
+#[path = "punches_tests.rs"]
 mod tests;

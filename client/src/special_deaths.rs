@@ -19,7 +19,7 @@
 //! 999999, like the body that it belongs to, and is left out.
 use crate::{
     avatar::Player,
-    clothing_effects::{BACK_ACTIVE, Figure, Spawn, Sprite},
+    clothing::effects::{BACK_ACTIVE, Figure, Spawn, Sprite},
     emotes::Rand,
     particle_v2::{Emit, Recipe},
     particles::Add,

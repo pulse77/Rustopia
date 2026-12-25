@@ -262,7 +262,7 @@ impl Session {
         if let Some(item) = ball {
             crate::weapon_feedback::paint_punch(player, index, width);
             let tile = [index % width, index / width].map(|v| v as f32 * 32. + 16.);
-            player.v2.emit(crate::hand_emitters::paintball(player.center_point(), tile, item));
+            player.v2.emit(crate::clothing::hand_emitters::paintball(player.center_point(), tile, item));
         }
     }
 
@@ -288,7 +288,7 @@ impl Session {
         if shooter.extra.punch_type == 115 {
             shooter.pose.interact(target, false);
         }
-        let ball = crate::hand_emitters::paintball(shooter.center_point(), target, item);
+        let ball = crate::clothing::hand_emitters::paintball(shooter.center_point(), target, item);
         self.avatars.v2.add(ball);
     }
 

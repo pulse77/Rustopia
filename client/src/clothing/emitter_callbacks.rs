@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 //! What the particles of worn items look like whose classes describe them themselves, in the
-//! callbacks they hand to `UpdateEmitterCallback`. `class_emitters` says when and where.
+//! callbacks they hand to `UpdateEmitterCallback`. `clothing::emitters` says when and where.
 //!
 //! Evidence: 5.43 only, unverified in 5.63; each function names the 5.43 one it was read from.
 
 use crate::{
-    class_emitters::{burst, paint},
+    clothing::emitters::{burst, paint},
     emotes::Rand,
     particle_v2::{
         Curve, Field, ParticleSettings,
@@ -677,5 +677,5 @@ pub fn seeds(_: f32, _: [f32; 2]) -> ParticleFn {
 }
 
 #[cfg(test)]
-#[path = "class_callbacks_tests.rs"]
+#[path = "emitter_callbacks_tests.rs"]
 mod tests;

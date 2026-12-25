@@ -10,7 +10,7 @@
 //! the abilities of the classes are not in it.
 use crate::{
     avatar::Player,
-    clothing_effects::{Effects, Figure, Motion, Sprite},
+    clothing::effects::{Effects, Figure, Motion, Sprite},
 };
 
 /// The sheets of `TABLE`.
@@ -319,7 +319,7 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
 }
 
 /// How far below its place the whole wearer is drawn (negative is up) because of the items here,
-/// on top of what `clothing_effects::hover` already gives. The two are added; like `hover`, it is
+/// on top of what `clothing::effects::hover` already gives. The two are added; like `hover`, it is
 /// not for somebody who sits, lies in bed or is transformed. Measured by running
 /// `AvatarRenderData::GetClotingAvatarOffset` (5.63 1403b9d70) for every item of `TABLE`; the
 /// items that are not here got 0. Heights of different slots add up.
@@ -1566,5 +1566,5 @@ static TABLE: &[Row] = &[
 ];
 
 #[cfg(test)]
-#[path = "clothing_classes_tests.rs"]
+#[path = "classes_tests.rs"]
 mod tests;

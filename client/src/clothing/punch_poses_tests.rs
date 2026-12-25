@@ -76,7 +76,7 @@ fn a_transformed_wearer_swings_no_arm() {
 fn every_pose_keeps_finite_arms_on_both_sides() {
     let items = POSES.iter().flat_map(|p| p.items).copied();
     for item in items.chain([HARP, WAND, DRUM, OSSORY, BEAT_BOX]) {
-        for (kind, slot) in (237..=248).filter_map(|k| crate::own_punches::slot(k).map(|s| (k, s))) {
+        for (kind, slot) in (237..=248).filter_map(|k| crate::clothing::own_punches::slot(k).map(|s| (k, s))) {
             for left in [false, true] {
                 let mut p = punching(slot, item, kind);
                 p.facing_left = left;

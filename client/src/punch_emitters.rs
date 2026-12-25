@@ -392,7 +392,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
         player.punches = state;
         return;
     }
-    let scale = crate::area_items::scale(player);
+    let scale = crate::clothing::area_items::scale(player);
     if strays(kind) {
         target = near(rand, target, 6.);
         if let Some(action) = &mut player.pose.interaction {
@@ -432,7 +432,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
     for emit in out {
         send(player, emit);
     }
-    for (recipe, emit) in crate::own_punches::begin(player, kind, target, state.count, rand).0 {
+    for (recipe, emit) in crate::clothing::own_punches::begin(player, kind, target, state.count, rand).0 {
         match recipe {
             Some(recipe) => {
                 let emit = finish(player, emit);
@@ -459,7 +459,7 @@ fn send(player: &mut Player, emit: Emit) {
     player.v2.emit(emit);
 }
 fn finish(player: &Player, emit: Emit) -> Emit {
-    let scale = if scaled(emit.kind) { crate::area_items::scale(player)[0] } else { emit.scale };
+    let scale = if scaled(emit.kind) { crate::clothing::area_items::scale(player)[0] } else { emit.scale };
     Emit { net_id: player.net_id, facing_left: player.facing_left, scale, ..emit }
 }
 /// The emitter that a customized punch describes (`op_particle2`), sent from `punch_effects`.
@@ -516,7 +516,7 @@ fn carried(p: &mut Punch, raw: u8) {
         let emit = Emit { frames, ..p.aimed(0x1cf, at, f32::from(left)) };
         p.out.push(emit);
     }
-    if raw == DAYLIGHT_DRAGON && p.player.looks()[CHEST] == crate::custom_items::DRAGON_CHARM {
+    if raw == DAYLIGHT_DRAGON && p.player.looks()[CHEST] == crate::clothing::custom::DRAGON_CHARM {
         // The dragon beside the wearer breathes, 5.63 1403c4eb3. The frames are 5.43 only.
         let at = p.body.at(6., -40.);
         let frames = match p.player.custom.dragon.current {
@@ -829,8 +829,8 @@ fn special(p: &mut Punch, kind: u8, items: &ItemDatabase) {
             let at = step(from, bearing(from, target), 24.);
             p.out.push(Emit { angle, target, offset: [0., 8.], ..Emit::new(0x3cd, at) });
         }
-        crate::hand_emitters::OWN_CLASS if hand == crate::hand_emitters::MEKLETH => {
-            let emit = crate::hand_emitters::mekleth(p.player, p.target, p.state.count, p.rand);
+        crate::clothing::hand_emitters::OWN_CLASS if hand == crate::clothing::hand_emitters::MEKLETH => {
+            let emit = crate::clothing::hand_emitters::mekleth(p.player, p.target, p.state.count, p.rand);
             p.out.push(emit);
         }
         _ => {}
@@ -1113,7 +1113,7 @@ pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) {
 
 fn burst(player: &mut Player, state: &mut State, target: [f32; 2], elapsed: f32, rand: &mut Rand, dt: f32) {
     let body = Body::of(player);
-    let scale = crate::area_items::scale(player);
+    let scale = crate::clothing::area_items::scale(player);
     let hand = player.clothing[HAND];
     if let Some(emit) = state.lasting {
         let emit = Emit { at: body.at(0., 0.), target, ..emit };

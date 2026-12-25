@@ -2,7 +2,7 @@
 //! ParticleV2 emitters of worn items whose render class starts them in its own code
 //! (`AddClothingParticles`, `OnJump`, `OnLanding`, ... of 5.43 `code/game/AvatarRenderObjects`),
 //! and of `AvatarRenderData::AddClothingParticles` (5.63 1403a90f0). Items described by an XML file
-//! are in `item_particles`, punches in `punch_emitters`, hand items in `hand_emitters`.
+//! are in `item_particles`, punches in `punch_emitters`, hand items in `clothing::hand_emitters`.
 //!
 //! [`ROWS`] says which item runs which kind, when, and where beside its wearer. The kinds
 //! themselves belong to `particle_v2`. A held emitter is asked for again on every update, so it
@@ -27,7 +27,7 @@
 //! was compared with the running game.
 use crate::{
     avatar::Player,
-    clothing_particles::Wearer,
+    clothing::particles::Wearer,
     emotes::Rand,
     particle_v2::{
         Birth, Curve, Emit, EmitterVars, Field, Outbox, ParticleSettings, Recipe,
@@ -49,8 +49,8 @@ const BACK: usize = 6;
 const HAIR: usize = 7;
 const CHEST: usize = 8;
 
-const RIFT_CAPE: u16 = crate::custom_items::RIFT_CAPE;
-const RIFT_WINGS: u16 = crate::custom_items::RIFT_WINGS;
+const RIFT_CAPE: u16 = crate::clothing::custom::RIFT_CAPE;
+const RIFT_WINGS: u16 = crate::clothing::custom::RIFT_WINGS;
 const DRAGON_AMULET: u16 = 9254;
 const WYVERN_WINGS: u16 = 11288;
 /// `WINTER_ARMOUR`: trousers, shoes, hand and back that belong to shirt 9178.
@@ -488,7 +488,7 @@ impl Row {
     }
 }
 
-use crate::class_callbacks as look;
+use crate::clothing::emitter_callbacks as look;
 use Speed::{Orbit, Plain, Reference, Scale};
 use When::*;
 
@@ -1101,7 +1101,7 @@ impl Body {
     pub fn of(player: &Player, winged: bool) -> Self {
         Self {
             wearer: Wearer::of(player),
-            gone: player.invisible || player.dead || crate::look_changes::particles_hidden(player, false),
+            gone: player.invisible || player.dead || crate::clothing::look_changes::particles_hidden(player, false),
             sitting: player.extra.seat.sitting,
             winged,
             state: player.state,
@@ -1529,5 +1529,5 @@ fn flagged(body: &Body, all: &mut Vec<Ask>) {
 }
 
 #[cfg(test)]
-#[path = "class_emitters_tests.rs"]
+#[path = "emitters_tests.rs"]
 mod tests;

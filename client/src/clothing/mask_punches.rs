@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Emitters that follow a wearer for as long as the punch lasts: the Eye of Balor (11720),
 //! Neurovision (11882, 11884), the Crimson Thief Mask (13116) and the Scorched Wings (13968).
-//! And the leap of the Mystic Wolves (11704, 11706). `clothing_punches` calls all but the leap.
+//! And the leap of the Mystic Wolves (11704, 11706). `clothing::punches` calls all but the leap.
 //!
 //! Read in 5.63: the Eye's offset, Shirt case and calls (`140311630`), the place of the drones
 //! (`141a5c3b8`) and of the thief's muzzle (`141a5c340`). The rest is 5.43 only, unverified in
@@ -43,7 +43,7 @@ const DRONES: [[f32; 2]; 5] = [[0., -32.], [-30., -12.], [30., -12.], [-30., 12.
 
 /// The emitters held during a punch at `target`, with a number each.
 pub fn held(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32, Emit)> {
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     let aimed = |kind, at| Emit { angle: body.dir, target, ..Emit::new(kind, at) };
     let all = match item {
         // UpdateParticles 140311630: the laser, and the sparks four pixels ahead of it.
@@ -61,7 +61,7 @@ pub fn held(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32, Emit)> {
 }
 
 fn drones(player: &Player, item: u16, target: [f32; 2]) -> Vec<Emit> {
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     let [laser, boom, hit] = match item {
         NEUROVISION => [[5, 22], [14, 4], [6, 22]],
         _ => [[15, 22], [15, 4], [16, 22]],
@@ -87,7 +87,7 @@ fn drones(player: &Player, item: u16, target: [f32; 2]) -> Vec<Emit> {
 
 /// `punchRoot` of the little thief who follows the wearer of the mask.
 pub fn thief(player: &Player) -> [f32; 2] {
-    let ([sx, sy], pet) = (crate::area_items::scale(player), &player.pet);
+    let ([sx, sy], pet) = (crate::clothing::area_items::scale(player), &player.pet);
     let side = if pet.left { -1. } else { 1. };
     [pet.pos[0] + side * 28. * sx, pet.pos[1] - 16. - 7. * sy]
 }
@@ -103,7 +103,7 @@ pub fn wings(player: &Player, target: [f32; 2]) -> Option<(u32, Arc<Recipe>, Emi
         return None;
     }
     static FIRE: LazyLock<Arc<Recipe>> = LazyLock::new(|| Arc::new(fire()));
-    let sy = crate::area_items::scale(player)[1];
+    let sy = crate::clothing::area_items::scale(player)[1];
     let above = if looks[SHIRT] == STEALTH_DEVICE { 16. } else { 24. };
     let emit = Emit { offset: [0., -above * sy], target, ..Emit::new(0x6d3, Body::of(player).at(0., 0.)) };
     Some((u32::from(SCORCHED_WINGS) * 16, FIRE.clone(), emit))
@@ -186,7 +186,7 @@ pub fn leap(player: &mut Player, dt: f32) {
             variant: i32::from(item == WOLVES[1]),
             ..Emit::new(0x485, [home[0] + wolf.offset[0], home[1] + wolf.offset[1]])
         };
-        let emit = crate::clothing_punches::finish(player, emit);
+        let emit = crate::clothing::punches::finish(player, emit);
         player.v2.hold(u32::from(item) * 16 + 1, emit);
     }
 }

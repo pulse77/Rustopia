@@ -89,7 +89,7 @@ pub struct PlayerAnimation {
     /// Colours the server sends in game packet 20; they survive respawning.
     pub appearance: Appearance,
     /// The instrument in the hand, which has a dance of its own.
-    pub(crate) instrument: Option<crate::area_items::Instrument>,
+    pub(crate) instrument: Option<crate::clothing::area_items::Instrument>,
     /// How tall the avatar is drawn; notes come from that height.
     pub(crate) height: f32,
 }
@@ -124,7 +124,7 @@ pub struct HandAction {
     pub emit_clock: f32,
     /// Set once the punch has begun, by `weapon_punch::begin`.
     pub begun: bool,
-    /// Set once `clothing_punches` has seen the punch.
+    /// Set once `clothing::punches` has seen the punch.
     pub announced: bool,
     pub weapon: crate::weapon_punch::Weapon,
 }
@@ -407,7 +407,7 @@ impl PlayerAnimation {
         let (target, rate) = if vy >= 0.0 {
             self.body_frame = 2;
             self.targets = [-2.0; 2];
-            (crate::clothing_effects::falling_arm(self.hand_open), 200.0)
+            (crate::clothing::effects::falling_arm(self.hand_open), 200.0)
         } else {
             self.body_frame = 1;
             self.targets = [1.0; 2];

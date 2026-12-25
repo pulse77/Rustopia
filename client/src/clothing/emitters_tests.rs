@@ -1,5 +1,5 @@
 use super::*;
-use crate::{clothing_effects::Motion, particle_v2::System};
+use crate::{clothing::effects::Motion, particle_v2::System};
 
 const FEET: [f32; 2] = [100., 192.];
 fn wearing(slot: usize, id: u16) -> Body {

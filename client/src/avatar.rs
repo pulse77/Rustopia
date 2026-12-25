@@ -92,34 +92,34 @@ pub struct Player {
     pub pose: crate::avatar_animation::PlayerAnimation,
     pub pet: crate::pets::Pet,
     /// Worn items that have a `GameData/ItemRenderers` file.
-    pub wardrobe: crate::clothing_render::Wardrobe,
+    pub wardrobe: crate::clothing::render::Wardrobe,
     /// What wings, jetpacks and other built-in clothes remember.
-    pub effects: crate::clothing_effects::Effects,
+    pub effects: crate::clothing::effects::Effects,
     /// The particles worn items give off.
-    pub gear: crate::clothing_particles::Gear,
+    pub gear: crate::clothing::particles::Gear,
     /// Emitters of the newer effects system this avatar asks for.
     pub v2: crate::particle_v2::Outbox,
-    pub emitters: crate::class_emitters::Emitters,
-    pub clothing_punches: crate::clothing_punches::State,
+    pub emitters: crate::clothing::emitters::Emitters,
+    pub clothing_punches: crate::clothing::punches::State,
     /// What its punches remember for their emitters.
     pub punches: crate::punch_emitters::State,
     /// The emitters of the item in its hand.
-    pub hand_emitters: crate::hand_emitters::State,
+    pub hand_emitters: crate::clothing::hand_emitters::State,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
-    pub forms: crate::transformations::State,
+    pub forms: crate::clothing::transformations::State,
     /// What it leaves behind when it dies.
     pub deaths: crate::special_deaths::State,
     /// The flashing of the Superstar Shades.
     pub shades: crate::thrown_items::Shades,
     pub launch: crate::small_details::Launch,
     /// Wings that flash on a double jump.
-    pub flashes: crate::look_changes::State,
+    pub flashes: crate::clothing::look_changes::State,
     /// Items of nearby players, dances and the avatar's size.
-    pub area: crate::area_items::State,
+    pub area: crate::clothing::area_items::State,
     /// Settings the server sends for customisable items.
-    pub custom: crate::custom_items::State,
+    pub custom: crate::clothing::custom::State,
     /// Wings shown by an airborne jump, until the avatar lands.
     jump_wings: u32,
     /// The local player holds the jump key.
@@ -685,8 +685,8 @@ impl Player {
             self.gear.put(kind, at, add.angle, add.value, add.value2, add.hit);
         }
     }
-    fn motion(&self) -> crate::clothing_effects::Motion {
-        crate::clothing_effects::Motion { jump_held: self.jump_held, ..crate::clothing_effects::Motion::of(self) }
+    fn motion(&self) -> crate::clothing::effects::Motion {
+        crate::clothing::effects::Motion { jump_held: self.jump_held, ..crate::clothing::effects::Motion::of(self) }
     }
     fn feet(&self) -> [f32; 2] {
         [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1]]
@@ -1308,7 +1308,7 @@ impl Player {
                 let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
                 let previous_ground = self.grounded;
                 let foreground = center.map_or(0, |t| t.foreground);
-                crate::area_items::fall_over(self, foreground, wet);
+                crate::clothing::area_items::fall_over(self, foreground, wet);
                 self.cross_water(wet, dt);
                 self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
                 // ProcessFloor (5.63 1405176f0, 5.43 140b83960).
@@ -1771,9 +1771,9 @@ impl Player {
         }
         self.pose.hand_open = self.effects.hand_active();
         let before = (self.pose.body_frame, self.pose.angles);
-        let dance = crate::area_items::before(self, dt);
+        let dance = crate::clothing::area_items::before(self, dt);
         self.pose.update(grounded, vx, vy, dt);
-        crate::area_items::after(self, &dance, dt);
+        crate::clothing::area_items::after(self, &dance, dt);
         crate::state_looks::after_pose(self, dt);
         crate::special_deaths::update(self, self.pose.clock, dt);
         crate::hit_marks::update(self, dt);
@@ -1791,17 +1791,17 @@ impl Player {
             self.pose.angles = pose.arms.unwrap_or(before.1);
         }
         self.styles = styles;
-        if crate::custom_items::stops_walk(self) {
+        if crate::clothing::custom::stops_walk(self) {
             self.pose.bob = [0.; 2];
         }
-        crate::transformations::update(self, before.1, dt);
+        crate::clothing::transformations::update(self, before.1, dt);
         let looks = self.looks();
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
-        let wearer = crate::clothing_particles::Wearer::of(self);
+        let wearer = crate::clothing::particles::Wearer::of(self);
         self.gear.update(&wearer, dt);
-        let body = crate::class_emitters::Body::of(self, self.jump_wings & 0x400_0000 != 0);
+        let body = crate::clothing::emitters::Body::of(self, self.jump_wings & 0x400_0000 != 0);
         self.emitters.update(&body, dt, &mut self.v2);
-        crate::clothing_punches::update(self);
+        crate::clothing::punches::update(self);
         let mut gear = std::mem::take(&mut self.gear);
         crate::small_gaps::haze(self, dt, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
         let mut launch = std::mem::take(&mut self.launch);
@@ -1814,15 +1814,15 @@ impl Player {
         }
         let jetting = self.effects.jetting();
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
-        crate::custom_items::update(self, self.pose.clock, dt);
+        crate::clothing::custom::update(self, self.pose.clock, dt);
         let mut shades = std::mem::take(&mut self.shades);
         if shades.update(self, self.pose.clock, dt) && !self.invisible {
-            for emit in crate::hand_emitters::flash(self, shades.rand()) {
+            for emit in crate::clothing::hand_emitters::flash(self, shades.rand()) {
                 self.v2.emit(emit);
             }
         }
         self.shades = shades;
-        crate::hand_emitters::update(self, dt);
+        crate::clothing::hand_emitters::update(self, dt);
         crate::thrown_items::carry_egg(self, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;

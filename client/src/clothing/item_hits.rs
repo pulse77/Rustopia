@@ -16,7 +16,7 @@
 //! with the running game.
 use crate::{
     avatar::Player,
-    clothing_effects::Spawn,
+    clothing::effects::Spawn,
     emotes::Rand,
     items::ItemDatabase,
     particle_v2::{Birth, Curve, Emit, Field, ParticleSettings, Recipe},

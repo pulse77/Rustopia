@@ -37,7 +37,7 @@ pub(super) fn scene(p: &Player, feet: [f32; 2], shoulder: [f32; 2]) -> Input {
         feet,
         center: feet,
         shoulder,
-        action: crate::clothing_render::action(p),
+        action: crate::clothing::render::action(p),
         punch: p.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target),
         hand_open: p.pose.hand_open,
         speed: p.velocity,
@@ -56,7 +56,7 @@ pub(super) fn scene(p: &Player, feet: [f32; 2], shoulder: [f32; 2]) -> Input {
         pants_skin: [255; 4],
         arms: p.pose.angles,
         bob: p.pose.bob,
-        gates: crate::custom_items::gates(p),
+        gates: crate::clothing::custom::gates(p),
         ..Input::default()
     }
 }

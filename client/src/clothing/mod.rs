@@ -1,0 +1,36 @@
+//! Worn items: how they look, move, glow, sound and punch.
+//!
+//! An item is drawn by the installed game's own file for it (`render`), by a class of its own
+//! (`classes`, `hands`), or as a plain sheet by `avatar_render`. The rest adds to that picture.
+
+/// Items that act on the players nearby.
+pub mod area_items;
+/// The tenth clothing value.
+pub mod ancestral;
+pub mod classes;
+/// Items whose look the server sets.
+pub mod custom;
+/// Behaviour by item: flapping wings, parasols, jetpacks.
+pub mod effects;
+pub mod emitter_callbacks;
+/// Emitters that item classes start in their own code.
+pub mod emitters;
+pub mod hand_emitters;
+pub mod hands;
+/// What a punch leaves on the tile it hits.
+pub mod item_hits;
+/// Looks that change by themselves.
+pub mod look_changes;
+/// Emitters that last as long as the punch.
+pub mod mask_punches;
+/// The start of a punch with an item that has a class of its own.
+pub mod own_punches;
+pub mod particles;
+/// Arm poses by item class.
+pub mod punch_poses;
+/// Clothes that change the type of a punch.
+pub mod punch_types;
+pub mod punches;
+pub mod render;
+/// Items that turn the wearer into another figure, or carry the wearer.
+pub mod transformations;

@@ -103,5 +103,5 @@ then:
 - Ignored: `IsPetWithLight`, `IsPetBehind`, and a `StopIf` before a movement in `UpdatePet`
   (Hugo, 14710, keeps moving while its owner is transformed by an item).
 - Item tags come only from the pet's own file. Wings of Ahool (14632) asks for tags no file sets.
-- The clothes' own player of a pet's file (`clothing_render.rs`) does not know the pet's speed and
+- The clothes' own player of a pet's file (`clothing/render.rs`) does not know the pet's speed and
   side, so what `Update` starts there may follow the wrong state.

@@ -50,7 +50,7 @@ pub fn effective(player: &Player) -> u8 {
 /// The same before the types that stretch the fist become 0.
 fn full_type(player: &Player) -> u8 {
     let worn = &player.clothing;
-    let kind = crate::worn_punch_types::change(player, player.extra.punch_type);
+    let kind = crate::clothing::punch_types::change(player, player.extra.punch_type);
     let kind = crate::small_gaps::punch_type(player, kind);
     let mut kind = crate::lightning_punch::punch_type(player, kind);
     if worn[4] == 0x10c0 && kind != MUSIC {
@@ -166,7 +166,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
         return Vec::new();
     };
     let raw = full_type(player);
-    let posed = crate::class_punch_poses::pose_type(player, raw, kind);
+    let posed = crate::clothing::punch_poses::pose_type(player, raw, kind);
     player.punches.reset();
     let worn = player.clothing;
     if let Some(name) = sound(kind, player, items, rand, now_ms) {
@@ -253,7 +253,7 @@ fn stance<'a>(player: &'a Player, target: [f32; 2], rand: &'a mut Rand) -> Stanc
         middle: player.position[0] + player.size[0] * 0.5,
         bottom: player.position[1] + player.size[1],
         dir: if player.facing_left { -1. } else { 1. },
-        scale: crate::area_items::scale(player),
+        scale: crate::clothing::area_items::scale(player),
         target,
         worn: &player.clothing,
         mouth: (player.pet.item != 0).then(|| player.pet.mouth()),
@@ -652,7 +652,7 @@ pub fn hold(player: &Player) -> Hold {
 /// particles and whether the punch goes on.
 pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
     crate::punch_emitters::update(player, rand, dt);
-    crate::mask_punches::leap(player, dt);
+    crate::clothing::mask_punches::leap(player, dt);
     let Some(action) = player.pose.interaction.as_ref().filter(|a| !a.build && a.weapon.kind != 0) else {
         return crate::lightning_punch::plain_shots(player, rand, dt);
     };
@@ -685,7 +685,7 @@ pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
     if attack > 0. && elapsed < BURN {
         player.pet.attack(attack, Some(target));
     }
-    let posed = crate::class_punch_poses::pose(player, dt) || crate::punch_effects::pose(player, rand, dt);
+    let posed = crate::clothing::punch_poses::pose(player, dt) || crate::punch_effects::pose(player, rand, dt);
     let pose = &mut player.pose;
     if !crate::lightning_punch::missile_feet(weapon.kind, elapsed, &mut pose.bob, &mut pose.targets, dt) {
         for bob in &mut pose.bob {

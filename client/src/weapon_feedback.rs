@@ -10,7 +10,7 @@ use std::{borrow::Cow, collections::HashMap};
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
-    clothing_effects::Spawn,
+    clothing::effects::Spawn,
     emotes::Rand,
     particles::{self, Add, toward},
     render::Canvas,

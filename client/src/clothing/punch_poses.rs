@@ -165,11 +165,11 @@ fn item(player: &Player, kind: u8) -> u16 {
         239 => looks[4],
         240 => looks[6],
         246 if player.custom.other == 14028 => 14028,
-        _ => crate::own_punches::slot(kind).map_or(0, |slot| looks[slot]),
+        _ => crate::clothing::own_punches::slot(kind).map_or(0, |slot| looks[slot]),
     }
 }
 fn by_class(kind: u8) -> bool {
-    matches!(kind, 236 | 238..=240) || crate::own_punches::slot(kind).is_some()
+    matches!(kind, 236 | 238..=240) || crate::clothing::own_punches::slot(kind).is_some()
 }
 fn find(player: &Player, item: u16) -> Option<Pose> {
     let formed = |bit: u32| player.body.may_2019 & 1 << bit != 0;
@@ -193,7 +193,7 @@ fn clocked(item: u16) -> bool {
 pub fn pose_type(player: &Player, raw: u8, kind: u8) -> u8 {
     // `UpdatePunch` has a pose for these that `OnPunchStart` starts like a plain punch.
     let kind = if matches!(raw, 85 | 133 | 162 | 166 | 175 | 182 | 183 | 199 | 236) { raw } else { kind };
-    let kind = crate::worn_punch_types::pose(player, kind);
+    let kind = crate::clothing::punch_types::pose(player, kind);
     let item = item(player, kind);
     // Whether the item itself has a file cannot be asked, only whether anything worn has one.
     let file = item != 0 && !player.wardrobe.is_empty();
@@ -239,7 +239,7 @@ pub fn pose(player: &mut Player, dt: f32) -> bool {
 
 fn spot(player: &Player, from: Base) -> [f32; 2] {
     let body = Body::of(player);
-    let [sx, sy] = crate::area_items::scale(player);
+    let [sx, sy] = crate::clothing::area_items::scale(player);
     match from {
         Base::Hand => body.hand(player.pose.angles[1], 6., 4.),
         Base::At(x, y) => body.at(x * sx, y * sy),
@@ -323,5 +323,5 @@ fn clock(player: &mut Player, item: u16, target: [f32; 2], dt: f32) {
 }
 
 #[cfg(test)]
-#[path = "class_punch_poses_tests.rs"]
+#[path = "punch_poses_tests.rs"]
 mod tests;

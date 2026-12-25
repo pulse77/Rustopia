@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! The start of a punch with an item that has a class of its own (types 237 and 241 to 248):
-//! `OnPunchStart` of the class. What the punch leaves on the tile is in `item_hits`.
+//! `OnPunchStart` of the class. What the punch leaves on the tile is in `clothing::item_hits`.
 //!
 //! The kinds of Altair (`140344a10`) and the shapes of the vtables were read in 5.63. The
 //! offsets, the callbacks and the other items are 5.43 only, unverified in 5.63: the shared
@@ -78,7 +78,7 @@ impl Sent {
 pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut Rand) -> Sent {
     let mut out = Sent::default();
     let Some(item) = slot(kind).map(|slot| player.looks()[slot]).filter(|id| *id != 0) else { return out };
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     // Of the item's picture: 1 facing right, -1 facing left; and one of two frames in turn.
     let shown = |kind: u32, at: [f32; 2]| Emit {
         angle: body.dir,

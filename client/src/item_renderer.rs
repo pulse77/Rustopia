@@ -1,7 +1,7 @@
 //! Reader and player for the installed game's `GameData/ItemRenderers` XML files, which describe
 //! how worn items and some pets look: sprites, animations, state machines, variables, options
 //! and one list of rules per part of the avatar. The files are read in place and never copied.
-//! `clothing_render.rs` applies them to an avatar. Which particle systems run is reported as
+//! `clothing/render.rs` applies them to an avatar. Which particle systems run is reported as
 //! `Emission`; `item_particles.rs` reads the systems themselves.
 //!
 //! Evidence. Read in 5.63: `ItemRenderDataInfoCache::LoadData` 140a1d000 (ItemInfo +0x700 is the
@@ -1389,7 +1389,7 @@ pub struct Input {
     pub bob: [f32; 2],
     pub respawn: [f32; 2],
     /// What the server's settings change on named sprites, without and in a shadow pass.
-    pub gates: Vec<(&'static str, [crate::custom_items::Gate; 2])>,
+    pub gates: Vec<(&'static str, [crate::clothing::custom::Gate; 2])>,
 }
 impl Input {
     fn side(&self) -> f32 {

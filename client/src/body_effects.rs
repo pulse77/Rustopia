@@ -11,7 +11,7 @@
 use crate::{
     avatar::Player,
     avatar_animation::AnimationState,
-    clothing_effects::{Figure, Spawn, Sprite},
+    clothing::effects::{Figure, Spawn, Sprite},
     emotes::{Emote, Rand},
     items::{ItemDatabase, ItemInfo},
     particles::Add,
@@ -492,7 +492,7 @@ pub fn update(player: &mut Player, jetting: bool, now_ms: u64, dt: f32) {
     }
 }
 
-/// The jets themselves are in `clothing_effects.rs`; this is their hiss, and the sparks under
+/// The jets themselves are in `clothing/effects.rs`; this is their hiss, and the sparks under
 /// boots that stand on the ground.
 fn thruster_boots(player: &mut Player, feet: [f32; 2], jetting: bool, now_ms: u64, dt: f32) {
     if player.dead || player.invisible || player.state[0] & 1 << 16 != 0 {

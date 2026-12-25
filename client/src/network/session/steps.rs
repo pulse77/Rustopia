@@ -3,10 +3,9 @@ use super::effects::{put_on, queue_at, show_puff};
 use super::*;
 use crate::{
     access_zoom::LocalAccess,
-    area_items,
     avatar::{DungeonMove, Input, Player},
     avatar_details::StepEffects,
-    body_effects, clothing_render, disguise,
+    body_effects, clothing, disguise,
     emotes::EmoteEffect,
     furniture,
     hazards::{self, TileSound},
@@ -144,7 +143,7 @@ impl Session {
             step.avatar(player, moved)?;
         }
         body_effects::update_dances(&mut avatars.actors, items, tick);
-        area_items::update(&mut avatars.actors, items, tick);
+        clothing::area_items::update(&mut avatars.actors, items, tick);
         avatars.update_passages(world, items, now);
         Ok(())
     }
@@ -302,10 +301,10 @@ impl Step<'_> {
         let action = player.pose.interaction.as_mut().filter(|a| !a.build);
         if action.is_some_and(|a| !std::mem::replace(&mut a.begun, true)) {
             shots = weapon_punch::begin(player, self.items, rand, now_ms);
-            area_items::punched(player);
+            clothing::area_items::punched(player);
             seat_details::punched(player, now_ms);
         }
-        area_items::resize(player, self.world, self.tick);
+        clothing::area_items::resize(player, self.world, self.tick);
         shots.extend(weapon_punch::update(player, rand, self.dt));
         for weapon_punch::Shot { kind, at, add } in shots {
             let puff = Puff { kind, at, angle: add.angle, value: add.value, value2: add.value2 };
@@ -330,7 +329,7 @@ impl Step<'_> {
             let tile = &self.world.tiles[interaction::index(self.world, tile_at(action.target)).ok()?];
             Some(if tile.foreground != 0 { tile.foreground } else { tile.background })
         });
-        let scene = clothing_render::Scene {
+        let scene = clothing::render::Scene {
             ms: self.now.as_millis() as u64,
             dt: self.tick,
             jump_key: player.local && self.input.jump,

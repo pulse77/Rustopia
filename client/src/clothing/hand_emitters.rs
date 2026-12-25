@@ -76,7 +76,7 @@ pub fn update(player: &mut Player, dt: f32) {
 
 fn worn(player: &Player) -> Vec<(u32, Emit)> {
     let looks = player.looks();
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     let hand = looks[HAND];
     let walks = player.grounded && player.pose.interaction.is_none() && player.pose.state == AnimationState::Walk;
     match hand {
@@ -123,7 +123,7 @@ fn strike(player: &Player, state: &mut State) -> Option<Emit> {
         return None;
     }
     state.since = 0.;
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     // The middle of the avatar, and a step along the shot.
     let centre = match crate::furniture::chair_position(player) {
         Some([x, y]) => [x, y - 16. * sy],
@@ -154,7 +154,7 @@ fn strike(player: &Player, state: &mut State) -> Option<Emit> {
 /// The slash of Mek'leth at the start of a punch, up to six pixels beside the line to the target.
 /// `count` is the number of the punch.
 pub fn mekleth(player: &Player, target: [f32; 2], count: i32, rand: &mut Rand) -> Emit {
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     let centre = body.at(0., -player.size[1] * 0.5);
     let (sin, cos) = bearing(centre, target).to_radians().sin_cos();
     let aside = rand.float(-6., 6.);
@@ -198,7 +198,7 @@ pub fn paintball(from: [f32; 2], target: [f32; 2], item: u32) -> Emit {
 /// The lights around somebody with the Superstar Shades at each camera flash: one on the avatar
 /// and one beside it (5.63 `1403f1530`).
 pub fn flash(player: &Player, rand: &mut Rand) -> [Emit; 2] {
-    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     let net_id = player.net_id;
     let beside = [body.middle + rand.float(-32., 32.), body.bottom + rand.float(-32., 0.)];
     [

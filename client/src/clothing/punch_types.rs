@@ -99,5 +99,5 @@ pub fn pose(player: &Player, kind: u8) -> u8 {
 }
 
 #[cfg(test)]
-#[path = "worn_punch_types_tests.rs"]
+#[path = "punch_types_tests.rs"]
 mod tests;

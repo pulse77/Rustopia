@@ -15,7 +15,10 @@ use crate::{
     avatar_animation::AnimationState,
     avatar_render::color,
     avatar_styles::Pure,
-    clothing_effects::{self, Effects, Figure, Sprite},
+    clothing::{
+        self,
+        effects::{Effects, Figure, Sprite},
+    },
     furniture,
     items::{ItemDatabase, ItemInfo},
 };
@@ -189,7 +192,7 @@ const FLAGGED: [(u32, usize); 8] =
 const GUM_COLOURS: [[u8; 4]; 4] = [[255, 64, 255, 255], [127, 64, 255, 255], [255, 255, 127, 255], [64, 255, 127, 255]];
 
 /// The items the state words put on somebody, over everything they wear. `fx`, `arms` and `skin`
-/// are what `hand_classes::layers` gets. The Mad Hats and Bunny Hats are in `avatar_styles`.
+/// are what `clothing::hands::layers` gets. The Mad Hats and Bunny Hats are in `avatar_styles`.
 pub fn flag_looks<'a>(
     player: &Player,
     db: &'a ItemDatabase,
@@ -225,9 +228,9 @@ pub fn flag_looks<'a>(
         wearer.clothing = [0; 9];
         wearer.clothing[slot] = id as u16;
         out.extend(if slot == HAND {
-            crate::hand_classes::layers("RenderInFront", &wearer, fig, fx, arms, skin)
+            crate::clothing::hands::layers("RenderInFront", &wearer, fig, fx, arms, skin)
         } else {
-            crate::clothing_classes::layers("RenderInFront", &wearer, fig, fx)
+            crate::clothing::classes::layers("RenderInFront", &wearer, fig, fx)
         });
     }
     out
@@ -259,8 +262,8 @@ fn overlay<'a>(
     };
     let mut out = Vec::new();
     // Render flag 0x1000, the gold crown.
-    if clothing_effects::render_flags(item) & 0x1000 != 0 {
-        out = clothing_effects::glow(picture, fig.ms);
+    if clothing::effects::render_flags(item) & 0x1000 != 0 {
+        out = clothing::effects::glow(picture, fig.ms);
     }
     out.push(picture);
     out
@@ -388,7 +391,7 @@ pub fn pulse(item: &ItemInfo, slot: usize, tint: [u8; 4], ms: u64) -> Option<Pul
     if !pulses
         || !matches!(slot, 1 | 4 | 5 | 8)
         || item.id == MAGIC_STONES
-        || clothing_effects::look(item, ms, false).is_some()
+        || clothing::effects::look(item, ms, false).is_some()
     {
         return None;
     }
@@ -416,7 +419,7 @@ pub fn particles_hidden(player: &Player, in_box: bool) -> bool {
         || furniture::sleeping_on_bed(player)
         || crate::body_effects::fighter(player)
         || ghost(player)
-        || crate::transformations::form(player).is_some()
+        || crate::clothing::transformations::form(player).is_some()
         || !in_box && player.looks()[SHIRT] == 10048
 }
 

@@ -1,5 +1,5 @@
 //! Layered Windows avatar. See docs/research/avatar-rendering-research/.
-use crate::clothing_effects::{self as effects, Sprite};
+use crate::clothing::effects::{self as effects, Sprite};
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
@@ -280,7 +280,7 @@ pub(crate) fn figure_layers<'a>(
     let phase = (ms / 200 & 1) as u32;
     let center = (player.position[0] + player.size[0] * 0.5).floor() + offset[0];
     let ground = (player.position[1] + player.size[1]).floor() + offset[1] + player.pose.lift;
-    // Items with a render file of their own (`clothing_render.rs`).
+    // Items with a render file of their own (`clothing/render.rs`).
     let wardrobe = &player.wardrobe;
     let whole = look.portrait.is_none();
     let still = player.extra.seat.sitting
@@ -288,9 +288,9 @@ pub(crate) fn figure_layers<'a>(
         || player.state[0] & 1 << 16 != 0;
     let hover = if whole && !still {
         effects::hover(&player.looks(), ms)
-            + crate::clothing_classes::lift(player, ms)
-            + crate::hand_classes::lift(player, ms)
-            + crate::transformations::lift(player, ms)
+            + crate::clothing::classes::lift(player, ms)
+            + crate::clothing::hands::lift(player, ms)
+            + crate::clothing::transformations::lift(player, ms)
             + crate::lightning_punch::rider_lift(player)
     } else {
         0.
@@ -301,14 +301,14 @@ pub(crate) fn figure_layers<'a>(
     let bottom = ground + hover - raised + if whole { wardrobe.offset() } else { 0. };
     let fx = &player.effects;
     let classed = |slot: usize| {
-        crate::clothing_classes::replaces(player, slot)
-            || crate::hand_classes::worn_replaces(player, slot)
-            || crate::custom_items::replaces(player, slot)
-            || crate::more_clothes::replaces(player, slot)
-            || crate::transformations::replaces(player, slot)
+        crate::clothing::classes::replaces(player, slot)
+            || crate::clothing::hands::worn_replaces(player, slot)
+            || crate::clothing::custom::replaces(player, slot)
+            || crate::clothing::ancestral::replaces(player, slot)
+            || crate::clothing::transformations::replaces(player, slot)
             || matches!((slot, player.looks()[slot]), (3, 10666) | (1, 10810))
     };
-    let angles = crate::hand_classes::arm_angles(player, wardrobe.arms(player.pose.angles));
+    let angles = crate::clothing::hands::arm_angles(player, wardrobe.arms(player.pose.angles));
     let steps = wardrobe.feet(player.pose.bob);
     // Every worn item is asked, and a hidden part takes the clothes on it along.
     let parts = hidden_parts(player, db);
@@ -345,18 +345,18 @@ pub(crate) fn figure_layers<'a>(
             let low = !whole && matches!((list, worn[0], worn[4]), ("RenderHat" | "RenderBackHat", 0x2a34, _) | ("RenderFaceItem", _, 0x2dc8));
             let bottom = bottom + if low { 10. } else { 0. };
             let fig = effects::Figure { center, bottom, tint, shadow, ms };
-            result.extend(crate::clothing_classes::layers(list, player, fig, fx).into_iter().map(Layer::from));
-            result.extend(crate::more_clothes::layers(list, player, fig).into_iter().map(Layer::from));
+            result.extend(crate::clothing::classes::layers(list, player, fig, fx).into_iter().map(Layer::from));
+            result.extend(crate::clothing::ancestral::layers(list, player, fig).into_iter().map(Layer::from));
             if whole && !effects::hand_away(player, db) {
                 let skin = if shadow { [0, 0, 0, 255] } else { color(tints(player).skin) };
-                let held = crate::hand_classes::layers(list, player, fig, fx, angles, skin);
+                let held = crate::clothing::hands::layers(list, player, fig, fx, angles, skin);
                 result.extend(held.into_iter().map(Layer::from));
             }
             if whole {
-                result.extend(crate::hand_classes::worn_layers(list, player, fig).into_iter().map(Layer::from));
-                result.extend(crate::custom_items::layers(list, player, db, fig, fx).into_iter().map(Layer::from));
+                result.extend(crate::clothing::hands::worn_layers(list, player, fig).into_iter().map(Layer::from));
+                result.extend(crate::clothing::custom::layers(list, player, db, fig, fx).into_iter().map(Layer::from));
                 styled(result, list, player, fig);
-                let formed = crate::transformations::layers(list, player, &player.forms, fig);
+                let formed = crate::clothing::transformations::layers(list, player, &player.forms, fig);
                 result.extend(formed.into_iter().map(Layer::from));
             }
         }
@@ -367,7 +367,7 @@ pub(crate) fn figure_layers<'a>(
     let black = [0, 0, 0, 255];
     let tints = tints(player);
     // Galaxy Skin blackens the whole body but the face.
-    let galaxy = !shadow && whole && crate::look_changes::galaxy_skin(player);
+    let galaxy = !shadow && whole && crate::clothing::look_changes::galaxy_skin(player);
     let face_skin = if shadow { black } else { color(tints.skin) };
     let skin = if galaxy { black } else { face_skin };
     let other = tints.other;
@@ -386,7 +386,7 @@ pub(crate) fn figure_layers<'a>(
         if let Some(drawn) = crate::body_effects::whole(player, figure) {
             return drawn.into_iter().map(Layer::from).collect();
         }
-        if let Some(drawn) = crate::transformations::whole(player, &player.forms, figure) {
+        if let Some(drawn) = crate::clothing::transformations::whole(player, &player.forms, figure) {
             return drawn.into_iter().map(Layer::from).collect();
         }
         if crate::body_effects::fighter_hides_body(player) {
@@ -443,7 +443,7 @@ pub(crate) fn figure_layers<'a>(
             if slot == 7 && dye != 0 && opaque(colour) {
                 colour = combine(colour, dye);
             }
-            colour = crate::look_changes::rainbow(item, colour, ms);
+            colour = crate::clothing::look_changes::rainbow(item, colour, ms);
             // Every worn part ends with the balloon tint (5.63 14041a503, 14041c23d and so on).
             layer.tint = color(balloon.wash(colour));
         }
@@ -459,7 +459,7 @@ pub(crate) fn figure_layers<'a>(
                 layer.tint = face_skin;
             }
         }
-        if galaxy && crate::look_changes::galaxy_blackens(player, slot) {
+        if galaxy && crate::clothing::look_changes::galaxy_blackens(player, slot) {
             layer.tint = black;
         }
         if slot == 7 {
@@ -472,7 +472,7 @@ pub(crate) fn figure_layers<'a>(
         // 1404103ff), and the fangs and the sabertooth are expressions, not pictures.
         let unseen = slot == 4
             && (matches!(player.looks()[4], 1170 | 1336)
-                || whole && crate::look_changes::face_hidden(player)
+                || whole && crate::clothing::look_changes::face_hidden(player)
                 || worn(db, player.looks()[4]).is_some_and(|item| item.visual_effect == 28));
         generic(slot).filter(|_| !wardrobe.replaces(slot) && !classed(slot) && !hidden(covers(slot)) && !unseen)
     };
@@ -515,7 +515,7 @@ pub(crate) fn figure_layers<'a>(
         }
         if !shadow
             && let (Some(layer), Some(item)) = (layer, worn(db, player.looks()[slot]))
-            && let Some(pulse) = crate::look_changes::pulse(item, slot, layer.tint, ms)
+            && let Some(pulse) = crate::clothing::look_changes::pulse(item, slot, layer.tint, ms)
         {
             result.push(pulsing(layer, pulse));
         }
@@ -525,9 +525,9 @@ pub(crate) fn figure_layers<'a>(
     // The balloon tint replaces the back sleeve's colours (5.63 14040936b, 140409560) and
     // combines with the front one's (5.43 RenderArmAndSleeve 140a78530).
     let armless = whole
-        && (effects::hides_arms(player, db) || crate::transformations::hides_arms(player, &player.forms));
-    let mut no_arms = if whole { crate::hand_classes::no_arms(player) } else { [false; 2] };
-    no_arms[1] |= whole && crate::custom_items::hides_front_arm(player, ms);
+        && (effects::hides_arms(player, db) || crate::clothing::transformations::hides_arms(player, &player.forms));
+    let mut no_arms = if whole { crate::clothing::hands::no_arms(player) } else { [false; 2] };
+    no_arms[1] |= whole && crate::clothing::custom::hides_front_arm(player, ms);
     let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>, front: bool| {
         if armless || no_arms[usize::from(front)] || hidden(if front { part::FRONT_ARM } else { part::BACK_ARM }) {
             return;
@@ -841,7 +841,7 @@ pub(crate) fn figure_layers<'a>(
             }
         }
     } else if whole
-        && (classed(3) && !crate::clothing_classes::bare_feet(player)
+        && (classed(3) && !crate::clothing::classes::bare_feet(player)
             || wardrobe.replaces(3) && !wardrobe.any("NeedRenderBareFeetWithShoesItem"))
     {
     } else if let Some((asset, [column, pair])) = look.feet {
@@ -876,16 +876,16 @@ pub(crate) fn figure_layers<'a>(
     let in_front = |id: u16| db.records.get(id as usize).is_some_and(|item| id != 0 && item.flags & 0x2000 != 0);
     let shoes_in_front = in_front(player.looks()[3]);
     // The cardboard box shows only the shoes, itself, the front arm and what is in front.
-    let boxed = whole && crate::transformations::stealth(player);
+    let boxed = whole && crate::clothing::transformations::stealth(player);
     if boxed {
         result.clear();
         push_shoes(&mut result);
         own(&mut result, "RenderShoes");
-        result.push(crate::transformations::stealth_box(player, figure).into());
+        result.push(crate::clothing::transformations::stealth_box(player, figure).into());
     }
     let kept = result.len();
     let ride = (whole && legs)
-        .then(|| crate::look_changes::rider_legs(player, db, figure, other, tints.skin))
+        .then(|| crate::clothing::look_changes::rider_legs(player, db, figure, other, tints.skin))
         .flatten();
     let between = !shoes_in_front || ride.as_ref().is_some_and(|ride| ride.always_between);
     let near = ride.map(|mut ride| {
@@ -1015,7 +1015,7 @@ pub(crate) fn figure_layers<'a>(
         let held = HeldItem { root, scale: hand_scale, angle: hand_angle, ms, shadow, tints };
         if fighter {
         } else if wardrobe.plain_in_hand(false) {
-            if !effects::hand_away(player, db) && !crate::hand_classes::replaces(player) {
+            if !effects::hand_away(player, db) && !crate::clothing::hands::replaces(player) {
                 match crate::thrown_items::ball(player, db, figure, hand_scale) {
                     Some(ball) => result.extend(ball.into_iter().map(Layer::from)),
                     None => held_item(&mut result, player, db, held, effects::held(player, db, figure, fx)),
@@ -1033,7 +1033,7 @@ pub(crate) fn figure_layers<'a>(
     if whole {
         result.extend(crate::body_effects::front(player, db, figure).into_iter().map(Layer::from));
         result.extend(crate::avatar_styles::hats(player, &player.styles, db, figure).into_iter().map(Layer::from));
-        let flagged = crate::look_changes::flag_looks(player, db, figure, fx, angles, face_skin);
+        let flagged = crate::clothing::look_changes::flag_looks(player, db, figure, fx, angles, face_skin);
         result.extend(flagged.into_iter().map(Layer::from));
     }
     result
@@ -1151,7 +1151,7 @@ fn carried_flag<'a>(result: &mut Vec<Layer<'a>>, player: &Player, db: &'a ItemDa
 /// Not reproduced: render objects (ItemRenderers XML), punch types other than the ordinary
 /// punch (the hide list), surfboards, katana 0xa20, Mage's Orb 0x1ce0, spears, sniper and
 /// the item-specific stretch arms, and the random frames of 0x5cc and 0x237a.
-fn pulsing<'a>(layer: Layer<'a>, pulse: crate::look_changes::Pulse) -> Layer<'a> {
+fn pulsing<'a>(layer: Layer<'a>, pulse: crate::clothing::look_changes::Pulse) -> Layer<'a> {
     let mut top = layer;
     top.cell[0] += pulse.step;
     top.tint = pulse.tint;
@@ -1219,7 +1219,7 @@ fn held_item<'a>(
     }
     layer.cell = [item.texture_x as u32 + frame, item.texture_y as u32];
     layer.cell = crate::avatar_styles::paddle_cell(player, &player.styles).unwrap_or(layer.cell);
-    if let Some((sheet, cell)) = crate::more_clothes::whip(player) {
+    if let Some((sheet, cell)) = crate::clothing::ancestral::whip(player) {
         (layer.asset, layer.cell) = (sheet, cell);
     }
     let look = effects::look(item, held.ms, player.effects.back_active()).unwrap_or_default();
@@ -1240,7 +1240,7 @@ fn held_item<'a>(
         result.extend(stones.into_iter().map(Layer::from));
         return;
     }
-    let orb = |tint| crate::look_changes::mages_orb(player, item, held.root, player.pose.angles[1], tint, held.ms);
+    let orb = |tint| crate::clothing::look_changes::mages_orb(player, item, held.root, player.pose.angles[1], tint, held.ms);
     if held.shadow {
         layer.tint = [0, 0, 0, 255];
         result.push(orb(layer.tint).map_or(layer, Layer::from));
@@ -1255,7 +1255,7 @@ fn held_item<'a>(
         return;
     }
     result.push(Layer { ..layer });
-    if let Some(pulse) = crate::look_changes::pulse(item, 5, layer.tint, held.ms) {
+    if let Some(pulse) = crate::clothing::look_changes::pulse(item, 5, layer.tint, held.ms) {
         result.push(pulsing(layer, pulse));
     }
     if let Some(cell) = look.over {
@@ -1300,7 +1300,7 @@ pub fn draw_pass(
     shadow: bool,
     time: std::time::Duration,
 ) {
-    let flat = crate::avatar_styles::pure_being(player).or(crate::look_changes::flash(player, &player.flashes));
+    let flat = crate::avatar_styles::pure_being(player).or(crate::clothing::look_changes::flash(player, &player.flashes));
     let light = !shadow && flat == Some(crate::avatar_styles::Pure::Light);
     let ms = time.as_millis() as u64;
     if !shadow {

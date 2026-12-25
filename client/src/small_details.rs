@@ -68,7 +68,7 @@ impl Launch {
         if !self.started(player) || !legendbot(player) {
             return None;
         }
-        if !player.invisible && !crate::look_changes::particles_hidden(player, false) {
+        if !player.invisible && !crate::clothing::look_changes::particles_hidden(player, false) {
             for (kind, at, add) in missiles(player) {
                 put(kind, at, add);
             }
@@ -82,7 +82,7 @@ fn missiles(player: &Player) -> [(i32, [f32; 2], Add); 4] {
     const MISSILE: i32 = 0x54;
     const SMOKE: i32 = 0x55;
     let side = if player.facing_left { -1. } else { 1. };
-    let offset = crate::look_changes::particle_offset(player, [0.; 2]);
+    let offset = crate::clothing::look_changes::particle_offset(player, [0.; 2]);
     let middle = player.position[0] + player.size[0] * 0.5;
     let y = player.position[1] + player.size[1] - 30. + offset[1];
     let target = [middle + (offset[0] + 8.) * side, y + 10.];
@@ -100,7 +100,7 @@ pub const SHADOW_COPY: i32 = 0x6f;
 
 /// What a jump adds. Call for every jump of anybody, on the ground or in the air.
 pub fn jumped(player: &Player) -> Option<(i32, [f32; 2], Add)> {
-    let hidden = player.invisible || crate::look_changes::particles_hidden(player, false);
+    let hidden = player.invisible || crate::clothing::look_changes::particles_hidden(player, false);
     (player.looks()[BACK] == CAPE_OF_SHADOWS && !hidden)
         .then(|| (SHADOW_COPY, player.position, Add { hit: player.net_id, ..Add::default() }))
 }

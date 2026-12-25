@@ -120,7 +120,7 @@ you find one, and delete it when it is fixed.
   Missing: surgery buttons as arrow targets, the "nothing nearby" messages, closing the chat on
   `OnShowDialogMessage`.  Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.
-- **Items that act on others, and dances** (`area_items.rs`): Conquest's Helm, Howling Pineapple Crown,
+- **Items that act on others, and dances** (`clothing/area_items.rs`): Conquest's Helm, Howling Pineapple Crown,
   Royal Mean Machine, both marching batons, the instruments' dances, the maracas, loud items' waves,
   the Mirage Platform's sizes and the flag pole slide were read in 5.63. Read in 5.43 only: the music
   punch starting a dance, the slide's arms, the Funhouse Mirror, The Fattenator, the sizes set by state
@@ -137,19 +137,19 @@ you find one, and delete it when it is fixed.
   resting balls and yo-yos, carrying an egg, wing-beating arms (7350, 9742), Superstar Shades, Angelic
   Aura, UV Aura, Ring of Water. Our server uses none of the three punch types, so those have unit tests
   only. Missing: the glow of state bit 25, Radiant Doom Staff's two emitters and part of
-  the hand items with their own class (`hand_emitters.rs`, `own_punches.rs`). Approximate: UV Aura's timing and the shaking coloured copies.
-- **Clothes that change by themselves** (`look_changes.rs`): rainbow items, face items that hide on some
+  the hand items with their own class (`clothing/hand_emitters.rs`, `clothing/own_punches.rs`). Approximate: UV Aura's timing and the shaking coloured copies.
+- **Clothes that change by themselves** (`clothing/look_changes.rs`): rainbow items, face items that hide on some
   expressions, motorcycle riders' legs, Neon Gum, Winterfest crowns and other server-given looks,
   flashing wings (12638, 14004, 14006), Galaxy Skin, Mage's Orb and pulsing items. Missing: Galaxy Skin's
   dust and outline, the pulses of 9356 and 11464, and the lifts of motorcycles 6376 and 8958. A light
   Pure Being's face is drawn over its hair and hat here, not under them. Seen in the Rust client, except the wing
   flash, the face items' hiding and the server-given looks (unit tests only).
-- **Transformations and rides** (`transformations.rs`): the Growformer robot, Winter Bot set, Diamond
+- **Transformations and rides** (`clothing/transformations.rs`): the Growformer robot, Winter Bot set, Diamond
   Dust, Fox Spirit, Mystic Tonfas, Dragon Masks, pirate ship, cardboard box, Nightking's Capes and Snow
   Leopard Tail. The arm poses for cars, horses, boards, big guns and the like were recorded by running
   the 5.63 code. Read in 5.43 only: the robot's 900 ms change, most change sounds, the fox crystals'
   return, when the box shows, the ship's rear hull and lift, and which item wins when two set the arms.
-  Puffs and trails of most changed clothes run through `class_emitters.rs`. Missing: the Gatotkaca set. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
+  Puffs and trails of most changed clothes run through `clothing/emitters.rs`. Missing: the Gatotkaca set. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
   checked for, so they have unit tests only.
 - **Daily Reward and hidden menus** (`daily_reward.rs`): the reward screen, its countdown and what the
   claim and reset buttons send were read in 5.63, as was the tutorial mode of `OnHideMenusRequest`.
@@ -164,14 +164,14 @@ you find one, and delete it when it is fixed.
   Server note: our server did not place a trap wall (6154) and gave no message.
 - **Punch effects** (`punch_effects.rs`, `punch_particles.rs`): laser beams, the thrown rose, the
   spring fist and the blue flames were seen in the Rust client with a forced punch type. The emitters of the punch
-  types are in `punch_emitters.rs` (5.63), those of items with their own class in `own_punches.rs`
+  types are in `punch_emitters.rs` (5.63), those of items with their own class in `clothing/own_punches.rs`
   (mostly 5.43 only). Those that follow four masks and wings, and the Mystic Wolf's leap, are in
-  `mask_punches.rs`. Missing: type 145's sound and type 151's hair pose; seated hands; avatar scale
+  `clothing/mask_punches.rs`. Missing: type 145's sound and type 151's hair pose; seated hands; avatar scale
   where a shot does not start at the shoulder; the ball of type 173 does not follow the bat. The rose's two looks and type 173's tenth punch are
   random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
   arm targets of most types and the firework's odds. Server note: our server knows the punch types
   of older items only, so most newer weapons throw the plain fist there.
-- **Customisable items** (`custom_items.rs`): the Rift Cape and Wings, Infinity Crown, Aura and Fist,
+- **Customisable items** (`clothing/custom.rs`): the Rift Cape and Wings, Infinity Crown, Aura and Fist,
   Equinox scarf, EQ Aura, Minokawa Wings, Seasons crown, dragon charm and banner bandolier follow the
   server's settings. Most drawing was recorded by running the 5.63 code. Read in 5.43 only: the cape's
   change frames after the first, the dragons' blending, the EQ Aura waking on a dance, seated places,
@@ -189,8 +189,8 @@ you find one, and delete it when it is fixed.
   tests only): what certain weapons, eye shades, hats, shoes and
   pinatas throw off when a block is hit or broken was read in 5.63. Read in 5.43 only: the sound
   override's gate and the paintball marker's punch. Emitters are in `tile_hit_effects.rs`,
-  `item_hits.rs` (items with their own class, 5.43 only) and `hit_marks.rs` (`OnHitVFX`). Missing:
-  marks from an item's XML file, the doomstaff's bobbing, and the hits listed in `item_hits.rs`. The
+  `clothing/item_hits.rs` (items with their own class, 5.43 only) and `hit_marks.rs` (`OnHitVFX`). Missing:
+  marks from an item's XML file, the doomstaff's bobbing, and the hits listed in `clothing/item_hits.rs`. The
   original's "no particles" option is not checked, and the petals' alignment is a guess.
 - **Special name styles** (known, not planned; the user said documenting them is enough): the server
   can mark a player with `maxLevel`, `doctor`, `master`, `donor` or `euphoriaTitle` in the country
@@ -224,11 +224,11 @@ you find one, and delete it when it is fixed.
   one kind, removing either switches the original's off, ours keeps the other. Unknown: whether the
   aura shows in the avatar's shadow. The Signal, Zombie, Ghost Charm, Mini-Mod and Balloon jammers
   have no client effect that we found. Server note: nothing was found that sends the aura bit.
-- **Special clothing** (`item_renderer.rs`, `clothing_render.rs`, `clothing_effects.rs`): items with
+- **Special clothing** (`item_renderer.rs`, `clothing/render.rs`, `clothing/effects.rs`): items with
   a render file, the main wings, parasols, jetpacks and the Rayman set are drawn. Most items with
   a class of their own are not (the `code` rows of `coverage/clothing-classes.tsv`); see
-  [clothing.md](clothing.md) for the list. `clothing_classes.rs` draws 309 of them and
-  `hand_classes.rs` 143 hand items; `clothing_particles.rs` gives about 120 items their particles.
+  [clothing.md](clothing.md) for the list. `clothing/classes.rs` draws 309 of them and
+  `clothing/hands.rs` 143 hand items; `clothing/particles.rs` gives about 120 items their particles.
   Not compared with the running original.
 - **Furniture poses** (`furniture.rs`): sitting, sleeping in a bed and the robot, pineapple and
   kangaroo figures were seen or tested in the Rust client only. `seat_details.rs` adds the Hiding
@@ -276,8 +276,8 @@ you find one, and delete it when it is fixed.
   - movement per class comes from the 5.43 bodies. In 5.63 only `Update`'s own logic and
     `RenderAPet`'s constants were compared; nothing was compared with the running original.
 - **Weapon punches:** `weapon_punch.rs` plays the sounds, shots, flames and arm poses.
-  `worn_punch_types.rs` holds the clothes and transformations that change the type (5.63), and
-  `class_punch_poses.rs` the arms of the items with a class of their own (types 236 to 248; read in
+  `clothing/punch_types.rs` holds the clothes and transformations that change the type (5.63), and
+  `clothing/punch_poses.rs` the arms of the items with a class of their own (types 236 to 248; read in
   5.43, compared with 5.63). A class without a pose stretches the fist. These newer parts have unit
   tests only. Still missing:
   - the pet's boxing arm for pet punch (7) in the world;
@@ -334,16 +334,16 @@ you find one, and delete it when it is fixed.
   Server note: 5.63 (14055c8e0) reads the visit flag from the
   second value, but `sdb_send` in `server/src/late_features.hpp` sends an empty string there and the
   flag third, so on our server the visit button never shows.
-- **Ancestral slot** (`more_clothes.rs`): the artifacts' new looks for Winter Robe, Techno Visor,
+- **Ancestral slot** (`clothing/ancestral.rs`): the artifacts' new looks for Winter Robe, Techno Visor,
   Adventurer's Whip, Monocle and Soul Orb, their circling stones, the whip's vine and the Ancient
   Shards are drawn. Unit tests only: our server sends no artifact. Future work, rarely worn:
   7256, 11470, 13428, 13430, 13830, 12344, 12346, 12380, 12388, 12390 and 13104.
-- **Effects of worn items** (`item_particles.rs`, `class_emitters.rs`): the particle systems of every
+- **Effects of worn items** (`item_particles.rs`, `clothing/emitters.rs`): the particle systems of every
   `ItemRenderers` file (read in 5.63) and the emitters and punches of about
-  200 items with their own class. The header of `class_emitters.rs` lists which were compared with
-  5.63; the callbacks (`class_callbacks.rs`) and the rest are 5.43 only. To compare the rest, the class
+  200 items with their own class. The header of `clothing/emitters.rs` lists which were compared with
+  5.63; the callbacks (`clothing/emitter_callbacks.rs`) and the rest are 5.43 only. To compare the rest, the class
   methods (vtable+0x180) must first be defined in Ghidra, a few at a time. The punches of 11720,
-  11882/84, 13116 and 13968 are in `mask_punches.rs` (unit tests only; the last mostly 5.43 only).
+  11882/84, 13116 and 13968 are in `clothing/mask_punches.rs` (unit tests only; the last mostly 5.43 only).
   Missing: the drawing of the wolf's leap (`pets.rs` has to add `clothing_punches.wolf.offset`) and
   the glowing ball of 11882/84 on an empty tile; emitters of 11140 (0x370, 0x372), 11300, 12640, 11724, 10178
   and 10054; the elemental glows of `charFlagsMay2019` bits 13-17, Galaxy Skin dust, the Gatotkaca

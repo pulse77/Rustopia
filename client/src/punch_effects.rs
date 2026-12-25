@@ -197,7 +197,9 @@ pub fn sound(
     // Items with a sound of their own.
     let speaker = match kind {
         137 | 141 | 144 | 208 | 213 | 218 | 222 | 226 | 227 | 229 | 231 | 234 => Some(worn[HAND]),
-        crate::hand_emitters::OWN_CLASS if worn[HAND] == crate::hand_emitters::MEKLETH => Some(worn[HAND]),
+        crate::clothing::hand_emitters::OWN_CLASS if worn[HAND] == crate::clothing::hand_emitters::MEKLETH => {
+            Some(worn[HAND])
+        }
         114 if worn[HAND] == 0x1f42 => Some(worn[HAND]),
         139 | 140 | 225 | 232 => Some(worn[SHOES]),
         200 => Some(0x2a86),
@@ -213,10 +215,11 @@ pub fn sound(
         _ => None,
     };
     let looks = player.looks();
-    let voice = crate::own_punches::voice(kind, &looks).or_else(|| crate::clothing_punches::voice(kind, &looks));
+    let voice =
+        crate::clothing::own_punches::voice(kind, &looks).or_else(|| crate::clothing::punches::voice(kind, &looks));
     match voice {
-        Some(crate::own_punches::Voice::Item(id)) => return Some(own(id).map(Cow::Owned)),
-        Some(crate::own_punches::Voice::File(file)) => return Some(Some(Cow::Borrowed(file))),
+        Some(crate::clothing::own_punches::Voice::Item(id)) => return Some(own(id).map(Cow::Owned)),
+        Some(crate::clothing::own_punches::Voice::File(file)) => return Some(Some(Cow::Borrowed(file))),
         None => {}
     }
     if let Some(id) = speaker {

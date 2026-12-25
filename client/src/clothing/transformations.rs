@@ -15,7 +15,7 @@
 use crate::{
     avatar::Player,
     avatar_animation::{AnimationState, approach_angle},
-    clothing_effects::{Figure, Sprite},
+    clothing::effects::{Figure, Sprite},
 };
 use std::f32::consts::TAU;
 
@@ -388,7 +388,7 @@ pub fn layers(list: &str, player: &Player, state: &State, fig: Figure) -> Vec<Sp
             let frame = (ms / 200) as u32 + player.net_id as u32 % 4 & 3;
             vec![piece(BACK3, [frame, 3], 32, -16., 8.)]
         }
-        // Moving capes are in `clothing_classes`.
+        // Moving capes are in `clothing::classes`.
         "RenderBackpack" | "RenderFrontpack" if step(player) == Step::Idle => {
             let Some(row) = nightking(back) else { return Vec::new() };
             let folded = state.still >= FOLD_MS;

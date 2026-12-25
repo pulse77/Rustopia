@@ -95,7 +95,7 @@ fn items_the_catalog_lacks_are_harmless() {
     }
 }
 
-/// `tile_hit_effects` and `hand_emitters` answer for the items without a class of their own.
+/// `tile_hit_effects` and `clothing::hand_emitters` answer for the items without a class of their own.
 #[test]
 fn no_item_is_shown_twice() {
     let items = crate::hazards::tests::database(7000);
@@ -110,7 +110,11 @@ fn no_item_is_shown_twice() {
                 let colour = crate::tile_hit_effects::colour_of(&items, &struck);
                 assert!(crate::tile_hit_effects::damaged(&by, &struck, 1., rand).bursts.is_empty(), "{id}");
                 assert!(crate::tile_hit_effects::destroyed(&by, &struck, colour, 0, rand).bursts.is_empty(), "{id}");
-                assert!(crate::hand_emitters::hit(&p, AT).is_empty() && !crate::hand_emitters::hits_alone(&p), "{id}");
+                assert!(
+                    crate::clothing::hand_emitters::hit(&p, AT).is_empty()
+                        && !crate::clothing::hand_emitters::hits_alone(&p),
+                    "{id}"
+                );
             }
         }
     }

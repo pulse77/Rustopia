@@ -11,12 +11,12 @@
 //! The bits, cells, places and colours were measured by running the 5.63 render objects.
 //! Statements marked "5.43" were only read in that version. Not drawn: everything these items do
 //! with the second particle system (muzzles, lasers, light rays), except the emitters of the Rift
-//! Cape, the Rift Wings and the Minokawa Wings that `class_emitters` runs; the scarf's marks on
+//! Cape, the Rift Wings and the Minokawa Wings that `clothing::emitters` runs; the scarf's marks on
 //! punched tiles, and the Minokawa pet.
 use crate::{
     avatar::Player,
     avatar_render::color,
-    clothing_effects::{Effects, Figure, Motion, Sprite},
+    clothing::effects::{Effects, Figure, Motion, Sprite},
     emotes::Emote,
     items::ItemDatabase,
     network::wire::Variant,
@@ -1146,5 +1146,5 @@ pub fn gate(player: &Player, id: u16, name: &str, shadow: bool) -> Option<Gate> 
 }
 
 #[cfg(test)]
-#[path = "custom_items_tests.rs"]
+#[path = "custom_tests.rs"]
 mod tests;

@@ -1,7 +1,7 @@
 //! Clothes that 5.63 gives behaviour of their own by item ID: flapping wings, parasols, jetpacks,
 //! the Rayman set, hovering shoes, trails and jump effects. Also the animation and glow flags an
 //! item carries in items.dat. Items with a `GameData/ItemRenderers` file are in
-//! `clothing_render.rs`. See docs/research/clothing.md for the sources and the gaps.
+//! `clothing/render.rs`. See docs/research/clothing.md for the sources and the gaps.
 //!
 //! 5.63: AvatarRenderer `RenderBackpack` 14040af50, `RenderFrontpack` 140414c60, `RenderFrontArm`
 //! 140410d40, `RenderBackArm` 1404089f0; AvatarRenderData `OnJump` 1403c2b40, `OnUpdate`
@@ -1165,5 +1165,5 @@ impl Trail {
 }
 
 #[cfg(test)]
-#[path = "clothing_effects_tests.rs"]
+#[path = "effects_tests.rs"]
 mod tests;

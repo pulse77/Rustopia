@@ -1,17 +1,17 @@
 //! Hand items that 5.63 draws from a class of their own.
 //!
-//! The table was read out of the 5.63 classes the way `clothing_classes` was: their own machine
+//! The table was read out of the 5.63 classes the way `clothing::classes` was: their own machine
 //! code ran on a made-up player and every `WorldCamera::RenderWithCameraAnim` (14044ff50) call was
 //! noted. Each picture was recorded at nine arm angles and at two during the whole animation, and
 //! split into a fixed place, an offset that turns with the arm and an angle that may follow the
 //! arm. Particles, thrown items and strings (yo-yos, balloons) are not in it.
 //!
-//! `WORN` is the same for eight items of other slots that `clothing_classes` does not have. Five
+//! `WORN` is the same for eight items of other slots that `clothing::classes` does not have. Five
 //! of them draw nothing for a server protocol below 33 or 100, and three have a class whose
 //! table of functions was found later.
 use crate::{
     avatar::Player,
-    clothing_effects::{Effects, Figure, Motion, Sprite},
+    clothing::effects::{Effects, Figure, Motion, Sprite},
 };
 
 /// The sheets of `TABLE`.
@@ -370,7 +370,7 @@ pub fn worn_replaces(player: &Player, slot: usize) -> bool {
     !rows(WORN, id).is_empty() && !matches!(id, 5088 | 10044)
 }
 
-/// Like `clothing_classes::lift`, for items that are not in it: how far below its place the
+/// Like `clothing::classes::lift`, for items that are not in it: how far below its place the
 /// whole wearer is drawn (negative is up). The three are added up.
 pub fn lift(player: &Player, ms: u64) -> f32 {
     let worn = player.looks();
@@ -776,5 +776,5 @@ static WORN: &[Row] = &[
 ];
 
 #[cfg(test)]
-#[path = "hand_classes_tests.rs"]
+#[path = "hands_tests.rs"]
 mod tests;

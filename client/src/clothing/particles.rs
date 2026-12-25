@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! The particles that worn items give off all the time or while the wearer moves: smoke from
 //! pipes, sparkles from capes and rings, flames from crowns, dust behind cars. The ones that
-//! belong to jumps, wings and jetpacks are in `clothing_effects`.
+//! belong to jumps, wings and jetpacks are in `clothing::effects`.
 //!
 //! 5.63 `AvatarRenderData::AddClothingParticles` 1403a90f0, its `_Check` functions and the
 //! overrides of the clothing classes. Items, kinds, places, rates and conditions were recorded by
@@ -10,7 +10,7 @@
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
-    clothing_effects::{Motion, Spawn},
+    clothing::effects::{Motion, Spawn},
     emotes::Rand,
     particles::{self, Add},
     render::Canvas,
@@ -44,7 +44,7 @@ pub struct Wearer {
 impl Wearer {
     pub fn of(player: &Player) -> Self {
         let ([x, y], size) = (player.position, player.size);
-        let shift = crate::look_changes::particle_offset(player, [0.; 2]);
+        let shift = crate::clothing::look_changes::particle_offset(player, [0.; 2]);
         Self {
             worn: player.looks(),
             motion: Motion::of(player),
@@ -911,5 +911,5 @@ impl Spark {
 }
 
 #[cfg(test)]
-#[path = "clothing_particles_tests.rs"]
+#[path = "particles_tests.rs"]
 mod tests;

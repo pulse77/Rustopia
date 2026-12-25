@@ -266,7 +266,7 @@ impl Wardrobe {
             arms: player.pose.angles,
             bob: player.pose.bob,
             respawn: scene.respawn,
-            gates: crate::custom_items::gates(player),
+            gates: crate::clothing::custom::gates(player),
             ..Input::default()
         }
     }
@@ -631,5 +631,5 @@ fn part(
 }
 
 #[cfg(test)]
-#[path = "clothing_render_tests.rs"]
+#[path = "render_tests.rs"]
 mod tests;

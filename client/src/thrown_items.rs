@@ -15,7 +15,7 @@ use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
     avatar_animation::{AnimationState, approach_angle},
-    clothing_effects::{Figure, Sprite},
+    clothing::effects::{Figure, Sprite},
     emotes::{Emote, Rand},
     items::ItemDatabase,
     particles::{self, Add, Particle},
@@ -422,7 +422,7 @@ impl Tone {
 }
 
 /// The camera flashes on somebody with the Superstar Shades. Their two emitters are in
-/// `hand_emitters::flash`.
+/// `clothing::hand_emitters::flash`.
 #[derive(Clone, Debug)]
 pub struct Shades {
     tone: Tone,

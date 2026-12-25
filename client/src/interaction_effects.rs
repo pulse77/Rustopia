@@ -41,8 +41,8 @@ pub struct InteractionEffects {
     /// Blocks that just killed the local player.
     pub deadly_tiles: Vec<[i32; 2]>,
     /// Trails and sparks of worn items.
-    pub trails: crate::clothing_effects::Trails,
-    pub sparks: crate::clothing_particles::Sparks,
+    pub trails: crate::clothing::effects::Trails,
+    pub sparks: crate::clothing::particles::Sparks,
     /// Particles only certain weapons and clothes make when they hit a block.
     pub bits: crate::weapon_feedback::Bits,
     pub stamps: crate::tile_hit_effects::Stamps,
@@ -886,7 +886,7 @@ impl InteractionEffects {
     }
 
     /// One older particle that a newer effect brings along, on the same way as those of a hit.
-    pub fn show_older(&mut self, s: crate::clothing_effects::Spawn) {
+    pub fn show_older(&mut self, s: crate::clothing::effects::Spawn) {
         if s.kind == 1 {
             self.emit(s.at, s.add.value);
         } else if !self.bits.spawn(s) {

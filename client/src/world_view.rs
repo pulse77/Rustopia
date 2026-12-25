@@ -1717,13 +1717,13 @@ impl WorldRenderer {
         // Sheets of a worn pet or of someone sitting on the item only decorate, so a missing one
         // is not an error.
         let mut seat = crate::furniture::item_sheets(db, id);
-        seat.extend(crate::clothing_effects::item_sheets(db, id));
-        seat.extend(crate::clothing_classes::sheets(id).into_iter().map(str::to_owned));
-        seat.extend(crate::hand_classes::sheets(id).into_iter().map(str::to_owned));
-        seat.extend(crate::custom_items::sheets(id).iter().map(|s| s.to_string()));
-        seat.extend(crate::more_clothes::sheets(id).iter().map(|s| s.to_string()));
+        seat.extend(crate::clothing::effects::item_sheets(db, id));
+        seat.extend(crate::clothing::classes::sheets(id).into_iter().map(str::to_owned));
+        seat.extend(crate::clothing::hands::sheets(id).into_iter().map(str::to_owned));
+        seat.extend(crate::clothing::custom::sheets(id).iter().map(|s| s.to_string()));
+        seat.extend(crate::clothing::ancestral::sheets(id).iter().map(|s| s.to_string()));
         // The same goes for the sheets of its own render file.
-        let own = crate::clothing_render::sheets(db, id);
+        let own = crate::clothing::render::sheets(db, id);
         for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)).chain(own) {
             if !self.textures.contains_key(path) && crate::media::validate_relative(path).is_ok() {
                 let cached = cache.join(path);
@@ -1854,14 +1854,14 @@ impl WorldRenderer {
             .chain(crate::tile_emitters::ASSETS)
             .chain(crate::tile_files::ASSETS)
             .chain(crate::furniture::ASSETS)
-            .chain(crate::clothing_effects::ASSETS)
+            .chain(crate::clothing::effects::ASSETS)
             .chain(crate::weapon_feedback::ASSETS)
             .chain(crate::body_effects::ASSETS)
             .chain(crate::avatar_styles::ASSETS)
-            .chain(crate::transformations::ASSETS)
+            .chain(crate::clothing::transformations::ASSETS)
             .chain(crate::thrown_items::ASSETS)
             .chain(crate::small_details::ASSETS)
-            .chain(crate::look_changes::ASSETS)
+            .chain(crate::clothing::look_changes::ASSETS)
             .chain(crate::world_details::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
@@ -2958,7 +2958,7 @@ impl WorldRenderer {
             }
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
-                player.position[1] - 22. - player.wardrobe.name_offset() - crate::custom_items::name_offset(player),
+                player.position[1] - 22. - player.wardrobe.name_offset() - crate::clothing::custom::name_offset(player),
             ]);
             // A battle shows the team's icon and colour instead (5.63 1405084ff).
             // A Balloon Warz faction's badge replaces both that and the flag.
