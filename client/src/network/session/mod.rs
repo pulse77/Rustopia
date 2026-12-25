@@ -283,6 +283,7 @@ pub struct Session {
     pub talk_bubbles: VecDeque<modern::TalkBubble>,
     pub(super) tile_texts: Vec<modern::TileText>,
     emoticons: crate::emoticons::Emoticons,
+    pub swear: crate::swear_filter::SwearFilter,
     pub sounds: VecDeque<SoundEvent>,
     /// Positioned tile state-change audio queued by the timer-driven hazards.
     pub tile_sounds: VecDeque<crate::hazards::TileSound>,

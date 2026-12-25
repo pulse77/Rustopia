@@ -2035,12 +2035,22 @@ impl WorldRenderer {
             .then_some(tile)
     }
     /// ProcessTileWeAreDirectlyOver: refreshes the caption of the tile the local player is on.
-    pub(crate) fn advance_captions(&mut self, world: &World, db: &ItemDatabase, players: &crate::avatar::Players) {
+    pub(crate) fn advance_captions(
+        &mut self,
+        world: &World,
+        db: &ItemDatabase,
+        players: &crate::avatar::Players,
+        swear: &crate::swear_filter::SwearFilter,
+    ) {
         let underfoot = players.local().and_then(|player| {
             let tile = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
             let index = crate::interaction::index(world, tile).ok()?;
             let now = players.visual_time;
-            Some((index, tile_prompt::underfoot(world, index, db, player.user_id, now, player.state[0])?))
+            let mut caption = tile_prompt::underfoot(world, index, db, player.user_id, now, player.state[0])?;
+            if world.tiles[index].extra.as_ref().is_some_and(tile_prompt::written_by_player) {
+                caption.text = swear.written(&caption.text);
+            }
+            Some((index, caption))
         });
         self.captions.advance(players.visual_time, underfoot);
     }

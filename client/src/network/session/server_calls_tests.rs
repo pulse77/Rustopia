@@ -98,6 +98,46 @@ fn a_super_duper_broadcast_is_logged_and_offers_a_visit() {
     assert_eq!(s.dialog.as_ref().unwrap().ok, "");
 }
 #[test]
+fn the_swear_filter_covers_what_arrives_and_what_is_sent() {
+    use crate::swear_filter::SwearFilter;
+    let mut s = session();
+    s.swear = SwearFilter::with(true, &["turnip"], &["YAM"]);
+    let say = |s: &mut Session, name: &str, text: &str| {
+        let mut slots = call(name);
+        slots[1] = Some(Variant::String(text.as_bytes().to_vec()));
+        s.callback_for(-1, slots).unwrap();
+        s.console.back().unwrap().clone()
+    };
+    let has = |line: &str, word: &str| line.to_ascii_lowercase().contains(word);
+    // The database only counts for chat, the patterns for every line.
+    let line = say(&mut s, "OnConsoleMessage", "CP:0_PL:0_OID:_CT:[W]_ <Ada> turnip yam");
+    assert!(!has(&line, "turnip") && !has(&line, "yam"), "{line}");
+    let line = say(&mut s, "OnConsoleMessage", "a turnip yam");
+    assert!(has(&line, "turnip") && !has(&line, "yam"), "{line}");
+    let line = say(&mut s, "OnSDBroadcast", "Yam\nTEST\n\n\na turnip yam");
+    assert!(!has(&line, "turnip") && !has(&line, "yam"), "{line}");
+    assert!(s.console.iter().any(|line| line.contains("`$Yam``")));
+
+    let mut bubble = call("OnTalkBubble");
+    bubble[1] = Some(Variant::Int(1));
+    bubble[2] = Some(Variant::String(b"a turnip yam".to_vec()));
+    bubble[3] = Some(Variant::Int(0));
+    s.callback_for(-1, bubble).unwrap();
+    let text = &s.talk_bubbles.back().unwrap().text;
+    assert!(has(text, "turnip") && !has(text, "yam"), "{text}");
+
+    drain(&mut s);
+    s.send_chat("good yam").unwrap();
+    assert_eq!(drain(&mut s), vec![wire::text_packet(2, "action|input\n|text|good yam")]);
+    s.send_chat("good turnip").unwrap();
+    let sent = String::from_utf8_lossy(&drain(&mut s)[0]).into_owned();
+    assert!(!sent.contains("turnip") && sent.contains("\n|[FT##]|1"), "{sent}");
+    // Moderators are not checked.
+    s.avatars.local_mut().unwrap().extra.is_mod = true;
+    s.send_chat("good turnip").unwrap();
+    assert_eq!(drain(&mut s), vec![wire::text_packet(2, "action|input\n|text|good turnip")]);
+}
+#[test]
 fn stored_calls_keep_the_last_arguments_per_object_and_never_consume() {
     let mut s = session();
     let mut token = call("OnSetDungeonToken");

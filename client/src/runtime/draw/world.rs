@@ -4,6 +4,7 @@ use crate::inventory::Inventory;
 use crate::items::ItemDatabase;
 use crate::render::{Canvas, WHITE};
 use crate::runtime::client::Client;
+use crate::swear_filter::SwearFilter;
 use crate::world::World;
 use crate::world_hud::Hud;
 use crate::world_view::WorldRenderer;
@@ -17,6 +18,7 @@ struct Step<'a> {
     world: &'a World,
     items: &'a ItemDatabase,
     inventory: &'a Inventory,
+    swear: &'a SwearFilter,
     camera: Camera,
     size: [f32; 2],
     dt: f32,
@@ -61,7 +63,8 @@ impl Client {
         let size = [canvas.width as f32, canvas.height as f32];
         let camera = WorldRenderer::camera_with_hud(world, items, &session.avatars, size, &self.hud);
         let detail = self.settings.graphic_detail;
-        let step = Step { world, items, inventory: &session.inventory, camera, size, dt, detail };
+        let (inventory, swear) = (&session.inventory, &session.swear);
+        let step = Step { world, items, inventory, swear, camera, size, dt, detail };
         animate(&mut self.world_renderer, &mut session.avatars, &step);
 
         let (assets, cache) = (&self.media_config.assets, &self.media_config.cache);
@@ -115,10 +118,10 @@ impl Client {
 
 /// Moves everything that the renderer animates by itself, and starts the effects it asks for.
 fn animate(renderer: &mut WorldRenderer, players: &mut Players, step: &Step) {
-    let &Step { world, items, inventory, camera, size, dt, detail } = step;
+    let &Step { world, items, inventory, swear, camera, size, dt, detail } = step;
     renderer.advance_sky(dt, detail, world, &camera, size);
     renderer.fish.advance(dt, world, items);
-    renderer.advance_captions(world, items, players);
+    renderer.advance_captions(world, items, players, swear);
     renderer.darkness.advance(&darkness::Input {
         dt,
         detail,

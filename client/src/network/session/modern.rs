@@ -600,6 +600,7 @@ impl Session {
                     },
                 ];
                 let chat = text.windows(12).any(|w| w == b"player_chat=");
+                let system = crate::swear_filter::is_system(text);
                 let text = if self.profile.modern() {
                     social::chat_text(text)
                 } else {
@@ -613,6 +614,8 @@ impl Session {
                 if text.is_empty() {
                     return Ok(true);
                 }
+                // 5.63 TalkBubbleCommon 14056d660: first the emoticons, then the swear filter.
+                let text = self.filtered(&self.emoticons.convert(&text), system);
                 self.push_talk(actor, text, flags, chat);
             }
             b"OnPlayPositioned" => {

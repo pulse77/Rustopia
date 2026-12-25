@@ -1,5 +1,6 @@
 //! Chat, the console, and the icon over a player who types or reads.
 use super::*;
+use crate::swear_filter::{FOUND_FLAG, is_system};
 
 pub const CONSOLE_HISTORY_LIMIT: usize = 512;
 
@@ -25,14 +26,29 @@ impl Session {
             return Ok(false);
         }
         self.record(self.clock, GameAction::Chat(text.into()));
-        self.outgoing.text(&format!("action|input\n|text|{text}"));
+        let mut packet = format!("action|input\n|text|{text}");
+        if modern && !self.is_moderator() {
+            let (text, found) = self.swear.sent(text);
+            packet = format!("action|input\n|text|{text}{}", if found { FOUND_FLAG } else { "" });
+        }
+        self.outgoing.text(&packet);
         Ok(true)
+    }
+
+    fn is_moderator(&self) -> bool {
+        self.avatars.local().is_some_and(|player| player.extra.is_mod || player.extra.is_super_mod)
+    }
+
+    /// The swear filter over a text of the server.
+    pub(super) fn filtered(&self, text: &str, system: bool) -> String {
+        self.swear.received(text, !system && !self.is_moderator())
     }
 
     /// OnConsoleMessage.
     pub(super) fn receive_console_message(&mut self, slots: &Slots) {
         let Some(Variant::String(message)) = &slots[1] else { return };
         let mut message = message.as_slice();
+        let system = is_system(message);
         if self.profile.modern() {
             if let Some(world) = &mut self.world
                 && let Some(map) = &mut world.serialization
@@ -44,6 +60,8 @@ impl Session {
         }
         let line = String::from_utf8_lossy(&message[..message.len().min(512)]).into_owned();
         self.login_notice(&line);
+        // 5.63 ConsoleMessageCommon 14054c890: first the emoticons, then the swear filter.
+        let line = self.filtered(&self.emoticons.convert(&line), system);
         self.push_console_line(line);
     }
 

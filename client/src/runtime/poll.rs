@@ -39,6 +39,7 @@ impl Client {
         let previous = diagnostics::stage(&connection.session.state);
         let icon = local_icon_state(connection.session.dialog_open(), self.hud.chat_open, &self.hud.chat_text);
         connection.session.set_icon_state(icon);
+        connection.session.swear.set(self.source.integer("swearFilter", 0) != 0);
         connection.poll();
         self.sync_hud(&mut connection.session, dt);
         self.show_download(connection);

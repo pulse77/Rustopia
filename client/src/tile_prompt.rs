@@ -115,6 +115,12 @@ pub(super) fn underfoot(
     (!text.is_empty()).then_some(Prompt { text, colors })
 }
 
+/// Whether the swear filter goes over the caption: signs, heart monitors and blocks with a
+/// stored name (5.63 140519ba2, 140519dbb, 140519ee4, 140519ff2, 14051a15f), but not doors.
+pub(super) fn written_by_player(extra: &TileExtra) -> bool {
+    matches!(extra, TileExtra::Sign { .. } | TileExtra::HeartMonitor { .. }) || extra.item_label().is_some()
+}
+
 impl Prompt {
     pub(super) fn draw(&self, c: &mut Canvas, res: &Resources, [cx, top]: [f32; 2], zoom: f32, alpha: f32) {
         // Fixed UI text size. Only the attachment point moves with the world camera.

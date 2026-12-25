@@ -111,6 +111,7 @@ mod punch_emitters;
 mod punch_particles;
 mod lightning_punch;
 mod surgery;
+mod swear_filter;
 mod tile_extras_view;
 mod tile_info;
 mod title_icons;

@@ -531,8 +531,8 @@ impl Session {
     }
 
     /// 5.63 14055c8e0: name, world and three lines, then whether the world can be visited.
-    /// Four console lines, and a dialog unless one is already open. The original also runs
-    /// the swear filter over the lines.
+    /// Four console lines, and a dialog unless one is already open. The swear filter goes
+    /// over the three lines first.
     fn super_duper_broadcast(&mut self, slots: &[Option<Variant>; 7]) -> Result<(), String> {
         let Some(Variant::String(text)) = &slots[1] else {
             return Err("OnSDBroadcast needs a string".into());
@@ -540,7 +540,7 @@ impl Session {
         let text = String::from_utf8_lossy(&text[..text.len().min(4096)]).into_owned();
         let mut parts = text.split('\n');
         let [name, world, a, b, c] = std::array::from_fn(|_| parts.next().unwrap_or_default());
-        let [a, b, c] = [a, b, c].map(|line| self.emoticons.convert(line));
+        let [a, b, c] = [a, b, c].map(|line| self.emoticons.convert(&self.filtered(line, false)));
         self.push_console_line(format!(
             "`w** `2Super Duper Broadcast`` from `${name}`` (in `${world}``) ** :``"
         ));
