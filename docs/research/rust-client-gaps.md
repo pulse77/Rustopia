@@ -303,7 +303,7 @@ you find one, and delete it when it is fixed.
 - **Adventure items:** game update 35 is handled, but has only offline tests. Missing: the lit
   brazier as a light source in dark worlds. Not compared with the running original.
 - **Carnival:** `OnCountdownStart`/`OnCountdownEnd` are stored on the avatar
-  (`network/session.rs`) and the clock and score are drawn; not compared with the running original.
+  (`network/session/avatar_calls.rs`) and the clock and score are drawn; not compared with the running original.
 - **Steam machines:** the moving frames of spikes 3772, revolver 3496, launcher 3498 and engine
   3558 are drawn (`steam.rs` `frames`; 5.63 `14046363d`, `140463770`, `140463934`, `140463d03`).
   Missing: those of items 3262 and 3264. Not compared with the running original.
@@ -429,7 +429,7 @@ you find one, and delete it when it is fixed.
   Not compared with the running original: exact look and timing.
 - **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.
 - **Player hits:** the client sends game update 23 when another player's punch hits it
-  (`network/session.rs` `remote_punch`), not for thrown items. 5.63 ignores update 23 from the
+  (`network/session/avatar_updates.rs` `remote_punch`), not for thrown items. 5.63 ignores update 23 from the
   server too (its switch at 0x1405683f0 has no case for it). Whether biting and the mod fights now start is untested.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
   and `OnDisableRemoveIAPScreen` are only stored. The `active_holiday` login setting is kept with

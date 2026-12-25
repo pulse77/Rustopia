@@ -35,9 +35,9 @@ never been compiled and have no tests. The game still does not draw these pets.
 
 Hooks elsewhere:
 
-- `network/session.rs`, `OnSetClothing`: keep the x value of the fifth argument on the player,
+- `network/session/avatar_calls.rs`, `OnSetClothing`: keep the x value of the fifth argument on the player,
   checked like the other ids; `Owner::of` copies it to `ances`.
-- `network/session.rs`, after `Owner::of`: set `chair` once the client tracks sitting.
+- `network/session/steps.rs`, after `Owner::of`: set `chair` once the client tracks sitting.
 - The shadow pet's trail (particle 0x7f): `particles.rs` `Particles::shadows()` gives owner,
   position and opacity, but `pets.rs` has no draw call taking them, so the trail is not drawn.
 

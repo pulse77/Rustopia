@@ -1,0 +1,413 @@
+//! One frame of the loaded world: what flies, the NPCs, every avatar, and what they touch.
+use super::effects::{put_on, queue_at, show_puff};
+use super::*;
+use crate::{
+    access_zoom::LocalAccess,
+    area_items,
+    avatar::{DungeonMove, Input, Player},
+    avatar_details::StepEffects,
+    body_effects, clothing_render, disguise,
+    emotes::EmoteEffect,
+    furniture,
+    hazards::{self, TileSound},
+    interaction_effects::InteractionEffects,
+    net_health::{self, ReplyClock},
+    particle_v2, particles,
+    pets::{self, Puff},
+    seat_details, weapon_punch,
+    world::World,
+};
+
+/// A transporter that shows a beam where a player respawns.
+const RESPAWN_TRANSPORTER: u16 = 0x18f8;
+const ECTOPLASM_SAMPLE: u32 = 3728;
+
+impl Session {
+    pub fn step_players(&mut self, input: Input, dt: f32, now: Duration) -> Result<(), String> {
+        if self.state != State::WorldLoaded {
+            return Ok(());
+        }
+        self.record(now, GameAction::Input(input));
+        let Some(world) = &mut self.world else { return Ok(()) };
+        crate::dropped_items::expire_pickups(world, now);
+        self.avatars.visual_time = now;
+        self.avatars.server_clock = self.server.clock;
+        self.avatars.selected_tile = self.server.selected_tile.clone();
+        let counter_ticks = self.tick_effects(dt, now);
+        self.steam(None, now);
+        for player in self.avatars.actors.values_mut() {
+            player.extra.countdown.0 = (player.extra.countdown.0 - dt).max(0.);
+            // UpdateRender: a carried egg is held up with both arms.
+            if player.extra.battle.flag == 5 {
+                player.pose.angles = [270., 280.];
+            }
+        }
+        self.tick_npcs_and_particles(dt);
+        // In a dungeon the server's steps move everyone; see `dungeon_session.rs`.
+        let dungeon = self.step_dungeon(input, now);
+        if self.world.is_none() || self.items.is_none() {
+            return Ok(());
+        }
+        self.update_access();
+        self.step_avatars(input, dt, now, dungeon.as_ref())?;
+        if counter_ticks {
+            let _ = self.queue_sound(net_health::COUNTER_SOUND, now);
+        }
+        let reply = self.avatars.update_pet_battles(dt, now);
+        self.pet_battle_reply(reply, now);
+        let avatars = &mut self.avatars;
+        let reply = avatars.card_battles.update(dt, &avatars.actors, avatars.local_id);
+        self.card_battle_reply(reply, now);
+        self.spawn_position = self.avatars.local().map(|p| p.position);
+        self.pickup_pending.retain(|_, deadline| now < *deadline);
+        // Neither tiles nor objects are touched by the ordinary avatar in a dungeon.
+        if dungeon.is_none() {
+            self.activation_contact();
+            self.collect_nearby()?;
+        }
+        Ok(())
+    }
+
+    /// What flies and fades in the world. Returns whether the gem counter ticks.
+    fn tick_effects(&mut self, dt: f32, now: Duration) -> bool {
+        let gems_in_flight =
+            |effects: &InteractionEffects| effects.seed_flights().filter(|f| f.item == net_health::GEMS).count();
+        let actors = &self.avatars.actors;
+        let center = |id: i32| actors.get(&id).map(|p| p.center_point());
+        let effects = &mut self.avatars.effects;
+        let before = gems_in_flight(effects);
+        effects.aim_flights(center);
+        effects.tick(dt);
+        if gems_in_flight(effects) < before {
+            self.gem_counter.wake();
+        }
+        effects.trails.tick(dt);
+        effects.sparks.tick(dt, center);
+        effects.bits.tick(dt, self.view.map_or(1024., |v| v[2] - v[0]));
+        effects.stamps.tick(&mut self.avatars.v2, dt);
+        for child in effects.bits.take_children() {
+            effects.native.add(child.kind, child.at, child.add);
+        }
+        for (file, at) in effects.bits.take_sounds() {
+            queue_at(&mut self.positioned_sounds, file, at);
+        }
+        self.gem_counter.update(now, dt, self.gems).sound
+    }
+
+    /// Who the local player is to the locks of this world.
+    fn update_access(&mut self) {
+        let (Some(world), Some(player)) = (&mut self.world, self.avatars.local()) else { return };
+        let detail = self.social.details.get(&player.net_id);
+        world.adventure.access = LocalAccess::new(
+            player.user_id,
+            detail.map_or([0; 4], |d| d.guild),
+            detail.is_some_and(|d| d.owner_friend),
+            &player.extra.balloon,
+        );
+    }
+
+    fn step_avatars(
+        &mut self,
+        input: Input,
+        dt: f32,
+        now: Duration,
+        dungeon: Option<&BTreeMap<i32, DungeonMove>>,
+    ) -> Result<(), String> {
+        let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return Ok(()) };
+        let avatars = &mut self.avatars;
+        // Avatars step once per frame with the native whole-millisecond delta.
+        let tick = avatars.game_timer.update(dt);
+        let mut step = Step {
+            input,
+            now,
+            dt,
+            tick,
+            in_dungeon: dungeon.is_some(),
+            view: self.view,
+            local_id: avatars.local_id,
+            profile: self.profile,
+            proto: self.options.server_proto,
+            items,
+            social: &self.social,
+            doors: &self.doors,
+            world: &mut *world,
+            effects: &mut avatars.effects,
+            v2: &mut avatars.v2,
+            step_effects: &mut self.step_effects,
+            tile_sounds: &mut self.tile_sounds,
+            outgoing: &mut self.outgoing,
+            replies: &mut self.replies,
+            scene_revision: &mut self.scene_revision,
+        };
+        for player in avatars.actors.values_mut() {
+            let moved = dungeon.and_then(|moves| moves.get(&player.net_id));
+            step.avatar(player, moved)?;
+        }
+        body_effects::update_dances(&mut avatars.actors, items, tick);
+        area_items::update(&mut avatars.actors, items, tick);
+        avatars.update_passages(world, items, now);
+        Ok(())
+    }
+}
+
+/// One frame of one avatar, with the parts of the session that it reads and changes.
+struct Step<'a> {
+    input: Input,
+    now: Duration,
+    /// The length of the frame in seconds, and as the avatars count it.
+    dt: f32,
+    tick: f32,
+    in_dungeon: bool,
+    view: Option<[f32; 4]>,
+    local_id: Option<i32>,
+    profile: ProtocolVersion,
+    proto: u32,
+    items: &'a ItemDatabase,
+    social: &'a social::Social,
+    doors: &'a doors::DoorState,
+    world: &'a mut World,
+    effects: &'a mut InteractionEffects,
+    v2: &'a mut particle_v2::System,
+    step_effects: &'a mut StepEffects,
+    tile_sounds: &'a mut VecDeque<TileSound>,
+    outgoing: &'a mut outgoing::OutgoingQueue,
+    replies: &'a mut ReplyClock,
+    scene_revision: &'a mut u64,
+}
+
+impl Step<'_> {
+    fn avatar(&mut self, player: &mut Player, moved: Option<&DungeonMove>) -> Result<(), String> {
+        self.walk(player, moved)?;
+        self.sit_and_hide(player);
+        if self.profile.modern() && !self.in_dungeon {
+            player.idle_resend_check(self.world, self.items, self.now);
+        }
+        self.splash(player);
+        self.bounce(player);
+        self.ask_ghost_block(player);
+        // An item can resize the avatar further down; its hand still moves from here.
+        let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
+        self.show_emote(player, feet);
+        let respawned = std::mem::take(&mut player.extra.just_respawned);
+        if respawned {
+            self.show_respawn(player);
+        }
+        self.punch(player);
+        self.move_hand(player, feet);
+        self.dress(player, respawned);
+        self.show_clothes_effects(player);
+        self.move_pet(player);
+        self.touch_tiles(player);
+        self.report_deaths(player);
+        self.send_movement(player);
+        Ok(())
+    }
+
+    fn walk(&mut self, player: &mut Player, moved: Option<&DungeonMove>) -> Result<(), String> {
+        // 5.63 0x140516196 tests the avatar rectangle against the camera view.
+        player.on_screen = self.view.is_none_or(|v| {
+            v[2] > player.position[0]
+                && player.position[0] + player.size[0] > v[0]
+                && v[3] > player.position[1]
+                && player.position[1] + player.size[1] > v[1]
+        });
+        if let Some(moved) = moved {
+            player.step_dungeon(*moved, self.tick, self.now);
+            return Ok(());
+        }
+        let input = if player.local { self.input } else { Input::default() };
+        player.step(input, self.world, self.items, self.tick, self.now)
+    }
+
+    fn sit_and_hide(&mut self, player: &mut Player) {
+        furniture::update(player, self.world, self.items, self.tick);
+        seat_details::ride(player, self.world);
+        let before = player.extra.disguise_tile;
+        disguise::update(player, self.world);
+        if player.extra.disguise_tile != before {
+            bump(self.scene_revision);
+        }
+    }
+
+    fn splash(&mut self, player: &mut Player) {
+        let (splash, ouch) = (player.splash.take(), player.ouch.take());
+        if player.invisible {
+            return;
+        }
+        if let Some((at, angle)) = splash {
+            self.effects.emit_splash(at, angle);
+        }
+        if let Some(at) = ouch {
+            self.effects.emit_ouch(at);
+        }
+    }
+
+    fn bounce(&mut self, player: &mut Player) {
+        for spring in std::mem::take(&mut player.springs) {
+            if hazards::spring(self.world, self.items, player, spring, self.now, self.tile_sounds, self.effects) {
+                self.outgoing.push_back(interaction::request(7, 0, [0.; 2], spring.0));
+            }
+        }
+    }
+
+    /// 5.62 140b57120 asks on every update while the avatar stands there. The server
+    /// decides whether the Ectoplasm Sample opens the block.
+    fn ask_ghost_block(&mut self, player: &mut Player) {
+        let Some(tile) = player.ghost_block.take().filter(|_| player.ghost_block_at <= self.now) else { return };
+        player.ghost_block_at = self.now + Duration::from_millis(16);
+        // 5.63 140517a8e: OnFlagMay2019 bit 9 stops the request.
+        if self.local_id.is_none_or(|id| self.flags_may_2019(id) & (1 << 9) == 0) {
+            self.outgoing.push_back(interaction::request(46, ECTOPLASM_SAMPLE, [0.; 2], tile));
+        }
+    }
+
+    fn flags_may_2019(&self, net_id: i32) -> u32 {
+        self.social.details.get(&net_id).map_or(0, |d| d.flags_may_2019)
+    }
+
+    /// The particles and sounds of the avatar's pose.
+    fn show_emote(&mut self, player: &mut Player, feet: [f32; 2]) {
+        for effect in std::mem::take(&mut player.pose.effects) {
+            match effect {
+                EmoteEffect::Sound(name) => player.sound(name),
+                EmoteEffect::Splash(at) => self.effects.emit_splash(at, 270.),
+                EmoteEffect::Particle { .. } if player.invisible => {}
+                EmoteEffect::Particle { kind, point: [x, y], angle, scale } => {
+                    let at = [feet[0] + x, feet[1] + y];
+                    if matches!(kind, 0xce | 0xdb | 0x16 | 0x17 | 0xa3 | 0x172 | 0x173) {
+                        let add = particles::Add { angle, value: scale, ..Default::default() };
+                        self.effects.native.add(kind, at, add);
+                    } else {
+                        self.effects.emit_emote(kind, at, angle, scale);
+                    }
+                }
+            }
+        }
+    }
+
+    /// CheckAddTransporterSpawnEffect 140b71680.
+    fn show_respawn(&mut self, player: &Player) {
+        let Some(index) = player.extra.respawn_index else { return };
+        if self.world.tiles.get(index).is_some_and(|t| t.foreground == RESPAWN_TRANSPORTER) {
+            let width = self.world.width as usize;
+            let at = [(index % width) as f32 * 32. + 16., (index / width) as f32 * 32. + 32.];
+            self.effects.native.add(0xfe, at, Default::default());
+        }
+    }
+
+    fn punch(&mut self, player: &mut Player) {
+        let rand = &mut self.effects.native.rand;
+        let now_ms = self.now.as_millis() as u64;
+        let mut shots = Vec::new();
+        let action = player.pose.interaction.as_mut().filter(|a| !a.build);
+        if action.is_some_and(|a| !std::mem::replace(&mut a.begun, true)) {
+            shots = weapon_punch::begin(player, self.items, rand, now_ms);
+            area_items::punched(player);
+            seat_details::punched(player, now_ms);
+        }
+        area_items::resize(player, self.world, self.tick);
+        shots.extend(weapon_punch::update(player, rand, self.dt));
+        for weapon_punch::Shot { kind, at, add } in shots {
+            let puff = Puff { kind, at, angle: add.angle, value: add.value, value2: add.value2 };
+            show_puff(self.effects, puff, add.hit);
+        }
+    }
+
+    /// The hand of an avatar that builds, or punches without a weapon.
+    fn move_hand(&mut self, player: &mut Player, [center, bottom]: [f32; 2]) {
+        let [x, y] = self.effects.jitter();
+        let [bob_x, bob_y] = self.effects.jitter().map(|v| (v + 16.) * 3. / 32. - 2.);
+        for at in player.pose.update_hand(center, bottom, player.facing_left, self.dt, [x, y, bob_x, bob_y]) {
+            self.effects.emit_build(at);
+        }
+    }
+
+    /// The clothes that have a file of their own.
+    fn dress(&mut self, player: &mut Player, respawned: bool) {
+        let width = self.world.width as usize;
+        let respawn = player.extra.respawn_index.map_or([0; 2], |i| [i % width, i / width]);
+        let aimed = player.pose.interaction.as_ref().and_then(|action| {
+            let tile = &self.world.tiles[interaction::index(self.world, tile_at(action.target)).ok()?];
+            Some(if tile.foreground != 0 { tile.foreground } else { tile.background })
+        });
+        let scene = clothing_render::Scene {
+            ms: self.now.as_millis() as u64,
+            dt: self.tick,
+            jump_key: player.local && self.input.jump,
+            respawn: respawn.map(|v| v as f32 * 32. + 16.),
+            respawned,
+            aimed: aimed.unwrap_or_default(),
+            ..Default::default()
+        };
+        let mut wardrobe = std::mem::take(&mut player.wardrobe);
+        wardrobe.update(player, self.items, &scene);
+        if let Some(detail) = self.social.details.get(&player.net_id) {
+            for (id, text) in &detail.item_variables {
+                wardrobe.set_variables(*id as u16, text);
+            }
+        }
+        put_on(player, wardrobe, &mut self.effects.native);
+    }
+
+    /// What the other clothes, the body and a death leave in the world.
+    fn show_clothes_effects(&mut self, player: &mut Player) {
+        let clothes = player.effects.take().into_iter().chain(player.gear.take());
+        for spawn in clothes.chain(player.body.take()).chain(player.deaths.take()) {
+            if spawn.kind == 0x10c && !self.effects.trails.has(0x10c) {
+                player.sound("audio/burn.wav");
+            }
+            if !self.effects.sparks.spawn(spawn) {
+                self.effects.trails.spawn(spawn, &mut self.effects.native);
+            }
+        }
+    }
+
+    fn move_pet(&mut self, player: &mut Player) {
+        let flags = self.flags_may_2019(player.net_id);
+        player.body.may_2019 = flags;
+        player.styles.pve = self.proto > 999_999;
+        let no_fist_pet = flags & (1 << 4) != 0;
+        let owner = pets::Owner::of(player, no_fist_pet);
+        for puff in player.pet.update(&owner, self.items, self.tick) {
+            // A shadow pet's trail follows its owner's pet.
+            let hit = if puff.kind == 0x7f { player.net_id } else { 0 };
+            show_puff(self.effects, puff, hit);
+        }
+    }
+
+    fn touch_tiles(&mut self, player: &mut Player) {
+        if !self.in_dungeon {
+            hazards::process_center_tile(self.world, self.items, player, self.now, self.tile_sounds);
+        }
+        self.step_effects.update(self.world, self.items, player, self.now, &mut self.effects.native);
+        for emit in self.step_effects.emitters.update(self.world, player) {
+            self.v2.add(emit);
+        }
+    }
+
+    fn report_deaths(&mut self, player: &mut Player) {
+        if let Some(tile) = player.contact_death.take() {
+            if let Ok(index) = interaction::index(self.world, tile) {
+                body_effects::touched_deadly(player, tile, self.world.tiles[index].foreground);
+            }
+            self.effects.deadly_tiles.push(tile);
+            self.replies.sent(self.now);
+            let [x, y] = tile;
+            self.outgoing.text(&format!("action|respawn_spike\ntileX|{x}\ntileY|{y}\n"));
+        }
+        if std::mem::take(&mut player.npc_death) {
+            self.replies.sent(self.now);
+            self.outgoing.text("action|respawn_spike\n");
+        }
+    }
+
+    fn send_movement(&mut self, player: &mut Player) {
+        // A dungeon sends inputs in place of movement packets.
+        if self.in_dungeon || player.local && self.doors.using.holds_movement(player.freeze_state) {
+            return;
+        }
+        if let Some(packet) = player.packet_for_profile(self.now, self.profile) {
+            self.outgoing.push_movement(packet, player.last_packet_reliable());
+        }
+    }
+}

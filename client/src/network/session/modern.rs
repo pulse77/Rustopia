@@ -29,6 +29,7 @@ pub struct Redirect {
 /// Stable per-session device values used by the modern transfer login.
 /// The reference client keeps these across a server redirect; a new session
 /// creates a new identity, matching a fresh client launch.
+#[derive(Default)]
 pub(super) struct DeviceIdentity {
     pub mac: String,
     pub hash: i32,
@@ -274,17 +275,6 @@ impl Session {
     }
     pub fn has_redirect(&self) -> bool {
         self.redirect.is_some()
-    }
-    pub fn with_options(
-        name: &str,
-        cache: Option<Vec<u8>>,
-        options: ConnectionOptions,
-    ) -> Result<Self, String> {
-        options.validate()?;
-        let mut session = Self::with_cache(name, cache)?;
-        session.profile = options.profile;
-        session.options = options;
-        Ok(session)
     }
     pub(super) fn login_text(&self) -> Result<String, String> {
         let default = format!(
@@ -555,7 +545,7 @@ impl Session {
                     _ => 0.,
                 };
                 self.server.clock.set(seconds, self.clock);
-                self.scene_revision = self.scene_revision.wrapping_add(1);
+                bump(&mut self.scene_revision);
             }
             b"OnPlanterActivated" => {
                 // 5.63 14055c360: list elements 0..=2 -> GameLogic+0xdc, +0xe0, +0xe4.
@@ -644,7 +634,7 @@ impl Session {
                 self.dialog=Some(crate::dialog::Dialog::parse_for_profile(
                     b"add_label|big|Seed Diary|left|\nadd_textbox|Plant seeds and try splicing two different seeds to discover new items.|left|\nend_dialog|seed_diary_tutorial|Close|Done|\n",
                     self.profile)?);
-                self.dialog_revision = self.dialog_revision.wrapping_add(1);
+                bump(&mut self.dialog_revision);
             }
             // DialogController::OnDialogRequestRML 5.63 `140b4b2f0`.
             b"OnDialogRequestRML" => {
@@ -658,10 +648,10 @@ impl Session {
                         let user = self.avatars.local().and_then(|p| p.user_id);
                         self.auction_scroll = Default::default();
                         self.auction = self.world.as_ref().and_then(|world| Window::open(name, world, user));
-                        self.dialog_revision = self.dialog_revision.wrapping_add(1);
+                        bump(&mut self.dialog_revision);
                     }
                     Route::Unknown => {
-                        self.outgoing.push_back(wire::text_packet(2, &unknown_reply(name)));
+                        self.outgoing.text(&unknown_reply(name));
                     }
                     Route::Other if name.starts_with(b"show_world_lock_storage") => {
                         let todo = self.storage.open(name);
@@ -680,7 +670,7 @@ impl Session {
                     if let Err(error) = bid.update(text, self.world.as_ref()) {
                         self.log.event(format_args!("auction update ignored: {error}"));
                     }
-                    self.scene_revision = self.scene_revision.wrapping_add(1);
+                    bump(&mut self.scene_revision);
                 }
                 // Also kept with the other server calls.
                 return Ok(false);
@@ -702,7 +692,7 @@ impl Session {
                     self.inventory
                         .set_favourites(&String::from_utf8_lossy(list), limit, &items);
                 }
-                self.scene_revision = self.scene_revision.wrapping_add(1);
+                bump(&mut self.scene_revision);
             }
             b"OnFavItemUpdated" => {
                 let int = |slot: &Option<Variant>| match slot {
@@ -716,7 +706,7 @@ impl Session {
                 if let Ok(id) = u16::try_from(id) {
                     self.inventory.set_favourite(id, flag == Some(1));
                 }
-                self.scene_revision = self.scene_revision.wrapping_add(1);
+                bump(&mut self.scene_revision);
             }
             b"OnStorePurchaseResult" => {
                 let Some(Variant::String(receipt)) = &slots[1] else {
@@ -740,7 +730,7 @@ impl Session {
                     self.shop_memory.apply(&String::from_utf8_lossy(script), &mut shop.details);
                 }
                 self.dialog = Some(dialog);
-                self.dialog_revision = self.dialog_revision.wrapping_add(1);
+                bump(&mut self.dialog_revision);
                 if !was_open {
                     self.dialog_state(2);
                 }
@@ -785,10 +775,7 @@ impl Session {
         if !self.profile.modern() || self.state != State::WorldLoaded {
             return Err("skin selection requires modern world session".into());
         }
-        self.outgoing.push_back(wire::text_packet(
-            2,
-            &format!("action|setSkin\ncolor|{color}\n"),
-        ));
+        self.outgoing.text(&format!("action|setSkin\ncolor|{color}\n"));
         Ok(())
     }
     /// StoreMenu_RefreshHeader's balances (OnSetVouchers 14055f480): a mega token is worth 100.
@@ -813,12 +800,11 @@ impl Session {
         if !self.dialog.as_ref().is_some_and(|d| d.store) {
             return Err("the shop is closed".into());
         }
-        self.outgoing
-            .push_back(wire::text_packet(2, &format!("action|{name}\n")));
+        self.outgoing.text(&format!("action|{name}\n"));
         // This closes the shop even when its page names one to go back to.
         let shop = self.dialog.take().and_then(|dialog| dialog.shop);
         let details = shop.map(|shop| shop.details).unwrap_or_default();
-        self.outgoing.push_back(wire::text_packet(2, &details.close_packet()));
+        self.outgoing.text(&details.close_packet());
         self.dialog_state(0);
         Ok(())
     }
@@ -830,7 +816,7 @@ impl Session {
         if !text.starts_with("action|") || text.len() > 512 || text.contains(['\r', '\0']) {
             return Err("invalid shop action".into());
         }
-        self.outgoing.push_back(wire::text_packet(2, text));
+        self.outgoing.text(text);
         Ok(())
     }
     pub fn browse_store(&mut self, item: &str) -> Result<(), String> {
@@ -842,8 +828,7 @@ impl Session {
         {
             return Err("invalid store target or state".into());
         }
-        self.outgoing
-            .push_back(wire::text_packet(2, &format!("action|buy\nitem|{item}\n")));
+        self.outgoing.text(&format!("action|buy\nitem|{item}\n"));
         Ok(())
     }
     pub fn select_item(&mut self, id: u16) -> Result<bool, String> {
@@ -880,7 +865,7 @@ impl Session {
         self.quitting = true;
         self.reconnect = None;
         if !matches!(self.state, State::Disconnected | State::Failed(_)) {
-            self.outgoing.push_back(wire::text_packet(3, "action|quit"));
+            self.outgoing.game_message("action|quit");
         }
     }
 }

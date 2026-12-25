@@ -213,7 +213,7 @@ impl Session {
             }
             crate::dungeon_view::Click::Backpack => {
                 if self.dungeon_live() {
-                    self.outgoing.push_back(wire::text_packet(2, "action|dungeonBackpackClicked\n"));
+                    self.outgoing.text("action|dungeonBackpackClicked\n");
                 }
             }
         }
@@ -221,7 +221,7 @@ impl Session {
     /// A pressed party member; not while a dialog is open.
     pub fn party_click(&mut self, id: i32) {
         if self.dialog.is_none() && self.state == State::WorldLoaded {
-            self.outgoing.push_back(wire::text_packet(2, &crate::party_ui::Party::profile(id)));
+            self.outgoing.text(&crate::party_ui::Party::profile(id));
         }
     }
 }

@@ -168,7 +168,7 @@ fn pressed_panels_answer() {
     assert!(s.dialog.is_some());
     // An opening dialog reports itself with the player's icon, and nothing else.
     let opened = drain(&mut s);
-    assert_eq!(opened, [icon_state_packet(1, 2)]);
+    assert_eq!(opened, [super::chat::icon_state_packet(1, 2)]);
     s.party_click(7);
     s.options.server_proto = 1;
     s.dungeon_click(Click::Backpack);

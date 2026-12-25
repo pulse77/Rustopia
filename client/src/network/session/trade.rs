@@ -174,10 +174,7 @@ impl Session {
                     their_caption: format!("Waiting for {player}"),
                     ..Default::default()
                 });
-                self.outgoing.push_back(wire::text_packet(
-                    2,
-                    &format!("action|trade_started\nnetid|{partner}\n"),
-                ));
+                self.outgoing.text(&format!("action|trade_started\nnetid|{partner}\n"));
             }
             // 5.63 TradeMenu::UpdateTradeStatus (1407c4cb0; 5.43 140e167b0).
             b"OnTradeStatus" => {
@@ -213,7 +210,7 @@ impl Session {
                     // Partner accepted (+0x12e) = accepted; a reset then clears only
                     // the own accept (SetAccept 1407c34e0 writes +0x12c alone).
                     if trade.theirs.slots != offer.slots {
-                        self.scene_revision = self.scene_revision.wrapping_add(1);
+                        bump(&mut self.scene_revision);
                     }
                     trade.theirs = offer;
                     if reset {
@@ -250,8 +247,7 @@ impl Session {
         if self.trade.is_none() || self.dialog.is_some() {
             return false;
         }
-        self.outgoing
-            .push_back(wire::text_packet(2, "action|trade_check_price\n"));
+        self.outgoing.text("action|trade_check_price\n");
         true
     }
 
@@ -265,8 +261,7 @@ impl Session {
         if self.trade.is_none() {
             return false;
         }
-        self.outgoing
-            .push_back(wire::text_packet(2, "action|trade_lock\nstatus|1\n"));
+        self.outgoing.text("action|trade_lock\nstatus|1\n");
         true
     }
 
@@ -386,7 +381,7 @@ impl Session {
                 _ => return Err("Use /offer <item ID>, /remove <item ID>, /accept or /cancel.".into()),
             }
         };
-        self.outgoing.push_back(wire::text_packet(2, &request));
+        self.outgoing.text(&request);
         Ok(true)
     }
 }

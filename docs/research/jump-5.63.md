@@ -87,7 +87,7 @@ All addresses are in the 5.63 dump.
 | --- | --- | --- |
 | Base velocity 450 | `tuning.jump_speed = 450` | Matches |
 | Weak jump 0.6× (270) | `tuning.weak_jump_speed = 270` | Matches |
-| Packet 45 bit 0 → charged jumps | `Player::apply_jump_flags`, `session.rs` | Implemented |
+| Packet 45 bit 0 → charged jumps | `Player::apply_jump_flags`, `network/session/avatar_updates.rs` | Implemented |
 | Charge accumulation and fire on release, ×1.25 | `jump_charge`, `trigger` | Implemented, tested |
 | Slingshot launch and 1.5× steering limit | `SLINGSHOT_BLOCK`, `slingshot` | Implemented, tested |
 | Packet 45 bit 1 → double-tap dash (700 px/s for 250 ms, `0x140515902`) | `Player::double_tap_dash`, `DoubleTap` | Implemented, tested (`avatar_movement_563_tests.rs`) |

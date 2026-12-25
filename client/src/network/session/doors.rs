@@ -256,7 +256,7 @@ impl Session {
         if self.dialog.as_ref().is_some_and(|d| !d.store) {
             // KillGenericDialogMenu(0, 1, 0): closed without an answer.
             self.dialog = None;
-            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            bump(&mut self.dialog_revision);
             self.dialog_state(0);
             let _ = self.queue_sound(b"audio/dialog_close.wav", self.clock);
         }
@@ -454,11 +454,7 @@ impl Session {
             _ => return,
         };
         let player = self.avatars.local().unwrap();
-        let mut packet = crate::interaction::request(3, id as u32, player.position, tile);
-        if tile[0] as f32 * 32. + 16. < player.position[0] + player.size[0] * 0.5 {
-            packet[16] |= 0x10;
-        }
-        self.outgoing.push_back(packet);
+        self.outgoing.push_back(outgoing::tile_request(player, id, tile));
         self.next_edit = clock + Duration::from_millis(200);
         self.log.event(format_args!("walking shoes {feet} tile={tile:?} item={id}"));
     }
@@ -522,7 +518,7 @@ impl Session {
             // Optional media must not invalidate a confirmed respawn.
             let _ = self.queue_sound(&file, self.clock);
         }
-        self.scene_revision = self.scene_revision.wrapping_add(1);
+        bump(&mut self.scene_revision);
         Ok(())
     }
 

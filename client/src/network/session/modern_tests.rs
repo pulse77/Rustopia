@@ -1323,7 +1323,7 @@ fn packet_18_sets_icon_state_and_local_changes_are_broadcast_once() {
     let mut s = modern();
     s.set_icon_state(1);
     let sent = s.take_outgoing().unwrap();
-    assert_eq!(sent, crate::network::session::icon_state_packet(1, 1));
+    assert_eq!(sent, chat::icon_state_packet(1, 1));
     assert_eq!((sent[4], &sent[8..12], &sent[48..52]), (18, &1i32.to_le_bytes()[..], &1i32.to_le_bytes()[..]));
     s.set_icon_state(1);
     assert!(s.take_outgoing().is_none());

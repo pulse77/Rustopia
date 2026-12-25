@@ -170,7 +170,7 @@ window mode uses `--benchmark-window NEW.csv`. Both exit automatically and use
 synthetic state without opening the native save or connecting to a server.
 ## December 12 engine review
 
-The Update chain in runtime.rs runs input, network polling, player movement,
+The Update chain in runtime/mod.rs runs input, network polling, player movement,
 smoke checks, drawing and exit persistence in order. Several systems mutate the
 same Client resource. Keeping this ordering preserves same-frame responses
 and input. CPU rasterization dominates the measured cases. Splitting systems
@@ -317,5 +317,5 @@ measured 24.6 ms (CPU) against 16.6 ms (GPU).
 
 Not verified: iOS, a second GPU vendor, and a live world with these effects.
 The title screen and a window resize were compared by screenshot.
-`--smoke-test` fails at its first menu assertion both with this change and
-without it.
+`--smoke-test` failed at its first menu assertion both with this change and
+without it; it was repaired on 2026-12-25.

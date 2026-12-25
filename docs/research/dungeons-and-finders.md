@@ -10,7 +10,7 @@ Static work only: nothing was run, and no live dungeon was seen. **C** = read in
 
 | Reader | What it does | Client |
 | --- | --- | --- |
-| pickup filter `140553440` (C) | the magnet collects only that item | `network/session.rs` |
+| pickup filter `140553440` (C) | the magnet collects only that item | `network/session/pickup.rs` |
 | `RenderGUIItem` `1404383a0` (C) | item 8304 (Magic Magnet) shows the followed item over its icon, only at the scale of the inventory window (`140769100`) | `finders.rs` |
 
 There is no arrow, glow, distance or client packet. The other items whose names suggest a finder
@@ -68,7 +68,7 @@ The left panel (`140b77560`, C) shows health and lives of each player. The backp
 
 | Functions | State |
 | --- | --- |
-| `GameLogicComponent::IsDungeonWorld`, `OnUpdateDungeon`, `NetAvatar::OnUpdateDungeon`, `IsDungeonPunchActive`, `UsedDungeonPunch` | ported: `dungeon.rs`, `dungeon_physics.rs`, `network/dungeon_session.rs` |
+| `GameLogicComponent::IsDungeonWorld`, `OnUpdateDungeon`, `NetAvatar::OnUpdateDungeon`, `IsDungeonPunchActive`, `UsedDungeonPunch` | ported: `dungeon.rs`, `dungeon_physics.rs`, `network/session/dungeon_session.rs` |
 | `OnlineGameController::OnDungeonXMLIndexesSet`, `DungeonContext`, `DungeonInfoModel`, `DungeonPlayerInfo`, `DungeonPlayerInfoModel`, `DungeonWorldUIController` | ported: `dungeon_view.rs`. Missing: the health particles (`PlayHealthParticlesIfItsNeeded`) |
 | `OnPartyUIUpdate`, `PartyUIMenu.c`, `PVEPartyUIHelper` | ported: `party_ui.rs`. `UpdateHPBar` has no caller that fills the bar |
 | `World::IsDungeonWorld`, `OnSetDungeonToken`, `PlayerItems` (`HasDungeonWeapon`, `IncreaseDungeonItem`, `ReduceDungeonItem`, `SlotCountForDungeon`, `isAllowedToAddDungeonItemSlot`), `ItemInfo::IsNeedToCheckDungeonFlag` | not needed: PvE rooms, protocol 999999 |

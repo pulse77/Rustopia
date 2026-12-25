@@ -262,7 +262,7 @@ fn logoff_only_disconnects_the_peer_and_the_disconnect_event_decides() {
     assert!(!s.logon_rejected);
     assert_eq!(s.reconnect_delay(), None);
     s.disconnected();
-    assert_eq!(s.reconnect_delay(), Some(RECONNECT_DELAY));
+    assert_eq!(s.reconnect_delay(), Some(connection::RECONNECT_DELAY));
 
     // Not logged on: the disconnect is final.
     let mut s = session(false);

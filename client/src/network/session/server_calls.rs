@@ -291,7 +291,7 @@ pub(super) fn lookup(name: &[u8]) -> Option<&'static ServerCall> {
 
 /// Game packets (type 4) handled here; ProcessGamePacket 0x140564500 targets in
 /// docs/research/5.63-audit/protocol.md.
-pub(super) const GAME_PACKETS: [u8; 15] = [19, 27, 28, 29, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42];
+pub(super) const GAME_PACKETS: [u8; 13] = [27, 28, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42];
 
 /// Retained arguments per name: rewrite resource policy, not native limits.
 const MAX_STRING: usize = 4096;
@@ -656,7 +656,7 @@ impl Session {
     /// ENetClient::Kill (0x140428ee0): type 3 `action|quit`, then disconnect; final.
     fn server_kill(&mut self) {
         self.quitting = true;
-        self.outgoing.push_back(wire::text_packet(3, "action|quit"));
+        self.outgoing.game_message("action|quit");
         self.disconnect_requested = true;
     }
 
@@ -693,48 +693,16 @@ impl Session {
     /// Game packets in GAME_PACKETS (5.63 ProcessGamePacket 0x140564500).
     pub(super) fn receive_game_packet(&mut self, update: &wire::Update, now: Duration) -> Result<(), String> {
         let p = update.payload;
-        let int = |offset| crate::interaction::integer(p, offset);
-        let float = |offset| -> Result<f32, String> { Ok(f32::from_bits(int(offset)? as u32)) };
         match update.subtype {
-            // Use door (0x140564636): the avatar with net ID +4 gets OnSetPos(+0x18); a
-            // local avatar also OnZoomCamera(10000, 1000); then OnSetFreezeState(0) and
-            // PlayPositioned door_open.wav (+0x14 == 0) or teleport.wav (+0x14 == 1).
-            29 => {
-                if !self.avatars.actors.contains_key(&update.net_id) {
-                    return Ok(());
-                }
-                let position = [float(0x18)?, float(0x1c)?];
-                let mut set = [const { None }; 7];
-                set[0] = Some(Variant::String(b"OnSetPos".to_vec()));
-                set[1] = Some(Variant::Vec2(position));
-                self.callback_for(update.net_id, set)?;
-                if self.avatars.actors.get(&update.net_id).is_some_and(|p| p.local) {
-                    let mut zoom = [const { None }; 7];
-                    zoom[0] = Some(Variant::String(b"OnZoomCamera".to_vec()));
-                    zoom[1] = Some(Variant::Float(10000.));
-                    zoom[2] = Some(Variant::UInt(1000));
-                    self.callback_for(-1, zoom)?;
-                }
-                let mut freeze = [const { None }; 7];
-                freeze[0] = Some(Variant::String(b"OnSetFreezeState".to_vec()));
-                freeze[1] = Some(Variant::UInt(0));
-                self.callback_for(update.net_id, freeze)?;
-                let file = match int(0x14)? {
-                    0 => "audio/door_open.wav",
-                    1 => "audio/teleport.wav",
-                    _ => return Ok(()),
-                };
-                queue_at(&mut self.positioned_sounds, file, position);
-            }
             // 0x140567dda -> 0x140569bc0: OnParticleEffectV2(uint +4, vec2 +0x18,
             // float +0x28, float +0x20), scheduled with the header delay like packet 17.
             36 => {
                 let mut slots = [const { None }; 7];
                 slots[0] = Some(Variant::String(b"OnParticleEffectV2".to_vec()));
                 slots[1] = Some(Variant::UInt(update.net_id as u32));
-                slots[2] = Some(Variant::Vec2([float(0x18)?, float(0x1c)?]));
-                slots[3] = Some(Variant::Float(float(0x28)?));
-                slots[4] = Some(Variant::Float(float(0x20)?));
+                slots[2] = Some(Variant::Vec2([update.float(0x18)?, update.float(0x1c)?]));
+                slots[3] = Some(Variant::Float(update.float(0x28)?));
+                slots[4] = Some(Variant::Float(update.float(0x20)?));
                 if update.delay > 0 {
                     self.queue_callback(now, update.delay, -1, 0, slots)?;
                 } else {
@@ -753,11 +721,11 @@ impl Session {
                     Some(crate::world_details::SelectedTile::new(update.net_id, update.extension, now));
             }
             27 => {
-                let reply = crate::battle::Battle::join(&mut self.avatars, update.net_id, int(0x2c)?);
+                let reply = crate::battle::Battle::join(&mut self.avatars, update.net_id, update.int(0x2c)?);
                 self.battle_reply(reply, now);
             }
             28 => {
-                let event = (int(0x2c)?, update.net_id, int(0x30)?, int(0x14)?);
+                let event = (update.int(0x2c)?, update.net_id, update.int(0x30)?, update.int(0x14)?);
                 if let Some(world) = &mut self.world {
                     let data = p.get(56..).unwrap_or_default();
                     let reply = crate::battle::Battle::event(&mut self.avatars, world, event, data);
@@ -766,7 +734,7 @@ impl Session {
             }
             // HandleFishingEvent 0x140550320: 0 casts at tile (+0x2c, +0x30), 2 reels in.
             31 if matches!(p[3], 0 | 2) => {
-                let tile = [int(0x2c)?, int(0x30)?];
+                let tile = [update.int(0x2c)?, update.int(0x30)?];
                 if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
                     let x = player.center_point()[0];
                     player.pose.fishing((p[3] == 0).then_some(tile), x);
@@ -777,11 +745,11 @@ impl Session {
                 let event = crate::pet_battle::Event {
                     event: p[3],
                     a: update.net_id,
-                    b: int(8)?,
-                    battle: int(0x2c)?,
-                    c: int(0x30)?,
-                    d: int(0x14)?,
-                    f: float(0x28)?,
+                    b: update.int(8)?,
+                    battle: update.int(0x2c)?,
+                    c: update.int(0x30)?,
+                    d: update.int(0x14)?,
+                    f: update.float(0x28)?,
                 };
                 self.pet_battle_event(event, update.extension, now)?;
             }
@@ -790,28 +758,27 @@ impl Session {
                 let event = crate::card_battle::Event {
                     event: p[3],
                     a: update.net_id,
-                    b: int(8)?,
-                    d: int(0x14)?,
-                    battle: int(0x2c)?,
-                    c: int(0x30)?,
+                    b: update.int(8)?,
+                    d: update.int(0x14)?,
+                    battle: update.int(0x2c)?,
+                    c: update.int(0x30)?,
                 };
                 self.card_battle_event(event, update.extension, now)?;
             }
             // HandleSteamEvent 0x140551040.
-            32 => self.steam(Some((p[3], [int(0x2c)?, int(0x30)?])), now),
+            32 => self.steam(Some((p[3], [update.int(0x2c)?, update.int(0x30)?])), now),
             // 0x1405677f9: PlayerTributeManager::LoadFromMem, then player_tribute.dat.
             39 => self.receive_tribute(update.extension),
             // 0x140565ebd: FTUE item +0x14 for the quick slots.
             40 => {
-                let id = u16::try_from(int(0x14)?).map_err(|_| "invalid FTUE quick-slot item")?;
+                let id = u16::try_from(update.int(0x14)?).map_err(|_| "invalid FTUE quick-slot item")?;
                 self.server.ftue_quick_item = Some(id);
                 self.inventory.offer_quick_slot(id);
             }
-            // 19 (OnItemEffect when +3 == 7, else 0x140569840), 27 battle chat, 28 battle
-            // event, 35 special event: features not reconstructed; the last packet is kept. 41 PvE NPC has no effect in 5.63 (see `pve`).
+            // 35 (special event) outside a world is only kept. 41 (PvE NPC) has no effect in 5.63 (see `pve`).
             _ => {}
         }
-        if !matches!(update.subtype, 27 | 28 | 29 | 31 | 32 | 33 | 36 | 42) {
+        if !matches!(update.subtype, 27 | 28 | 31 | 32 | 33 | 36 | 42) {
             let mut kept = p.to_vec();
             kept.extend_from_slice(&update.extension[..update.extension.len().min(MAX_PACKET_STATE)]);
             self.server.game_packets.insert(update.subtype, kept);
@@ -883,7 +850,7 @@ impl Session {
             }
             _ => {
                 self.server.tribute = None;
-                self.outgoing.push_back(wire::text_packet(2, "action|refresh_player_tribute_data\n"));
+                self.outgoing.text("action|refresh_player_tribute_data\n");
             }
         }
     }

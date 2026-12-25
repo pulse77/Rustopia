@@ -242,14 +242,14 @@ impl Session {
                     && (player.custom.receive(name, slots) || receive_style(&mut player.styles, name, raw))
                 {
                     // A banner shows an item whose picture may not be loaded yet.
-                    self.scene_revision = self.scene_revision.wrapping_add(1);
+                    bump(&mut self.scene_revision);
                 }
                 if name == b"OnBillboardChange"
                     && let (Ok(item), Ok(flags)) = (number(2), text(3))
                     && let Some(player) = self.avatars.actors.get_mut(&id)
                 {
                     player.styles.billboard.set(item, &String::from_utf8_lossy(flags));
-                    self.scene_revision = self.scene_revision.wrapping_add(1);
+                    bump(&mut self.scene_revision);
                 }
                 let detail = self.social.details.entry(id).or_default();
                 match name {
@@ -286,7 +286,7 @@ impl Session {
                         };
                         if let Some(player) = self.avatars.actors.get_mut(&id) {
                             player.extra.balloon = faction;
-                            self.scene_revision = self.scene_revision.wrapping_add(1);
+                            bump(&mut self.scene_revision);
                         }
                     }
                     b"OnBannerBandolier" | b"OnScarfOfSeasons" => {
@@ -399,7 +399,7 @@ impl Session {
                         let joined = (1..6).filter_map(|i| text(i).ok()).collect::<Vec<_>>().concat();
                         if let Some(player) = self.avatars.actors.get_mut(&id) {
                             player.extra.links = crate::avatar::parse_links(&String::from_utf8_lossy(&joined));
-                            self.scene_revision = self.scene_revision.wrapping_add(1);
+                            bump(&mut self.scene_revision);
                         }
                     }
                 }
