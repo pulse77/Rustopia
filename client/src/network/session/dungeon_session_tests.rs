@@ -174,3 +174,32 @@ fn pressed_panels_answer() {
     s.dungeon_click(Click::Backpack);
     assert!(drain(&mut s).is_empty());
 }
+
+#[test]
+fn the_start_window_opens_from_its_route_and_answers() {
+    let mut s = session(25, 227);
+    drain(&mut s);
+    let route = Variant::String(b"show_dungeon_start_ui".to_vec());
+    let json = br#"{"Challenges":[{"Id":4,"IsChallenge":true}]}"#;
+    let open = call("OnDialogRequestRML", &[route, Variant::String(json.to_vec())]);
+    s.callback_for(-1, open.clone()).unwrap();
+    assert!(s.avatars.dungeon.start.is_open() && s.dialog_open());
+    assert!(drain(&mut s).is_empty(), "opening sends nothing");
+    s.callback_for(-1, call("OnDungeonChallengeActivate", &[Variant::Int(4)])).unwrap();
+    use crate::dungeon_start::Click;
+    s.dungeon_start_event(|window| window.click(Click::Challenge(0)));
+    let text = b"action|giveupdungeonchallenge\n|chalid|4\n";
+    assert!(drain(&mut s)[0].windows(text.len()).any(|part| part == text));
+    s.dungeon_start_event(|window| window.click(Click::Start));
+    let text = b"action|startdungeonbtn\n";
+    assert!(drain(&mut s)[0].windows(text.len()).any(|part| part == text));
+    assert!(!s.dialog_open());
+
+    // Malformed data still opens it, but not over another window.
+    s.callback_for(-1, call("OnDialogRequestRML", &[open[1].clone().unwrap(), Variant::Int(1)])).unwrap();
+    assert!(s.avatars.dungeon.start.is_open());
+    s.dungeon_start_event(|window| window.click(Click::Close));
+    s.storage.open(b"show_world_lock_storage");
+    s.callback_for(-1, open).unwrap();
+    assert!(!s.avatars.dungeon.start.is_open());
+}

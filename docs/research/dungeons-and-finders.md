@@ -94,6 +94,33 @@ The random numbers are not the original's, so shots with random parts can differ
 `SpawnNPC` rules belong to the server. Effects that run until somebody stops them (the tile marks of
 weapons) are not started by a shot.
 
+## The start window
+
+`OnDialogRequestRML` with `show_dungeon_start_ui` and a JSON text opens it (`140b45f2f`,
+`140b4a750`, C). `dungeon_start.rs` holds the rules, `dungeon_leaderboard.rs` the league table that
+lies over it, the two `_view.rs` files draw them from the installed `DungeonStartUi` and
+`Leaderboard` files.
+
+| Part | 5.63 | What it does |
+| --- | --- | --- |
+| data | `140bb69d0`, `140bbba20` (C) | cost, scrolls, pass, league, warning and the challenges; a key that is missing keeps its default, but `Challenges` must be a list |
+| Start, Invite Friends, Buy (scroll, pass) | `140bbdfe0`, `140bbe4b0`, `140bbe100`, `140bbe330` (C) | send `action\|startdungeonbtn`, `showdungeoninvitefriends`, `purchase_dungeon_scroll`, `purchase_dungeon_pass` and close the window |
+| Close | `140bbe460` (C) | closes, sends nothing |
+| button of a challenge | `140bbc6b0` (C) | `activatedungeonchallenge` or `giveupdungeonchallenge` with `\|chalid\|n`; `claimdungeonchallengerewards` with `\|questid\|n` and `\|isChal\|0 or 1`, which also closes the window |
+| `OnDungeonChallengeActivate`, `OnDungeonChallengeGiveUp` | `140bbe5c0`, `140bbdfa0` (C) | the server starts or stops a challenge; a click alone changes nothing |
+| ends of the countdowns | `140bba900`, `140bba830`, `140bba9d0` (C) | the scroll timer shows `--`, the pass can be bought again, the cooldown gives way to the usual warning |
+| League Standings | `140bbe220`, `140baa960` (C) | opens the league table, which asks for the places around the player |
+| request | `140bb1770` (C) | `action\|dungeonleaderboard_getrange`, `startIndex`, `endIndex`, `relative`; given up after 5 s (`140bb2460`) |
+| scrolling | `140bb04c0` (C) | within 5 pixels of an end, the ten places before (0.5 s after the last request) or after it (0.25 s) |
+| `OnDungeonRankData` | `140bb2450`, `140bb0fe0`, `140bb2980` (C) | adds the places, all keys required; more than 100 drop at the far end |
+| zones | `140bae710` (C) | who moves up or down, from the percentages |
+| prizes | `1405e5ce0` (C) | from the installed `DungeonLeaderboardRewards.yaml` |
+
+Assumed (I): the JSON is the call's second argument; a mistake in it still opens the window; the
+cross and Escape on the league table only close the table; a grey Start cannot be clicked (its
+handler does not check, the style takes the pointer away); a countdown of 0 seconds ends at once;
+after more places arrive, the old first or last one stays at the edge of the view.
+
 ## Still missing
 
 - Of the shots (`dungeon_shots.rs`): the arm of an avatar that the server lets fire turns to the
@@ -102,7 +129,5 @@ weapons) are not started by a shot.
   a beam's box stays at its start; a slash marks what it hits once, not repeatedly.
 - The `ParticleSystems`, `ItemIdRender` and the line between a crystal and its shield of
   `GameData/NPCRenderers`.
-- The dungeon start window, leaderboard and challenges of 5.63 (`show_dungeon_start_ui`
-  `141686df0`; `OnDungeonRankData` `140bb2450`, `OnDungeonChallengeActivate` `140bbe5c0`,
-  `OnDungeonChallengeGiveUp` `140bbdfa0`): found, not analysed.
+- A live check of the start window and its league table: the data they were tested with is made up.
 - A live check of the movement against a real dungeon.

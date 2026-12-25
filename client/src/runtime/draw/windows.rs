@@ -42,6 +42,15 @@ impl Client {
             let clicks = session.storage.draw(canvas, &self.resources, &scene, locks, &mut icon);
             add_hits(canvas, clicks, Action::Storage);
         }
+        let dungeon = &mut session.avatars.dungeon.start;
+        if dungeon.is_open() {
+            for name in dungeon.art() {
+                self.resources.load_art(&name, &self.media_config.assets, &self.media_config.cache);
+            }
+            canvas.hits.clear();
+            let clicks = dungeon.draw(canvas, &self.resources, &scene, &mut icon);
+            add_hits(canvas, clicks, Action::DungeonStart);
+        }
     }
 
     /// The server's dialog, its store or its auction. A closed store still fades out.

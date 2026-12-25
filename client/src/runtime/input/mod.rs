@@ -34,6 +34,7 @@ pub(super) fn input(mut client: ResMut<Client>, mut controls: Controls, mut soun
         || windows::auction_page(client, controls)
         || windows::guide(client, controls)
         || windows::storage(client, controls)
+        || windows::dungeon_start(client, controls)
         || windows::auction(client, controls)
         || dialog::dialog(client, controls);
     if taken {

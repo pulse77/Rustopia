@@ -114,6 +114,7 @@ impl Session {
         if self.common_call(net_id, name, slots)?
             || modern && self.social_callback(net_id, name, slots)?
             || modern && self.trade_callback(name, slots)?
+            || modern && self.dungeon_start_call(name, slots)
             || self.modern_callback(net_id, slots)?
             || modern && self.window_call(name, slots)?
             || modern && self.server_call(net_id, slots)?

@@ -6,7 +6,7 @@ use super::controls::Controls;
 use crate::auction_view::Click;
 use crate::render::Action;
 use crate::runtime::client::Client;
-use crate::{auction, login_prompts::PlayerPointer};
+use crate::{auction, dungeon_start, login_prompts::PlayerPointer};
 use bevy::input::keyboard::Key;
 use bevy::prelude::KeyCode;
 
@@ -181,6 +181,30 @@ pub fn storage(client: &mut Client, controls: &mut Controls) -> bool {
             Vec::new()
         });
     }
+    true
+}
+
+/// The dungeon start window and its league table.
+pub fn dungeon_start(client: &mut Client, controls: &mut Controls) -> bool {
+    if !client.session().is_some_and(|session| session.avatars.dungeon.start.is_open()) {
+        return false;
+    }
+    if controls.away() {
+        return true;
+    }
+    let click = controls.window_click(client);
+    client.dirty = true;
+    let Some(session) = client.session_mut() else { return true };
+    if let Some(Action::DungeonStart(click)) = click {
+        session.dungeon_start_event(|window| window.click(click));
+    }
+    if controls.escape() {
+        session.dungeon_start_event(|window| window.click(dungeon_start::Click::Close));
+    }
+    for event in controls.wheel.read() {
+        session.dungeon_start_event(|window| window.wheel(event.y));
+    }
+    controls.typed.clear();
     true
 }
 

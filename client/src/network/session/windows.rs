@@ -16,6 +16,7 @@ impl Session {
             || self.login_prompts.open()
             || self.storage.is_open()
             || self.guide.is_open()
+            || self.avatars.dungeon.start.is_open()
     }
 
     pub(super) fn tick_windows(&mut self, now: Duration) {
@@ -36,6 +37,7 @@ impl Session {
         if let Some(auction::Window::Bid(bid)) = &mut self.auction {
             changed |= bid.tick(now);
         }
+        changed |= self.avatars.dungeon.start.tick(now);
         if changed {
             bump(&mut self.scene_revision);
         }

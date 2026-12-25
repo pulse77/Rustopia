@@ -55,6 +55,39 @@ impl Session {
     pub(super) fn dungeon_live(&self) -> bool {
         self.world.as_ref().is_some_and(|world| crate::dungeon::is_live(world, self.options.server_proto))
     }
+    /// The start window's own calls. True for the one that opens it, which ends here. Like the
+    /// other windows it does not open over one that is already there.
+    pub(super) fn dungeon_start_call(&mut self, name: &[u8], slots: &[Option<Variant>]) -> bool {
+        let opens = name == b"OnDialogRequestRML"
+            && matches!(&slots[1], Some(Variant::String(route)) if route == crate::dungeon_start::ROUTE);
+        if opens && self.dialog_open() {
+            return true;
+        }
+        let (start, now) = (&mut self.avatars.dungeon.start, self.clock);
+        if !opens && !start.is_open() {
+            return false;
+        }
+        let read = if opens {
+            start.open(slots[2].as_ref(), now)
+        } else {
+            start.receive(&String::from_utf8_lossy(name), &slots[1..], now)
+        };
+        if let Err(error) = read {
+            self.log.event(format_args!("dungeon window: {error}"));
+        }
+        bump(&mut self.scene_revision);
+        opens
+    }
+    /// Something the player did in the start window; sends what it returns.
+    pub fn dungeon_start_event(
+        &mut self,
+        event: impl FnOnce(&mut crate::dungeon_start::DungeonStart) -> Option<String>,
+    ) {
+        if let Some(text) = event(&mut self.avatars.dungeon.start) {
+            self.outgoing.text(&text);
+        }
+        bump(&mut self.scene_revision);
+    }
     /// The server calls of dungeons and of the party panel.
     pub(super) fn dungeon_call(&mut self, name: &str, args: &[Option<Variant>]) {
         let dungeon = &mut self.avatars.dungeon;

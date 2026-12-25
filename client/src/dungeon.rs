@@ -409,6 +409,8 @@ pub struct Dungeon {
     shots: Vec<Shot>,
     /// Everyone's shots as they are seen.
     pub flights: crate::dungeon_shots::Shots,
+    /// The window that starts a dungeon. A new world closes it.
+    pub start: crate::dungeon_start::DungeonStart,
 }
 
 impl Dungeon {

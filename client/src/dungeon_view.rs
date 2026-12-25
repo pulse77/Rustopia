@@ -140,7 +140,7 @@ pub fn panel(members: &[Member], expanded: bool) -> Panel {
         backpack: [EDGE, top + 140. + 10., 70., 70.],
     }
 }
-fn thousands(value: i32) -> String {
+pub fn thousands(value: i32) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut out = String::from(if value < 0 { "-" } else { "" });
     for (i, digit) in digits.chars().enumerate() {

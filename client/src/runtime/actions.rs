@@ -100,6 +100,11 @@ impl Client {
                     session.dungeon_click(click);
                 }
             }
+            Action::DungeonStart(click) => {
+                if let Some(session) = self.session_mut() {
+                    session.dungeon_start_event(|window| window.click(click));
+                }
+            }
             Action::PartyMember(id) => {
                 if let Some(session) = self.session_mut() {
                     session.party_click(id);

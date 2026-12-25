@@ -115,6 +115,7 @@ pub enum Action {
     Storage(crate::world_lock_storage::Click),
     Guide(crate::guide_popups::Click),
     Dungeon(crate::dungeon_view::Click),
+    DungeonStart(crate::dungeon_start::Click),
     /// The profile of a party member.
     PartyMember(i32),
     SecureAccount,
