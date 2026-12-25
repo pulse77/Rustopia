@@ -86,6 +86,8 @@ pub(super) struct Client {
     pub pending_link: Option<String>,
     /// Something changed, so the next frame is drawn.
     pub dirty: bool,
+    /// The game ends after this frame.
+    pub quitting: bool,
 
     // Choosing a world.
     pub selector: Selector,
@@ -175,6 +177,7 @@ impl Client {
             message: None,
             pending_link: None,
             dirty: true,
+            quitting: false,
             selector: Default::default(),
             validated_name: String::new(),
             world_edit_time: 0.,

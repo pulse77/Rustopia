@@ -24,7 +24,6 @@ pub(super) fn control(
     #[cfg(feature = "mod-menu")] mut mods: ResMut<Mods>,
     time: Res<Time>,
     mut commands: Commands,
-    mut exit: MessageWriter<AppExit>,
 ) {
     let Some(channel) = channel else { return };
     #[cfg(not(feature = "mod-menu"))]
@@ -32,15 +31,8 @@ pub(super) fn control(
     let now = time.elapsed_secs();
     let pending: Vec<_> = channel.requests.lock().unwrap().try_iter().collect();
     for Pending { request, reply } in pending {
-        let answer = match control_command(&mut client, &mut mods, &mut held, &request, now, &mut commands) {
-            Ok(Some(value)) => value,
-            Ok(None) => {
-                exit.write(AppExit::Success);
-                json!({ "ok": true, "quitting": true })
-            }
-            Err(error) => json!({ "ok": false, "error": error }),
-        };
-        let _ = reply.send(answer);
+        let answer = control_command(&mut client, &mut mods, &mut held, &request, now, &mut commands);
+        let _ = reply.send(answer.unwrap_or_else(|error| json!({ "ok": false, "error": error })));
     }
 }
 
@@ -61,7 +53,6 @@ pub(super) fn run_scripts(
 }
 
 /// Handles the commands only `--control` offers, then the shared ones.
-/// `Ok(None)` means the client is quitting.
 fn control_command(
     client: &mut Client,
     mods: &mut Mods,
@@ -69,12 +60,12 @@ fn control_command(
     request: &Value,
     now: f32,
     commands: &mut Commands,
-) -> Result<Option<Value>, String> {
+) -> Result<Value, String> {
     let cmd = request["cmd"].as_str().ok_or("cmd is required")?;
     client.dirty = true;
     if cmd == "quit" {
         client.action(Action::Quit, now);
-        return Ok(None);
+        return Ok(json!({ "ok": true, "quitting": true }));
     }
     if cmd == "screenshot" {
         let path = std::path::PathBuf::from(request["path"].as_str().ok_or("path is required")?);
@@ -87,7 +78,7 @@ fn control_command(
         commands
             .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
             .observe(bevy::render::view::screenshot::save_to_disk(path.clone()));
-        return Ok(Some(json!({ "ok": true, "path": path })));
+        return Ok(json!({ "ok": true, "path": path }));
     }
     if cmd == "connect" {
         if client.connection.is_some() {
@@ -97,9 +88,9 @@ fn control_command(
             client.action(Action::Page(Page::Online), now);
         }
         client.action(Action::Connect, now);
-        return Ok(Some(json!({ "ok": true, "note": "signing in with the saved login; poll status" })));
+        return Ok(json!({ "ok": true, "note": "signing in with the saved login; poll status" }));
     }
-    run(client, mods, held, request, now).map(Some)
+    run(client, mods, held, request, now)
 }
 
 /// Runs one shared command.

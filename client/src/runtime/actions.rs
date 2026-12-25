@@ -4,15 +4,15 @@ use crate::render::{self, Action, Page};
 use crate::{guide_popups, network::State};
 
 impl Client {
-    /// Carries out one action. True asks the game to quit.
-    pub fn action(&mut self, action: Action, now: f32) -> bool {
+    /// Carries out one action.
+    pub fn action(&mut self, action: Action, now: f32) {
         self.dirty = true;
         match action {
             Action::Quit => {
                 self.quit_server();
-                return true;
+                self.quitting = true;
             }
-            Action::LaunchLink => return self.confirm(now),
+            Action::LaunchLink => self.confirm(now),
 
             // Menus
             Action::Page(Page::Title) if self.world_options => self.return_to_world(),
@@ -169,7 +169,6 @@ impl Client {
             Action::InventoryFavourite => self.request("favourite"),
             Action::InventoryInfo => self.request("info"),
         }
-        false
     }
 
     /// Shows a question. `answer` is what the player agrees to: a website or a
@@ -184,12 +183,12 @@ impl Client {
     }
 
     /// The player agreed to the question on screen.
-    fn confirm(&mut self, now: f32) -> bool {
-        let Some(answer) = self.pending_link.take() else { return false };
+    fn confirm(&mut self, now: f32) {
+        let Some(answer) = self.pending_link.take() else { return };
         match answer.as_str() {
             render::CONFIRM_QUIT => {
                 self.message = None;
-                return self.action(Action::Quit, now);
+                self.action(Action::Quit, now);
             }
             render::CONFIRM_LOGOUT => {
                 self.message = None;
@@ -197,7 +196,6 @@ impl Client {
             }
             url => self.message = crate::links::launch(url).err(),
         }
-        false
     }
 
     /// Closes the message. Outside a world it is about the connection, which ends with it.

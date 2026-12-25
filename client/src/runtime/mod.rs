@@ -137,6 +137,7 @@ fn play(options: &Options, client: Client, canvas: Canvas, check: MenuCheck) -> 
                 input::input.run_if(|check: Res<MenuCheck>| !check.running()),
                 poll::poll_network,
                 commands::control,
+                quit,
                 movement::move_players,
                 smoke::smoke.run_if(resource_exists::<Smoke>),
                 draw::draw,
@@ -152,4 +153,11 @@ fn play(options: &Options, client: Client, canvas: Canvas, check: MenuCheck) -> 
     app.add_systems(Update, draw::unlock_hidden_frames);
     app.run();
     Ok(())
+}
+
+/// Ends the game once the player chose to.
+fn quit(client: Res<Client>, mut exit: MessageWriter<AppExit>) {
+    if client.quitting {
+        exit.write(AppExit::Success);
+    }
 }

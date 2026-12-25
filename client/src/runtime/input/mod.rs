@@ -5,6 +5,8 @@
 mod controls;
 mod dialog;
 mod menus;
+#[cfg(test)]
+mod tests;
 mod text;
 mod windows;
 mod world;
@@ -15,12 +17,7 @@ use crate::trade_motion;
 use bevy::prelude::*;
 use controls::Controls;
 
-pub(super) fn input(
-    mut client: ResMut<Client>,
-    mut controls: Controls,
-    mut sounds: Sounds,
-    mut exit: MessageWriter<AppExit>,
-) {
+pub(super) fn input(mut client: ResMut<Client>, mut controls: Controls, mut sounds: Sounds) {
     let (client, controls) = (&mut *client, &mut controls);
     let now = controls.now();
     if !controls.window.focused || !controls.held() || client.hud.menu_open {
@@ -60,8 +57,8 @@ pub(super) fn input(
         return;
     }
     menus::scroll_page(client, controls);
-    if controls.clicked() && press(client, controls, hit, &mut sounds) {
-        exit.write(AppExit::Success);
+    if controls.clicked() {
+        press(client, controls, hit, &mut sounds);
     }
     world::drag_panel(client, controls);
     world::touch(client, controls, hover);
@@ -78,32 +75,30 @@ pub(super) fn input(
     text::focused_field(client, controls);
 }
 
-/// The left button went down on `hit`. True asks the game to quit.
-fn press(client: &mut Client, controls: &Controls, hit: Option<Hit>, sounds: &mut Sounds) -> bool {
+/// The left button went down on `hit`.
+fn press(client: &mut Client, controls: &Controls, hit: Option<Hit>, sounds: &mut Sounds) {
     client.hud.selection_source = hit.and_then(|hit| icon_anchor(client, controls, hit));
     client.dragging = hit.map(|hit| hit.action).filter(|action| matches!(action, Action::Slider(_)));
     let Some(hit) = hit else {
         client.focused = None;
         client.dirty = true;
-        return false;
+        return;
     };
     let audible = press_trade_box(client, controls, hit);
     // The world gets nothing of a press on a wrench icon, even if the pointer leaves the
     // icon before the release or the dialog arrives late.
     client.dialog_pointer_blocked |= matches!(hit.action, Action::WrenchPlayer(_));
     let panel = matches!(hit.action, Action::ToggleInventory | Action::ToggleConsole);
-    let quit = if panel && world::has_input(client, controls) {
+    if panel && world::has_input(client, controls) {
         if let Some(point) = controls.hud_pointer() {
             client.hud.begin_panel_drag(hit.action, point, controls.now());
         }
-        false
     } else {
-        client.action(hit.action, controls.now())
-    };
+        client.action(hit.action, controls.now());
+    }
     if audible {
         sounds.play(client, "audio/click.wav", 1.);
     }
-    quit
 }
 
 /// Where the name of a pressed item pops up, and whether it sits in a quick slot.
