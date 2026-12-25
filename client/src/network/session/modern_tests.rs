@@ -172,7 +172,7 @@ fn modern_inventory_arrives_before_world_and_survives_world_selection() {
     let mut s = modern();
     s.world = None;
     s.state = State::AwaitWorldSelect;
-    let extension = include_str!("../../test-fixtures/modern559/inventory.hex");
+    let extension = include_str!("../../../test-fixtures/modern559/inventory.hex");
     let bytes = hex(extension);
     s.receive(&update(9, &bytes), Duration::ZERO).unwrap();
     assert_eq!(s.inventory.quantity(2), 133);
@@ -339,7 +339,7 @@ fn modern_gazette_dismissal_and_store_category_use_distinct_requests() {
     let mut s = modern();
     let mut cb = slots("OnDialogRequest");
     cb[1] = Some(Variant::String(
-        include_bytes!("../dialog_fixtures/modern-96.txt").to_vec(),
+        include_bytes!("../../dialog_fixtures/modern-96.txt").to_vec(),
     ));
     s.callback_for(-1, cb).unwrap();
     assert_eq!(s.take_outgoing().unwrap()[4], 18);
@@ -454,7 +454,7 @@ fn modern_seed_splice_requests_occupied_tree_and_waits_for_two_authoritative_upd
     assert_eq!(s.inventory.quantity(15), 3);
     assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 5);
     let bytes = hex(include_str!(
-        "../../test-fixtures/modern559/splice-tile.hex"
+        "../../../test-fixtures/modern559/splice-tile.hex"
     ));
     let mut replacement = update(5, &bytes);
     replacement[48..52].copy_from_slice(&2i32.to_le_bytes());

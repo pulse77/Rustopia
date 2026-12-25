@@ -1265,7 +1265,7 @@ impl Dialog {
     }
     /// Every item ID the dialog draws as an icon, for texture preloading. Labels alone are
     /// not enough since icon buttons, check-icons and ratings exist. The runtime preload
-    /// (runtime.rs, outside the dialog files) still scans labels only and should switch here.
+    /// (runtime, outside the dialog files) still scans labels only and should switch here.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn icon_ids(&self) -> Vec<u16> {
         let mut ids: Vec<u16> = self

@@ -1,6 +1,4 @@
-#[path = "login_screen.rs"]
 mod login_screen;
-#[path = "commands.rs"]
 pub(crate) mod commands;
 use crate::links::launch as launch_link;
 use crate::network::auth::{AuthProvider, AuthState, HttpAuthProvider};

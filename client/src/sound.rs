@@ -2,7 +2,7 @@
 //!
 //! Addresses are in Ghidra `Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin`
 //! (image base 0x140000000). Research notes: `docs/research/5.63-audit/sound.md`.
-//! Everything here only chooses a file and a volume; playback stays in `runtime.rs`.
+//! Everything here only chooses a file and a volume; playback stays in `runtime`.
 
 use std::borrow::Cow;
 

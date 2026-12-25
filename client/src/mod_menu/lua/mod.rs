@@ -1,6 +1,6 @@
 //! Lua script executor. Scripts are Luau files in `<data folder>/scripts`; each runs in
 //! its own sandboxed VM (vm.rs) and reaches the game only through [`Host`], which the
-//! runtime implements with the shared commands in `commands.rs`.
+//! runtime implements with the shared commands in `runtime/commands.rs`.
 mod events;
 mod vm;
 

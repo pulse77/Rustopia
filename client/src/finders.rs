@@ -2,7 +2,7 @@
 //! the picture of the item it follows over its own icon in the inventory.
 //!
 //! 5.63 reads the tracked item (GameLogicComponent +0xe8) in two places: the pickup filter
-//! `140553440`, ported in `network/session.rs`, and `RenderGUIItem` `1404383a0`, ported here.
+//! `140553440`, ported in `network/session`, and `RenderGUIItem` `1404383a0`, ported here.
 //! Nothing in the world points at the item: there is no arrow, glow or distance, and the client
 //! sends nothing for it. See `docs/research/dungeons-and-finders.md`.
 use crate::{items::ItemDatabase, render::Rect};

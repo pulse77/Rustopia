@@ -1,4 +1,4 @@
-//! The menu's features as commands, for `commands.rs`. They use the same routes, toggles
+//! The menu's features as commands, for `runtime/commands.rs`. They use the same routes, toggles
 //! and tools as the panel.
 use super::settings::{Flag, FarmMode, Knob, PathMode, Waypoint};
 use super::{ModMenu, automation, netdebug, pathfind};

@@ -3,7 +3,7 @@
 //! The client listens on 127.0.0.1 with a random port and token, written to
 //! `%LOCALAPPDATA%\GrowtopiaRewrite\control.json`. Each connection sends one JSON
 //! request per line, `{"token": "...", "cmd": "...", ...}`, and gets one JSON line
-//! back. The commands live in `commands.rs` and use the same calls as the menus and keys. None of them
+//! back. The commands live in `runtime/commands.rs` and use the same calls as the menus and keys. None of them
 //! reads or enters a password, and connect uses only the saved Live login.
 //! `growtopia-rs mcp` (see `mcp.rs`) exposes these commands as MCP tools.
 use serde_json::{json, Value};

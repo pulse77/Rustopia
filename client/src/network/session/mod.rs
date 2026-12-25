@@ -4,42 +4,28 @@ use crate::protocol::ProtocolVersion;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
-#[path = "doors.rs"]
 mod doors;
-#[path = "dungeon_session.rs"]
 mod dungeon_session;
-#[path = "item_download.rs"]
 mod item_download;
-#[path = "modern.rs"]
 mod modern;
 pub use modern::Bubble;
-#[path = "modern559_ping.rs"]
 mod modern559_ping;
-#[path = "server_calls.rs"]
 pub(crate) mod server_calls;
 #[cfg(test)]
-#[path = "server_calls_tests.rs"]
 mod server_calls_tests;
-#[path = "social.rs"]
 mod social;
-#[path = "trade.rs"]
 mod trade;
 use super::ConnectionOptions;
 pub use modern::SoundEvent;
 #[cfg(test)]
-#[path = "login_live_tests.rs"]
 mod login_live_tests;
 #[cfg(test)]
-#[path = "modern_capture_tests.rs"]
 mod modern_capture_tests;
 #[cfg(test)]
-#[path = "modern_live_tests.rs"]
 mod modern_live_tests;
 #[cfg(test)]
-#[path = "modern_tests.rs"]
 mod modern_tests;
 #[cfg(test)]
-#[path = "reconnect_tests.rs"]
 mod reconnect_tests;
 
 pub struct OutboundPacket {
@@ -75,19 +61,14 @@ pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
 // Rewrite resource policy: retain the observed 94-line search burst with headroom.
 pub const CONSOLE_HISTORY_LIMIT: usize = 512;
 #[cfg(test)]
-#[path = "dialog_tests.rs"]
 mod dialog_tests;
 #[cfg(test)]
-#[path = "daily_reward_flow_tests.rs"]
 mod daily_reward_flow_tests;
 #[cfg(test)]
-#[path = "dialog_link_tests.rs"]
 mod dialog_link_tests;
 #[cfg(test)]
-#[path = "growid_tests.rs"]
 mod growid_tests;
 #[cfg(test)]
-#[path = "player_tests.rs"]
 mod player_tests;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
@@ -151,10 +132,8 @@ impl AdmissionTraffic {
     }
 }
 
-#[path = "player_stats.rs"]
 mod player_stats;
 
-#[path = "session_log.rs"]
 mod session_log;
 pub struct Session {
     pub(super) log: session_log::SessionLog,
