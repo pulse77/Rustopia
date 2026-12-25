@@ -72,7 +72,7 @@ impl Session {
         // Separate gem balance is pending.
         (item != GEMS || self.profile.modern())
             && dropped_items::scale(object, self.clock) == 1.
-            && touches(player, object, 0.)
+            && touches(player, object, self.interaction.pickup_margin)
             && player.extra.battle.may_take(item)
             // In order: nothing while face item 4260 is worn (clothing slot 4, native +8); pants
             // 7138 in slot 2 collects only gems; the Magic Compass in hand slot 5 collects gems,

@@ -1351,6 +1351,19 @@ fn malformed_authoritative_edits_leave_scene_and_inventory_unchanged() {
     }
 }
 
+/// The mod menu's pickup radius reaches items the avatar does not touch.
+#[test]
+fn the_pickup_radius_reaches_items_beside_the_avatar() {
+    let mut session = session();
+    receive(&mut session, &object_packet(-1, 2, 3., [60., 98.], 0));
+    session.tick(Duration::from_millis(630)).unwrap();
+    assert!(!session.collect_object(1).unwrap());
+    session.interaction.pickup_margin = 8.; // the item starts 8 pixels past the avatar's edge
+    assert!(!session.collect_object(1).unwrap());
+    session.interaction.pickup_margin = 9.;
+    assert!(session.collect_object(1).unwrap());
+}
+
 #[test]
 fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
     let mut session = session();
