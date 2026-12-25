@@ -1203,6 +1203,10 @@ pub struct Style {
     pub first_frame: bool,
     /// A sheet of its own: name and cell.
     pub cell: Option<(&'static str, [i32; 2])>,
+    /// Beaten, just hit, and not in any action yet: how a silkworm shows it.
+    pub dead: bool,
+    pub sick: bool,
+    pub waits: bool,
     /// The boxing arm's target.
     pub punch: Option<[f32; 2]>,
 }
@@ -1241,6 +1245,9 @@ pub fn draw(
                     tint: if pass == Pass::Shadow { [0, 0, 0, 128] } else { f.tint(side, slot) },
                     first_frame: matches!(f.action, act::DEAD | act::HIT),
                     cell,
+                    dead: f.action == act::DEAD,
+                    sick: f.action == act::HIT,
+                    waits: f.action == 0,
                     punch: (f.punching && pet.attack_time > 0. && pass != Pass::Shadow).then_some(f.aim),
                 };
                 if pass == Pass::Shadow {

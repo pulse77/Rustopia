@@ -586,6 +586,10 @@ pub struct Renderer {
     /// Where the twin hat's second pet stands, for an owner facing right.
     pub twin: [f32; 2],
     pub force_face: bool,
+    /// `PetUpdatesFacing`: `RenderPet` mirrors its movements by the pet's side, not its owner's.
+    pub pet_faces: bool,
+    /// The states `motion` works in; any if there are none.
+    moves_on: Vec<StateRef>,
     /// The file's own particle systems, and the variables they share with the rules.
     pub systems: Arc<Systems>,
     shared: Vec<(String, Ref)>,
@@ -602,6 +606,7 @@ struct Reader {
     clocks: usize,
     missing: Vec<&'static str>,
     motion: Motion,
+    moves_on: Vec<StateRef>,
     systems: Systems,
 }
 fn colour(text: &str) -> Option<[u8; 4]> {
@@ -822,6 +827,9 @@ impl Reader {
         })
     }
     fn context(&mut self, n: &Node) -> Result<Rule, String> {
+        if n.get("type").is_some_and(|t| t.starts_with("SetPet")) {
+            self.moves_on = self.states(n, "onState");
+        }
         let get = |name: &str| setting(n, name);
         let need = |name: &str| setting(n, name).ok_or(format!("ContextUpdate without {name}"));
         Ok(match n.need("type")? {
@@ -1161,6 +1169,7 @@ impl Renderer {
             clocks: 0,
             missing: Vec::new(),
             motion: Motion::Class,
+            moves_on: Vec::new(),
             systems: Systems::default(),
         };
         // An effect nobody understands does not cost the item its look.
@@ -1232,6 +1241,7 @@ impl Renderer {
         let find = |name: &str| always.iter().find(|o| o.0 == name).map(|o| o.1.as_str());
         let twin = find("PetOffsetDuplication").map_or(Ok([32., 0.]), numbers::<2>)?;
         let force_face = find("UsePetForceFaceTime").is_none_or(flag);
+        let pet_faces = find("PetUpdatesFacing").is_some_and(flag);
         Ok(Self {
             sprites: reader.sprites,
             clips,
@@ -1244,8 +1254,10 @@ impl Renderer {
             clocks: reader.clocks,
             missing: reader.missing,
             motion: reader.motion,
+            moves_on: reader.moves_on,
             twin,
             force_face,
+            pet_faces,
             systems: Arc::new(reader.systems),
             shared,
             drawing: rules
@@ -2357,31 +2369,39 @@ impl Play {
 
     // The pets' side: `at` is the pet's bottom centre.
 
-    /// Moves the file on by `dt`. Returns the `ParticleSystem` types the pet adds.
-    pub fn update(&mut self, input: &Input, at: [f32; 2], dt: f32, rand: &mut Rand) -> Vec<(i32, [f32; 2])> {
-        let input = Input { dt, ..input.clone() };
-        let mut legacy = self.step(&input, rand).legacy;
-        legacy.extend(self.pet(&input, at, 0., false).legacy);
-        legacy
+    /// Whether the file's own `motion` works now.
+    pub fn moves(&self) -> bool {
+        self.renderer.moves_on.is_empty() || self.within(&self.renderer.moves_on)
     }
-    fn pet(&self, input: &Input, at: [f32; 2], angle: f32, shadow: bool) -> Output {
+    /// One frame: the file's time, `UpdatePet` for a pet the file moves itself (class 38), and
+    /// `RenderPet` for what it leaves in the world. What `Update` and the punch lists leave there
+    /// is not in the output, since the wardrobe plays them for every worn item.
+    pub fn step_pet(&mut self, input: &Input, at: [f32; 2], angle: f32, own: bool, rand: &mut Rand) -> Output {
+        self.step(input, rand);
+        let mut out = Output::default();
+        if own {
+            self.play_list("UpdatePet", Pen::new(input, input.center, 0., false), input, rand, &mut out);
+        }
+        let (input, pen) = self.pet_pen(input, at, angle);
+        self.play_list("RenderPet", pen, &input, rand, &mut out);
+        out
+    }
+    /// 5.63 `ItemConfigRenderObject::RenderPet` 1402246a0.
+    fn pet_pen(&self, input: &Input, at: [f32; 2], angle: f32) -> (Input, Pen) {
         let mut input = input.clone();
-        if shadow {
-            input.mods |= PLAYER_SHADOW;
+        if self.renderer.pet_faces {
+            input.owner_left = input.pet_left;
         }
         let mut pen = Pen::new(&input, at, angle, false);
         pen.flip[0] = input.pet_left;
-        let mut out = Output::default();
-        self.clone().play_list("RenderPet", pen, &input, &mut Rand::seeded(input.ms as u32), &mut out);
-        out
+        (input, pen)
     }
     /// The sprites of `RenderPet`, back to front.
-    pub fn layers(&self, input: &Input, at: [f32; 2], angle: f32, shadow: bool) -> Vec<Layer> {
-        self.pet(input, at, angle, shadow).layers
-    }
-    /// The emitters `RenderPet` runs this frame.
-    pub fn emissions(&self, input: &Input, at: [f32; 2], angle: f32) -> Vec<Emission> {
-        self.pet(input, at, angle, false).emissions
+    pub fn layers(&self, input: &Input, at: [f32; 2], angle: f32) -> Vec<Layer> {
+        let (input, pen) = self.pet_pen(input, at, angle);
+        let mut out = Output::default();
+        self.clone().play_list("RenderPet", pen, &input, &mut Rand::seeded(input.ms as u32), &mut out);
+        out.layers
     }
 }
 

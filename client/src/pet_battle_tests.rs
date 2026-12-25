@@ -182,15 +182,14 @@ fn every_battle_pet_is_drawn() {
     let Some(db) = db() else { return };
     let missing: Vec<_> = defs()
         .iter()
-        .filter(|d| d.animation.is_none() && crate::pets::sheet(&db.records[usize::from(d.item)]).is_none())
+        .filter(|d| d.animation.is_none() && crate::pets::battle_sheet(&db.records[usize::from(d.item)]).is_none())
         .map(|d| {
             let i = &db.records[usize::from(d.item)];
             (d.item, i.visual_effect, i.audio_volume, String::from_utf8_lossy(&i.extra_file).into_owned())
         })
         .collect();
-    // Silkworms, and pets an ItemRenderers XML describes, are not drawn yet.
-    assert!(missing.iter().all(|m| m.2 == 21 || m.0 >= 15278), "{missing:?}");
-    assert_eq!(missing.len(), 16);
+    // The Discoball Companion names no sheet, and its file does not draw in battles.
+    assert!(missing.iter().all(|m| m.0 == 15278), "{missing:?}");
 }
 
 /// A battle drawn with the installed game's art. GT_BATTLE_PICTURE names a PNG to keep.

@@ -373,6 +373,12 @@ impl Step<'_> {
             let hit = if puff.kind == 0x7f { player.net_id } else { 0 };
             show_puff(self.effects, puff, hit);
         }
+        if let Some(detail) = self.social.details.get(&player.net_id) {
+            for (id, text) in &detail.item_variables {
+                player.pet.set_variables(*id as u16, text);
+            }
+        }
+        player.v2.append(player.pet.take_effects());
     }
 
     fn touch_tiles(&mut self, player: &mut Player) {
