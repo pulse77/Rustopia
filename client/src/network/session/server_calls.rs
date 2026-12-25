@@ -727,8 +727,7 @@ impl Session {
             28 => {
                 let event = (update.int(0x2c)?, update.net_id, update.int(0x30)?, update.int(0x14)?);
                 if let Some(world) = &mut self.world {
-                    let data = p.get(56..).unwrap_or_default();
-                    let reply = crate::battle::Battle::event(&mut self.avatars, world, event, data);
+                    let reply = crate::battle::Battle::event(&mut self.avatars, world, event, update.extension);
                     self.battle_reply(reply, now);
                 }
             }

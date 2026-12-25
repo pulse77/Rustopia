@@ -239,6 +239,19 @@ fn packet_36_shows_a_war_balloon_splash_with_its_sound() {
 }
 
 #[test]
+fn packet_28_starts_a_battle_with_the_state_behind_its_fields() {
+    let mut s = session();
+    let mut state = b"\x02\0TD\x3c\0\0\0\x02".to_vec();
+    state.extend([3i32, 5].map(i32::to_le_bytes).concat());
+    s.receive(&game(28, -1, 0, [0.; 2], &state), Duration::ZERO).unwrap();
+    let battle = &s.avatars.battle;
+    assert_eq!((battle.active, battle.name.as_str(), battle.teams), (true, "TD", 2));
+    assert_eq!(battle.scores, [3, 5, 0, 0]);
+    let music = MusicEvent::Play { file: "audio/mp3/battle_theme_loop.mp3".into(), at: Duration::ZERO };
+    assert_eq!(s.server.take_music(Duration::ZERO), Some(music));
+}
+
+#[test]
 fn packets_37_38_40_and_unmodelled_subtypes_keep_their_state() {
     let mut s = session();
     let mut arrow = game(37, 42, 0, [0., 0.], &[]);
