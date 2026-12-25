@@ -45,6 +45,7 @@ fn blink_packets_carry_flag_800_at_distinct_positions_without_waiting() {
     let (_, _, mut player) = tests::scene();
     let ms = Duration::from_millis;
     player.packet_for_profile(ms(0), Modern562).unwrap();
+    let start = player.position;
     let hops = [[96., 32.], [192., 32.], [288., 32.]];
     let mut packets = Vec::new();
     for hop in hops {
@@ -54,12 +55,15 @@ fn blink_packets_carry_flag_800_at_distinct_positions_without_waiting() {
         assert_eq!(f32::from_le_bytes(packet[32..36].try_into().unwrap()), hop[1]);
         assert_eq!(packet[36..44], [0; 8], "a hop keeps no speed");
         assert!(!player.last_packet_reliable());
+        assert_eq!(player.position, start, "intermediate hops leave the local avatar in place");
         packets.push(packet);
     }
     assert_ne!(packets[0], packets[1]);
     assert_ne!(packets[1], packets[2]);
-    assert_eq!(player.position, [288., 32.]);
+    assert_eq!(player.last_packet_position(), Some([288., 32.]));
     assert!(player.packet_for_profile(ms(50), Modern562).is_none(), "the hops do not schedule another state");
+    player.correct([288., 32.]).unwrap();
+    assert_eq!(player.position, [288., 32.]);
 }
 
 #[test]

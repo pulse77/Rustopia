@@ -2026,19 +2026,31 @@ impl Player {
     pub fn send_now(&mut self) {
         self.next_send = Duration::ZERO;
     }
-    /// Places the avatar at `position` and builds the movement packet for an instant-flight hop.
-    /// Flag 0x800 makes the state due at once and puts it under the server's separate ASAP counter.
+    /// Builds the movement packet for an instant-flight hop at `position` without moving the local
+    /// avatar there. Flag 0x800 makes the state due at once and puts it under the server's separate
+    /// ASAP counter. The caller positions the avatar at the route end afterwards.
     pub fn blink_packet(
         &mut self,
         now: Duration,
         position: [f32; 2],
         profile: ProtocolVersion,
     ) -> Option<Vec<u8>> {
+        let actual = self.position;
         self.position = position;
         self.velocity = [0.; 2];
         self.pending_flags |= 0x800;
         self.force_send = true;
-        self.packet_for_profile(now, profile)
+        let packet = self.packet_for_profile(now, profile);
+        self.position = actual;
+        packet
+    }
+    /// Position in the last movement packet built for this avatar, as the server reads it.
+    pub fn last_packet_position(&self) -> Option<[f32; 2]> {
+        let bytes = self.previous_packet.get(28..36)?;
+        Some([
+            f32::from_le_bytes(bytes[0..4].try_into().ok()?),
+            f32::from_le_bytes(bytes[4..8].try_into().ok()?),
+        ])
     }
     /// 5.63 AvatarPacketSender::OnUpdate (0x1404f2600). A state waits for the next
     /// 200 ms slot unless its flags hold 0x800 (punch, build, death, respawn) or the

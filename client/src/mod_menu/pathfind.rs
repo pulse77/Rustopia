@@ -223,30 +223,37 @@ impl Flight {
 
 /// Most route blocks one instant-flight packet hops over.
 const BLINK_BLOCKS: usize = 9;
-/// Farthest one blink hop moves from the last packet position. The server accepts a step up to
-/// 300 px away; one pixel is kept back for packet position rounding.
-const BLINK_HOP: f32 = 299.;
+/// Farthest one blink hop moves from the server's last stored position (300 px, inclusive).
+const BLINK_HOP: f32 = 300.;
+
+fn packet_position(position: [f32; 2]) -> [f32; 2] {
+    [(position[0] + 0.5).floor(), (position[1] + 0.5).floor()]
+}
 
 /// Cuts a flight route into instant-flight hops in order: at most nine path points per packet,
-/// each within the server's movement distance of the previous hop (or `start`).
-pub fn blink_hops(start: [f32; 2], path: &[[f32; 2]]) -> Vec<[f32; 2]> {
+/// each within the server's movement distance of the previous hop (or `start`). Distances use
+/// packet coordinates so the 300 px limit is checked as the server sees it. Returns `None` if
+/// even the first path point cannot be reached within one hop from `start`.
+pub fn blink_hops(start: [f32; 2], path: &[[f32; 2]]) -> Option<Vec<[f32; 2]>> {
     let mut hops = Vec::new();
-    let mut previous = start;
+    let mut previous = packet_position(start);
     let mut i = 0;
     while i < path.len() {
-        let mut last = i;
+        let mut last = None;
         for j in i..(i + BLINK_BLOCKS).min(path.len()) {
-            let distance = (path[j][0] - previous[0]).hypot(path[j][1] - previous[1]);
-            if j > i && distance > BLINK_HOP {
+            let point = packet_position(path[j]);
+            let distance = (point[0] - previous[0]).hypot(point[1] - previous[1]);
+            if distance > BLINK_HOP {
                 break;
             }
-            last = j;
+            last = Some(j);
         }
-        previous = path[last];
-        hops.push(previous);
+        let last = last?;
+        previous = packet_position(path[last]);
+        hops.push(path[last]);
         i = last + 1;
     }
-    hops
+    Some(hops)
 }
 
 /// One walking or jumping move, as key timings.
@@ -511,10 +518,10 @@ mod tests {
     #[test]
     fn blink_hops_keep_chunks_of_nine_within_the_server_step() {
         let straight: Vec<[f32; 2]> = (1..=20).map(|i| [i as f32 * 32., 0.]).collect();
-        let hops = blink_hops([0., 0.], &straight);
+        let hops = blink_hops([0., 0.], &straight).unwrap();
         assert_eq!(hops, vec![[9. * 32., 0.], [18. * 32., 0.], [20. * 32., 0.]]);
         let diagonal: Vec<[f32; 2]> = (1..=12).map(|i| [i as f32 * 32., i as f32 * 32.]).collect();
-        let hops = blink_hops([0., 0.], &diagonal);
+        let hops = blink_hops([0., 0.], &diagonal).unwrap();
         assert_eq!(hops.len(), 2, "each diagonal block is about 45 px");
         let mut previous = [0., 0.];
         for hop in &hops {
@@ -522,8 +529,21 @@ mod tests {
             previous = *hop;
         }
         assert_eq!(hops.last(), diagonal.last());
-        assert_eq!(blink_hops([0., 0.], &straight[..3]), vec![[3. * 32., 0.]]);
-        assert!(blink_hops([0., 0.], &[]).is_empty());
+        assert_eq!(blink_hops([0., 0.], &straight[..3]).unwrap(), vec![[3. * 32., 0.]]);
+        assert!(blink_hops([0., 0.], &[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn blink_hops_accept_exactly_300_from_the_first_packet_position() {
+        assert_eq!(blink_hops([0., 0.], &[[300., 0.]]).unwrap(), vec![[300., 0.]]);
+        assert_eq!(
+            blink_hops([0., 0.], &[[300., 0.], [600., 0.]]).unwrap(),
+            vec![[300., 0.], [600., 0.]]
+        );
+        assert!(blink_hops([0., 0.], &[[301., 0.]]).is_none());
+        // Packet positions round half up, as the server reads them.
+        assert_eq!(blink_hops([0.6, 0.], &[[301., 0.]]).unwrap(), vec![[301., 0.]]);
+        assert!(blink_hops([0.4, 0.], &[[301., 0.]]).is_none());
     }
 
     #[test]

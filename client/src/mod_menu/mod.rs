@@ -679,22 +679,32 @@ impl ModMenu {
                             let now = connection.clock();
                             let profile = connection.session.profile;
                             let mut packets = Vec::new();
+                            let mut blinking = false;
                             if let Some(player) = connection.session.avatars.local_mut() {
-                                for hop in pathfind::blink_hops(player.position, &points) {
-                                    let side = hop[0] - player.position[0];
-                                    if side.abs() > 1. {
-                                        player.facing_left = side < 0.;
+                                // The first hop is measured from the server's last stored position.
+                                let start = player.last_packet_position().unwrap_or(player.position);
+                                if let Some(hops) = pathfind::blink_hops(start, &points) {
+                                    let mut previous = player.position;
+                                    for hop in hops {
+                                        let side = hop[0] - previous[0];
+                                        if side.abs() > 1. {
+                                            player.facing_left = side < 0.;
+                                        }
+                                        if let Some(packet) = player.blink_packet(now, hop, profile) {
+                                            packets.push(packet);
+                                        }
+                                        previous = hop;
                                     }
-                                    if let Some(packet) = player.blink_packet(now, hop, profile) {
-                                        packets.push(packet);
-                                    }
+                                    let end = *points.last().unwrap();
+                                    let _ = player.correct(end);
+                                    blinking = true;
                                 }
-                                let end = *points.last().unwrap();
-                                let _ = player.correct(end);
                             }
-                            connection.send_raw_many(packets, false);
-                            self.arrive();
-                            return;
+                            if blinking {
+                                connection.send_raw_many(packets, false);
+                                self.arrive();
+                                return;
+                            }
                         }
                         self.say(format!("Flying to {},{} ({} blocks)", target[0], target[1], points.len()));
                         self.route.flight.follow(points);
