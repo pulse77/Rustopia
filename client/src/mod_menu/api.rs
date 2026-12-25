@@ -177,8 +177,8 @@ impl ModMenu {
                     return Err("no local avatar".into());
                 }
                 self.start_route_as(c, tile, mode);
-                if !self.route.active() {
-                    // Planning a flight fails at once and leaves the reason in the status line.
+                // An instant flight ends at once; only a planning failure leaves its reason here.
+                if !self.route.active() && self.route_end != "arrived" {
                     return Err(self.status.clone());
                 }
                 Ok(Some(json!({ "ok": true, "id": self.route_id })))

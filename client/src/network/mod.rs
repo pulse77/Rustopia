@@ -183,6 +183,15 @@ impl Connection {
             self.session.fail(error);
         }
     }
+    /// Queues several application packets and flushes them together.
+    pub fn send_raw_many(&mut self, packets: impl IntoIterator<Item = Vec<u8>>, reliable: bool) {
+        for bytes in packets {
+            self.session.queue_raw(bytes, reliable);
+        }
+        if let Err(error) = self.flush_outgoing() {
+            self.session.fail(error);
+        }
+    }
     fn open_transport(
         endpoint: SocketAddr,
         transport: TransportMode,

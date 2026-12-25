@@ -39,6 +39,29 @@ fn a_position_sent_now_is_an_ordinary_packet_and_is_not_sent_twice() {
     }
 }
 
+/// Multiple instant-flight hops go out at once with the ASAP flag even inside a movement slot.
+#[test]
+fn blink_packets_carry_flag_800_at_distinct_positions_without_waiting() {
+    let (_, _, mut player) = tests::scene();
+    let ms = Duration::from_millis;
+    player.packet_for_profile(ms(0), Modern562).unwrap();
+    let hops = [[96., 32.], [192., 32.], [288., 32.]];
+    let mut packets = Vec::new();
+    for hop in hops {
+        let packet = player.blink_packet(ms(50), hop, Modern562).unwrap();
+        assert_eq!(u32::from_le_bytes(packet[16..20].try_into().unwrap()) & 0x800, 0x800);
+        assert_eq!(f32::from_le_bytes(packet[28..32].try_into().unwrap()), hop[0]);
+        assert_eq!(f32::from_le_bytes(packet[32..36].try_into().unwrap()), hop[1]);
+        assert_eq!(packet[36..44], [0; 8], "a hop keeps no speed");
+        assert!(!player.last_packet_reliable());
+        packets.push(packet);
+    }
+    assert_ne!(packets[0], packets[1]);
+    assert_ne!(packets[1], packets[2]);
+    assert_eq!(player.position, [288., 32.]);
+    assert!(player.packet_for_profile(ms(50), Modern562).is_none(), "the hops do not schedule another state");
+}
+
 #[test]
 fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
     // 5.63 AvatarPacketSender::OnUpdate 0x1404f2600 and the idle check at 0x14051c3e0.

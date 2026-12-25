@@ -654,23 +654,48 @@ impl ModMenu {
 
     fn plan_route(&mut self, connection: &mut Connection) {
         let Some(target) = self.route.target else { return };
-        let session = &connection.session;
-        let (Some(world), Some(items), Some(player)) = (session.world.as_ref(), session.items.as_ref(), session.avatars.local()) else {
-            return;
-        };
+        let Some(position) = connection.session.avatars.local().map(|p| p.position) else { return };
         self.route.progress_at = self.time;
-        self.route.progress_pos = player.position;
+        self.route.progress_pos = position;
         match self.route.mode {
             PathMode::Fly => {
-                let terrain = pathfind::Terrain {
-                    world,
-                    items,
-                    user: player.user_id,
-                    size: player.size,
-                    avoid_hazards: !self.on(Flag::GodMode),
+                let result = {
+                    let session = &connection.session;
+                    let (Some(world), Some(items), Some(player)) = (session.world.as_ref(), session.items.as_ref(), session.avatars.local()) else {
+                        return;
+                    };
+                    let terrain = pathfind::Terrain {
+                        world,
+                        items,
+                        user: player.user_id,
+                        size: player.size,
+                        avoid_hazards: !self.on(Flag::GodMode),
+                    };
+                    pathfind::fly_route(&terrain, player.position, target, self.on(Flag::Noclip))
                 };
-                match pathfind::fly_route(&terrain, player.position, target, self.on(Flag::Noclip)) {
+                match result {
                     Ok(points) => {
+                        if self.on(Flag::InstantPathfinder) && !points.is_empty() {
+                            let now = connection.clock();
+                            let profile = connection.session.profile;
+                            let mut packets = Vec::new();
+                            if let Some(player) = connection.session.avatars.local_mut() {
+                                for hop in pathfind::blink_hops(player.position, &points) {
+                                    let side = hop[0] - player.position[0];
+                                    if side.abs() > 1. {
+                                        player.facing_left = side < 0.;
+                                    }
+                                    if let Some(packet) = player.blink_packet(now, hop, profile) {
+                                        packets.push(packet);
+                                    }
+                                }
+                                let end = *points.last().unwrap();
+                                let _ = player.correct(end);
+                            }
+                            connection.send_raw_many(packets, false);
+                            self.arrive();
+                            return;
+                        }
                         self.say(format!("Flying to {},{} ({} blocks)", target[0], target[1], points.len()));
                         self.route.flight.follow(points);
                     }
@@ -681,6 +706,10 @@ impl ModMenu {
                 }
             }
             PathMode::Walk => {
+                let session = &connection.session;
+                let (Some(world), Some(items), Some(player)) = (session.world.as_ref(), session.items.as_ref(), session.avatars.local()) else {
+                    return;
+                };
                 let mut target = target;
                 // A click on a block means standing on top of it.
                 if crate::avatar::overlaps_solid(world, items, pathfind::place(target, player.size), player.size, player.user_id)
@@ -1528,6 +1557,7 @@ impl ModMenu {
                 };
                 p.buttons(&[(Cmd::CyclePathMode, mode), (Cmd::CancelRoute, "Cancel route")]);
                 p.slider(Knob::PathStep, self.settings.path_step_ms, 200.);
+                toggles(self, p, &[Flag::InstantPathfinder]);
                 if let Some(t) = self.route.target {
                     let state = if let Some(planner) = &self.route.planner {
                         format!("planning ({} spots searched)", planner.expanded)

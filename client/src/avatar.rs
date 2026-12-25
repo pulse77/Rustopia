@@ -2026,6 +2026,20 @@ impl Player {
     pub fn send_now(&mut self) {
         self.next_send = Duration::ZERO;
     }
+    /// Places the avatar at `position` and builds the movement packet for an instant-flight hop.
+    /// Flag 0x800 makes the state due at once and puts it under the server's separate ASAP counter.
+    pub fn blink_packet(
+        &mut self,
+        now: Duration,
+        position: [f32; 2],
+        profile: ProtocolVersion,
+    ) -> Option<Vec<u8>> {
+        self.position = position;
+        self.velocity = [0.; 2];
+        self.pending_flags |= 0x800;
+        self.force_send = true;
+        self.packet_for_profile(now, profile)
+    }
     /// 5.63 AvatarPacketSender::OnUpdate (0x1404f2600). A state waits for the next
     /// 200 ms slot unless its flags hold 0x800 (punch, build, death, respawn) or the
     /// idle check forced it. An unchanged state is sent once more, reliably, and then

@@ -221,6 +221,34 @@ impl Flight {
     }
 }
 
+/// Most route blocks one instant-flight packet hops over.
+const BLINK_BLOCKS: usize = 9;
+/// Farthest one blink hop moves from the last packet position. The server accepts a step up to
+/// 300 px away; one pixel is kept back for packet position rounding.
+const BLINK_HOP: f32 = 299.;
+
+/// Cuts a flight route into instant-flight hops in order: at most nine path points per packet,
+/// each within the server's movement distance of the previous hop (or `start`).
+pub fn blink_hops(start: [f32; 2], path: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut hops = Vec::new();
+    let mut previous = start;
+    let mut i = 0;
+    while i < path.len() {
+        let mut last = i;
+        for j in i..(i + BLINK_BLOCKS).min(path.len()) {
+            let distance = (path[j][0] - previous[0]).hypot(path[j][1] - previous[1]);
+            if j > i && distance > BLINK_HOP {
+                break;
+            }
+            last = j;
+        }
+        previous = path[last];
+        hops.push(previous);
+        i = last + 1;
+    }
+    hops
+}
+
 /// One walking or jumping move, as key timings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Move {
@@ -478,6 +506,24 @@ mod tests {
         let route = fly_route(&terrain, place([3, 5], player.size), [3, 9], true).unwrap();
         let tiles: Vec<_> = route.iter().map(|p| key(*p, player.size)).collect();
         assert_eq!(tiles, [[3, 6], [3, 7], [3, 8], [3, 9]]);
+    }
+
+    #[test]
+    fn blink_hops_keep_chunks_of_nine_within_the_server_step() {
+        let straight: Vec<[f32; 2]> = (1..=20).map(|i| [i as f32 * 32., 0.]).collect();
+        let hops = blink_hops([0., 0.], &straight);
+        assert_eq!(hops, vec![[9. * 32., 0.], [18. * 32., 0.], [20. * 32., 0.]]);
+        let diagonal: Vec<[f32; 2]> = (1..=12).map(|i| [i as f32 * 32., i as f32 * 32.]).collect();
+        let hops = blink_hops([0., 0.], &diagonal);
+        assert_eq!(hops.len(), 2, "each diagonal block is about 45 px");
+        let mut previous = [0., 0.];
+        for hop in &hops {
+            assert!((hop[0] - previous[0]).hypot(hop[1] - previous[1]) <= BLINK_HOP);
+            previous = *hop;
+        }
+        assert_eq!(hops.last(), diagonal.last());
+        assert_eq!(blink_hops([0., 0.], &straight[..3]), vec![[3. * 32., 0.]]);
+        assert!(blink_hops([0., 0.], &[]).is_empty());
     }
 
     #[test]
