@@ -8,6 +8,7 @@ mod balloon_warz;
 mod battle;
 mod benchmark;
 mod gpu;
+mod gpu_sheets;
 mod gpu_headless;
 mod gpu_list;
 mod gpu_present;
