@@ -149,6 +149,15 @@ fn play(options: &Options, client: Client, canvas: Canvas, check: MenuCheck) -> 
         )
         // Closing the window emits AppExit in PostUpdate of the final frame.
         .add_systems(Last, saving::persist);
+    // After the default plugins, which the editor's renderer builds on.
+    #[cfg(feature = "lua")]
+    app.add_plugins(crate::mod_menu::lua::editor_view::plugin).add_systems(
+        Update,
+        mods_input::editor_input
+            .before(mods_input::mod_menu_input)
+            .before(input::input)
+            .before(movement::move_players),
+    );
     #[cfg(target_os = "linux")]
     app.add_systems(Update, draw::unlock_hidden_frames);
     app.run();

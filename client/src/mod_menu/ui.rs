@@ -146,6 +146,8 @@ pub enum Cmd {
     #[cfg(feature = "lua")]
     LuaNew,
     #[cfg(feature = "lua")]
+    LuaEditor,
+    #[cfg(feature = "lua")]
     LuaFolder,
     #[cfg(feature = "lua")]
     LuaClear,

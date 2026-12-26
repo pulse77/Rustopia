@@ -352,7 +352,7 @@ Everything here applies immediately, on private servers and on live servers alik
 
 The Lua tab of the F1 menu runs Luau scripts from
 `%LOCALAPPDATA%\GrowtopiaRewrite\scripts`. Scripts work on private and live servers
-alike. See [LUA.md](LUA.md) for the API, the examples, the limits and the gaps.
+alike, and the tab has a code editor. See [LUA.md](LUA.md) for the editor, the API, the examples, the limits and the gaps.
 
 The cargo feature `lua` is on by default and builds the Luau VM from source, so it needs a
 C++ compiler. The iPhone build leaves it out.

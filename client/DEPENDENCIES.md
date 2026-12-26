@@ -10,6 +10,9 @@ upstream license texts when distributing source or binary packages.
 linked into the Windows executable. It comes from the Microsoft.Web.WebView2
 SDK and carries that package's own license, not the crate's MIT license.
 
+`epaint_default_fonts` bundles the fonts of the Lua code editor, under the OFL and the
+Ubuntu Font Licence; their texts ship in that crate.
+
 | Package | Version | Declared license | Upstream |
 |---|---|---|---|
 | ab_glyph | 0.2.32 | Apache-2.0 | [source](https://github.com/alexheretic/ab-glyph) |
@@ -30,6 +33,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | android_log-sys | 0.3.2 | MIT OR Apache-2.0 | [source](https://github.com/rust-mobile/android_log-sys-rs) |
 | android_system_properties | 0.1.6 | MIT OR Apache-2.0 | [source](https://github.com/nical/android_system_properties) |
 | approx | 0.5.1 | Apache-2.0 | [source](https://github.com/brendanzab/approx) |
+| arboard | 3.7.0 | MIT OR Apache-2.0 | [source](https://github.com/1Password/arboard) |
 | arrayref | 0.3.9 | BSD-2-Clause | [source](https://github.com/droundy/arrayref) |
 | arrayvec | 0.7.8 | MIT OR Apache-2.0 | [source](https://github.com/bluss/arrayvec) |
 | as-raw-xcb-connection | 1.0.1 | MIT OR Apache-2.0 | [source](https://github.com/psychon/as-raw-xcb-connection) |
@@ -70,6 +74,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | bevy_diagnostic | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_ecs | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_ecs_macros | 0.18.1 | MIT OR Apache-2.0 | — |
+| bevy_egui | 0.39.1 | MIT | [source](https://github.com/vladbat00/bevy_egui) |
 | bevy_encase_derive | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_feathers | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_gilrs | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
@@ -143,6 +148,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | cfg_aliases | 0.2.2 | MIT | [source](https://github.com/katharostech/cfg_aliases) |
 | cipher | 0.4.4 | MIT OR Apache-2.0 | [source](https://github.com/RustCrypto/traits) |
 | clang-sys | 1.9.1 | Apache-2.0 | [source](https://github.com/KyleMayes/clang-sys) |
+| clipboard-win | 5.5.1 | BSL-1.0 | [source](https://github.com/DoumanAsh/clipboard-win) |
 | codespan-reporting | 0.12.0 | Apache-2.0 | [source](https://github.com/brendanzab/codespan) |
 | combine | 4.6.8 | MIT | [source](https://github.com/Marwes/combine) |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/concurrent-queue) |
@@ -191,20 +197,28 @@ SDK and carries that package's own license, not the crate's MIT license.
 | downcast-rs | 1.2.1 | MIT/Apache-2.0 | [source](https://github.com/marcianx/downcast-rs) |
 | downcast-rs | 2.0.2 | MIT OR Apache-2.0 | [source](https://github.com/marcianx/downcast-rs) |
 | dpi | 0.1.2 | Apache-2.0 AND MIT | [source](https://github.com/rust-windowing/winit) |
+| ecolor | 0.33.3 | MIT OR Apache-2.0 | [source](https://github.com/emilk/egui) |
+| egui | 0.33.3 | MIT OR Apache-2.0 | [source](https://github.com/emilk/egui) |
+| egui_code_editor | 0.2.21 | MIT | [source](https://github.com/p4ymak/egui_code_editor) |
 | either | 1.19.0 | MIT OR Apache-2.0 | [source](https://github.com/rayon-rs/either) |
+| emath | 0.33.3 | MIT OR Apache-2.0 | [source](https://github.com/emilk/egui/tree/main/crates/emath) |
 | encase | 0.12.1 | MIT-0 | [source](https://github.com/teoxoy/encase) |
 | encase_derive | 0.12.1 | MIT-0 | [source](https://github.com/teoxoy/encase) |
 | encase_derive_impl | 0.12.1 | MIT-0 | [source](https://github.com/teoxoy/encase) |
 | endi | 1.1.1 | MIT | [source](https://github.com/zeenix/endi) |
 | enumflags2 | 0.7.12 | MIT OR Apache-2.0 | [source](https://github.com/meithecatte/enumflags2) |
 | enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 | [source](https://github.com/meithecatte/enumflags2) |
+| epaint | 0.33.3 | MIT OR Apache-2.0 | [source](https://github.com/emilk/egui/tree/main/crates/epaint) |
+| epaint_default_fonts | 0.33.3 | (MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0 | [source](https://github.com/emilk/egui/tree/main/crates/epaint_default_fonts) |
 | equivalent | 1.0.2 | Apache-2.0 OR MIT | [source](https://github.com/indexmap-rs/equivalent) |
 | erased-serde | 0.4.10 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/erased-serde) |
 | errno | 0.3.14 | MIT OR Apache-2.0 | [source](https://github.com/lambda-fairy/rust-errno) |
+| error-code | 3.4.0 | BSL-1.0 | [source](https://github.com/DoumanAsh/error-code) |
 | euclid | 0.22.14 | MIT OR Apache-2.0 | [source](https://github.com/servo/euclid) |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/event-listener) |
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/event-listener-strategy) |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/fastrand) |
+| fax | 0.2.7 | MIT | [source](https://github.com/pdf-rs/fax) |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | [source](https://github.com/image-rs/fdeflate) |
 | field-offset | 0.3.7 | MIT OR Apache-2.0 | [source](https://github.com/Diggsey/rust-field-offset) |
 | find-msvc-tools | 0.1.14 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/cc-rs) |
@@ -364,6 +378,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 | [source](https://github.com/rust-mobile/ndk) |
 | nix | 0.29.0 | MIT | [source](https://github.com/nix-rust/nix) |
 | nix | 0.31.3 | MIT | [source](https://github.com/nix-rust/nix) |
+| nohash-hasher | 0.2.0 | Apache-2.0 OR MIT | [source](https://github.com/paritytech/nohash-hasher) |
 | nom | 7.1.3 | MIT | [source](https://github.com/Geal/nom) |
 | nonmax | 0.5.5 | MIT OR Apache-2.0 | [source](https://github.com/LPGhatguy/nonmax) |
 | ntapi | 0.4.3 | Apache-2.0 OR MIT | [source](https://github.com/MSxDOS/ntapi) |
@@ -383,15 +398,19 @@ SDK and carries that package's own license, not the crate's MIT license.
 | objc2 | 0.5.3 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2 | 0.6.5 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-app-kit | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
+| objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-cloud-kit | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-contacts | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-core-data | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/madsmtm/objc2) |
+| objc2-core-graphics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-core-image | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-core-location | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-encode | 4.1.0 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-foundation | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
+| objc2-foundation | 0.3.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-io-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/madsmtm/objc2) |
+| objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-link-presentation | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-metal | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | objc2-quartz-core | 0.2.2 | MIT | [source](https://github.com/madsmtm/objc2) |
@@ -443,6 +462,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/proc-macro2) |
 | profiling | 1.0.18 | MIT OR Apache-2.0 | [source](https://github.com/aclysma/profiling) |
 | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | [source](https://github.com/awxkee/pxfm) |
+| quick-error | 2.0.1 | MIT/Apache-2.0 | [source](http://github.com/tailhook/quick-error) |
 | quick-xml | 0.41.0 | MIT | [source](https://github.com/tafia/quick-xml) |
 | quote | 1.0.47 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/quote) |
 | r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | [source](https://github.com/r-efi/r-efi) |
@@ -480,6 +500,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | [source](https://github.com/rustls/pki-types) |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/rustversion) |
 | rusty_enet | 0.4.0 | MIT | [source](https://github.com/jabuwu/rusty_enet) |
+| ruzstd | 0.8.3 | MIT | [source](https://github.com/KillingSpark/zstd-rs) |
 | same-file | 1.0.6 | Unlicense/MIT | [source](https://github.com/BurntSushi/same-file) |
 | schannel | 0.1.29 | MIT | [source](https://github.com/steffengy/schannel-rs) |
 | scoped-tls | 1.0.1 | MIT/Apache-2.0 | [source](https://github.com/alexcrichton/scoped-tls) |
@@ -543,6 +564,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/thiserror) |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/thiserror) |
 | thread_local | 1.1.10 | MIT OR Apache-2.0 | [source](https://github.com/Amanieu/thread_local-rs) |
+| tiff | 0.11.3 | MIT | [source](https://github.com/image-rs/image-tiff) |
 | tiny-skia | 0.11.4 | BSD-3-Clause | [source](https://github.com/RazrFalcon/tiny-skia) |
 | tiny-skia-path | 0.11.4 | BSD-3-Clause | [source](https://github.com/RazrFalcon/tiny-skia/tree/master/path) |
 | tinystr | 0.8.4 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
@@ -571,6 +593,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | tracing-wasm | 0.2.1 | MIT OR Apache-2.0 | [source](https://github.com/storyai/tracing-wasm) |
 | try-lock | 0.2.5 | MIT | [source](https://github.com/seanmonstar/try-lock) |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | [source](https://github.com/harfbuzz/ttf-parser) |
+| twox-hash | 2.1.5 | MIT | [source](https://github.com/shepmaster/twox-hash) |
 | typeid | 1.0.3 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/typeid) |
 | typenum | 1.20.1 | MIT OR Apache-2.0 | [source](https://github.com/paholg/typenum) |
 | typewit | 1.15.2 | Zlib | [source](https://github.com/rodrimati1992/typewit/) |
@@ -616,6 +639,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | webview2-com | 0.39.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
 | webview2-com-macros | 0.8.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
 | webview2-com-sys | 0.39.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
+| weezl | 0.1.12 | MIT OR Apache-2.0 | [source](https://github.com/image-rs/weezl) |
 | wgpu | 27.0.1 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |
 | wgpu-core | 27.0.3 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |
 | wgpu-core-deps-apple | 27.0.0 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |

@@ -235,3 +235,77 @@ fn scripts_load_run_and_reload_from_the_folder() {
     scripts.frame(&mut host, line("x * 2"), &[], 9.);
     assert_eq!(lines(&scripts.log).last().unwrap(), "[console] 10");
 }
+
+#[test]
+fn script_names_stay_in_the_folder() {
+    let mut scripts = Scripts::new(root("names"));
+    for bad in ["", ".luau", "../out", "a/b", "a\\b", "c:x", ".hidden", "types.d.luau"] {
+        assert!(scripts.create(bad).is_err(), "{bad}");
+    }
+    assert!(scripts.read("../secret.lua").is_err());
+    assert!(scripts.read("notes.txt").is_err());
+    assert_eq!(scripts.create(" farm ").unwrap(), "farm.luau");
+    assert_eq!(scripts.create("old.lua").unwrap(), "old.lua");
+    assert_eq!(scripts.create("farm").unwrap_err(), "farm.luau already exists");
+}
+
+#[test]
+fn the_editor_keeps_unsaved_text_until_told() {
+    let dir = root("editor");
+    std::fs::write(dir.join("a.luau"), "one").unwrap();
+    std::fs::write(dir.join("b.luau"), "two").unwrap();
+    let mut scripts = Scripts::new(dir.clone());
+    let mut editor = editor::Editor::default();
+    let text = |editor: &editor::Editor| editor.doc.as_ref().unwrap().text.clone();
+    editor.request("a.luau".into());
+    editor.update(&scripts, 0.);
+
+    // A change on disk is taken over while nothing is unsaved.
+    std::fs::write(dir.join("a.luau"), "outside").unwrap();
+    editor.update(&scripts, 1.);
+    assert_eq!(text(&editor), "outside");
+
+    // Another script waits for an answer.
+    editor.doc.as_mut().unwrap().text = "mine".into();
+    editor.request("b.luau".into());
+    editor.update(&scripts, 2.);
+    assert_eq!((editor.waiting(), text(&editor).as_str()), (Some("b.luau"), "mine"));
+    editor.cancel();
+    assert_eq!(editor.waiting(), None);
+
+    // A change on disk then asks, and keeping ours overwrites it at the next save.
+    std::fs::write(dir.join("a.luau"), "theirs").unwrap();
+    editor.update(&scripts, 3.);
+    assert!(editor.doc.as_ref().unwrap().conflict);
+    editor.keep_mine(&scripts);
+    assert!(editor.save(&mut scripts, false));
+    assert_eq!(std::fs::read_to_string(dir.join("a.luau")).unwrap(), "mine");
+    assert!(!editor.doc.as_ref().unwrap().dirty());
+    assert!(!dir.join("a.luau.tmp").exists());
+
+    editor.doc.as_mut().unwrap().text = "dropped".into();
+    editor.request("b.luau".into());
+    editor.discard();
+    editor.update(&scripts, 4.);
+    assert_eq!(text(&editor), "two");
+
+    assert_eq!(editor.delete(&mut scripts).as_deref(), Some("b.luau"));
+    assert!(editor.doc.is_none() && !dir.join("b.luau").exists());
+}
+
+#[test]
+fn saving_to_run_starts_a_running_script_once() {
+    let dir = root("save-run");
+    std::fs::write(dir.join("mine.luau"), "print(1) wait(100)").unwrap();
+    let mut scripts = Scripts::new(dir);
+    let mut host = FakeHost::default();
+    let run = || Input { requests: vec![Request::Run("mine.luau".into())], ..Default::default() };
+    scripts.frame(&mut host, run(), &[], 0.);
+    // A newer time than the first run's, whatever the filesystem's resolution.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    scripts.save("mine.luau", "print(2) wait(100)", true).unwrap();
+    scripts.frame(&mut host, run(), &[], 2.);
+    scripts.frame(&mut host, Input::default(), &[], 4.);
+    let printed: Vec<String> = lines(&scripts.log).into_iter().filter(|l| l.ends_with('2')).collect();
+    assert_eq!(printed, ["[mine.luau] 2"]);
+}

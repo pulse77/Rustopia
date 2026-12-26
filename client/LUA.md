@@ -2,14 +2,29 @@
 
 The F1 menu's **Lua** tab runs [Luau](https://luau.org) scripts that control the client.
 
+## The editor
+
+"Edit", "New script" and "Editor" in the Lua tab open a code editor over the game. It lists the
+scripts folder, highlights Luau, and shows the open script's log lines under the code.
+
+- **Save** is Ctrl+S. As with any change on disk, a running script restarts.
+- **Run** is Ctrl+Enter; it saves first.
+- **Revert** drops unsaved changes. Opening another script asks what to do with them, and
+  closing the editor or the menu keeps them until the client exits.
+- A file changed outside the editor is reloaded, unless you have unsaved changes: then it asks.
+
+While the editor has the keyboard or the pointer, the game and the menu get neither, apart
+from F1 to F12. It has no autocomplete, find or tabs.
+
 ## Writing and running scripts
 
 Scripts are plain `.luau` or `.lua` files in `%LOCALAPPDATA%\GrowtopiaRewrite\scripts`.
 
-1. Press **New script**, or copy a file into the folder (**Open folder** shows it). Share
-   a script by sharing its file.
-2. Press **Edit**. The script opens in the program Windows uses for that file type.
-3. Save it there. A running script restarts on its own; otherwise press **Run**.
+1. Press **New script** and name it, or copy a file into the folder (**Open folder** shows
+   it on Windows). Share a script by sharing its file.
+2. Press **Edit** to open it in the editor. On Windows, **Open externally** there hands it to
+   your own program.
+3. Press **Run**, or save it elsewhere: a running script restarts on its own.
 
 **Auto** starts a script together with the client. The **Console** runs one line and keeps
 its variables, so `x = 5` and then `x * 2` prints 10. Errors show in the log in red.
