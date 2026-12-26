@@ -23,7 +23,8 @@
 //!
 //! This client has neither the location service nor the consent service, so
 //! state 1 takes the native failure path and state 4 completes at once, leading
-//! to this client's login page.
+//! to this client's login page. It has no legal screen either, so accepting the
+//! age also sets `LegalShown`, or the age would be asked for on every Play.
 use crate::save::Save;
 
 /// What the title flow shows next.
@@ -84,6 +85,7 @@ impl Prelogin {
         }
         save.set("player_age", 9, age.min(MAX_AGE).to_le_bytes().to_vec());
         save.set("AgeRequested", 9, 1i32.to_le_bytes().to_vec());
+        save.set("LegalShown", 9, 1i32.to_le_bytes().to_vec());
         self.state = 4;
         true
     }
@@ -157,6 +159,8 @@ mod tests {
         assert_eq!(save.signed("player_age"), Some(MAX_AGE));
         assert_eq!(save.signed("AgeRequested"), Some(1));
         assert_eq!(flow.advance(&save), Step::Login);
+        // The next Play goes straight to login.
+        assert_eq!(Prelogin::start(&mut save).advance(&save), Step::Login);
     }
 
     #[test]
