@@ -1431,7 +1431,9 @@ impl ModMenu {
     /// Sends an instant flight and logs its hops.
     fn send_blink(connection: &mut Connection, blink: Blink) {
         Self::log_hops(connection, blink.start, blink.size, &blink.hops);
-        connection.send_raw_many(blink.packets, false);
+        // Reliable: ENet itself drops some unreliable packets when the ping rises, and one missing
+        // hop leaves the next one too far away.
+        connection.send_raw_many(blink.packets, true);
     }
 
     fn log_hops(connection: &mut Connection, mut from: [f32; 2], size: [f32; 2], hops: &[[f32; 2]]) {

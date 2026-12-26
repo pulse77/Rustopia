@@ -192,7 +192,7 @@ impl ModMenu {
         Self::log_hops(connection, wish.start, size, &trip.there);
         connection.session.note(format_args!("grab tile={tile:?} pickups={}", drops.len()));
         Self::log_hops(connection, landing, size, trip.back.as_deref().unwrap_or_default());
-        connection.send_raw_many(back, false);
+        connection.send_raw_many(back, true);
         let returned = trip.back.is_some();
         self.say(if returned { "Grabbed and came back." } else { "Grabbed; there is no way back." });
         Ok((drops.len(), returned))

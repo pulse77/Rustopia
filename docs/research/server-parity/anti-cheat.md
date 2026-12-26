@@ -66,6 +66,13 @@ runs exactly through the corner, so rounding decides; the client counts such a l
 With these rules an instant flight of 55 hops (about 1,000 blocks on foot), sent in one burst, was
 let through completely.
 
+Two later bursts of 45 and 34 unreliable hops stopped halfway, at hops accepted in other flights.
+The server sent 32 and 5 corrections where 34 and 6 hops were left, so some hops never arrived. The
+counts fit ENet's own throttle on the sending side (30 of 32: hops 12 and 44, and hop 29); this is
+inferred from the counts, not observed. Bursts are sent reliably since; that is not checked live yet.
+
+A pickup sent between the hops there and the hops back worked live (3 Big Locks collected).
+
 ## Packet counts (code for movement, config for the rest)
 
 | What | Log | Ban |

@@ -65,10 +65,11 @@ impl Session {
     }
 
     /// Picks up objects that `collectable_from` allowed from where the avatar is now. The movement
-    /// packets `hops` that bring it here go out first.
+    /// packets `hops` that bring it here go out first, reliably: without one of them the server
+    /// refuses the rest.
     pub fn collect_after(&mut self, hops: Vec<Vec<u8>>, uids: &[u32]) -> Result<(), String> {
         for hop in hops {
-            self.queue_raw(hop, false);
+            self.queue_raw(hop, true);
         }
         uids.iter().try_for_each(|&uid| self.send_pickup(uid))
     }
