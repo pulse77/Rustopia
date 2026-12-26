@@ -296,7 +296,10 @@ native replay tests run unchanged with the menu idle.
   scroll bar can be dragged. Place and size are remembered.
 - **Move:** fly (arrows/WASD, S or Down descends), noclip, extra or infinite air
   jumps, surface overrides, freecam, teleport (Shift+click), the pathfinder
-  (Ctrl+click; fly routes that jump from block to block, or simulated walk/jump routes) and per-world waypoints.
+  (Ctrl+click) and per-world waypoints. Fly routes jump from block to block. Walk routes
+  use only what the avatar can do itself: every move is tried out with the game's own
+  physics first, then played back exactly. They follow the switches that are on, such as
+  god mode or extra jumps, and end as close as possible if there is no way.
 - **Combat:** god mode ignores only the client's own contact deaths; server kills
   (OnKilled, freeze state 2) still apply. Anti-knockback can still report hurt to
   the server. Anti-bounce covers bumpers and springs/launchers separately.

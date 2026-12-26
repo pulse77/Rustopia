@@ -1,11 +1,9 @@
-//! Route planning. Fly routes are A* over tiles followed by straight-line smoothing; walk
-//! routes chain walks and jumps whose outcome is checked by running the real controller.
-use crate::avatar::{Danger, Input, Player, packet_position};
+//! Flying routes: A* over tiles. `walk` plans the walking ones.
+use crate::avatar::{Danger, packet_position};
 use crate::items::ItemDatabase;
 use crate::world::World;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
-use std::time::{Duration, Instant};
+use std::collections::BinaryHeap;
 
 /// Top-left position that centres an avatar of `size` in tile `t`, feet on the tile's floor.
 pub fn place(t: [i32; 2], size: [f32; 2]) -> [f32; 2] {
@@ -259,194 +257,10 @@ pub fn blink_hops(start: [f32; 2], path: &[[f32; 2]]) -> Option<Vec<[f32; 2]>> {
     Some(hops)
 }
 
-/// One walking or jumping move, as key timings.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Move {
-    /// -1 left, 0 none, 1 right.
-    pub dir: i8,
-    /// How long jump is held; zero means no jump.
-    pub jump: f32,
-    /// How long the direction is held.
-    pub hold: f32,
-    /// How long the move lasts until the avatar has landed.
-    pub duration: f32,
-}
-
-impl Move {
-    pub fn input(&self, t: f32, first: bool) -> Input {
-        Input {
-            left: self.dir < 0 && t < self.hold,
-            right: self.dir > 0 && t < self.hold,
-            jump: self.jump > 0. && t < self.jump,
-            jump_pressed: first && self.jump > 0.,
-        }
-    }
-    fn candidates() -> Vec<Move> {
-        let mut moves = vec![
-            Move { dir: -1, jump: 0., hold: WALK, duration: 0. },
-            Move { dir: 1, jump: 0., hold: WALK, duration: 0. },
-            Move { dir: 0, jump: 0.12, hold: 0., duration: 0. },
-            Move { dir: 0, jump: 0.7, hold: 0., duration: 0. },
-        ];
-        for dir in [-1, 1] {
-            for jump in [0.12, 0.7] {
-                for hold in [0.1, 0.22, 0.4, 3.] {
-                    moves.push(Move { dir, jump, hold, duration: 0. });
-                }
-            }
-        }
-        moves
-    }
-}
-
-/// A walk holds its direction until the avatar reaches the next tile.
-const WALK: f32 = 99.;
-const SIM_DT: f32 = 1. / 60.;
-
-/// Runs `mv` from `start` through the controller. Returns the landed state, or None when
-/// the move hurts, kills, gets stuck or never lands.
-pub fn simulate(start: &Player, mv: &mut Move, world: &World, items: &ItemDatabase) -> Option<Player> {
-    let mut p = start.clone();
-    let origin = key(p.position, p.size);
-    let walk = mv.hold == WALK;
-    let mut left_ground = false;
-    let mut t = 0.;
-    let mut flash = p.hurt_flash;
-    for frame in 0..240 {
-        let input = mv.input(t, frame == 0);
-        p.step(input, world, items, SIM_DT, Duration::ZERO).ok()?;
-        p.springs.clear();
-        p.pending_sounds.clear();
-        t += SIM_DT;
-        if p.dead || p.contact_death.is_some() || p.hurt_flash > flash {
-            return None;
-        }
-        flash = p.hurt_flash;
-        if walk {
-            if mv.hold == WALK && key(p.position, p.size) != origin {
-                mv.hold = t;
-            }
-            if mv.hold != WALK && p.grounded && p.velocity[1] >= 0. {
-                mv.duration = t;
-                return Some(p);
-            }
-        } else {
-            left_ground |= !p.grounded;
-            if left_ground && p.grounded && p.velocity[1] >= 0. {
-                mv.duration = t;
-                return (key(p.position, p.size) != origin).then_some(p);
-            }
-        }
-    }
-    None
-}
-
-struct Node {
-    key: [i32; 2],
-    player: Player,
-    g: f32,
-    parent: Option<(usize, Move)>,
-}
-
-/// Incremental A* over landing spots; call `advance` once per frame with a time budget.
-pub struct WalkPlanner {
-    target: [i32; 2],
-    nodes: Vec<Node>,
-    open: BinaryHeap<Reverse<(u32, usize)>>,
-    seen: HashMap<[i32; 2], usize>,
-    moves: Vec<Move>,
-    pub result: Option<Result<Vec<(Move, [i32; 2])>, String>>,
-    pub expanded: usize,
-}
-
-const NODE_LIMIT: usize = 4000;
-
-impl WalkPlanner {
-    pub fn new(mut start: Player, target: [i32; 2]) -> Self {
-        start.controls.fly = None;
-        start.controls.steer = None;
-        let key = key(start.position, start.size);
-        let mut planner = Self {
-            target,
-            nodes: vec![],
-            open: BinaryHeap::new(),
-            seen: HashMap::new(),
-            moves: Move::candidates(),
-            result: None,
-            expanded: 0,
-        };
-        let h = planner.heuristic(key);
-        planner.nodes.push(Node { key, player: start, g: 0., parent: None });
-        planner.seen.insert(key, 0);
-        planner.open.push(Reverse((h.to_bits(), 0)));
-        planner
-    }
-    fn heuristic(&self, k: [i32; 2]) -> f32 {
-        let dx = (k[0] - self.target[0]) as f32 * 32.;
-        let dy = (k[1] - self.target[1]) as f32 * 32.;
-        dx.hypot(dy) / 450.
-    }
-    fn path_to(&self, mut at: usize) -> Vec<(Move, [i32; 2])> {
-        let mut path = Vec::new();
-        while let Some((parent, mv)) = self.nodes[at].parent {
-            path.push((mv, self.nodes[at].key));
-            at = parent;
-        }
-        path.reverse();
-        path
-    }
-    fn closest(&self) -> usize {
-        (0..self.nodes.len())
-            .min_by(|a, b| {
-                self.heuristic(self.nodes[*a].key).total_cmp(&self.heuristic(self.nodes[*b].key))
-            })
-            .unwrap_or(0)
-    }
-    pub fn advance(&mut self, world: &World, items: &ItemDatabase, budget: Duration) {
-        if self.result.is_some() {
-            return;
-        }
-        let deadline = Instant::now() + budget;
-        while Instant::now() < deadline {
-            let Some(Reverse((_, current))) = self.open.pop() else {
-                self.finish_partial("No walking route found.");
-                return;
-            };
-            if self.nodes[current].key == self.target {
-                self.result = Some(Ok(self.path_to(current)));
-                return;
-            }
-            self.expanded += 1;
-            if self.nodes.len() >= NODE_LIMIT {
-                self.finish_partial("Search limit reached.");
-                return;
-            }
-            for mut mv in self.moves.clone() {
-                let Some(landed) = simulate(&self.nodes[current].player, &mut mv, world, items) else {
-                    continue;
-                };
-                let k = key(landed.position, landed.size);
-                let g = self.nodes[current].g + mv.duration;
-                match self.seen.get(&k) {
-                    Some(&i) if self.nodes[i].g <= g => continue,
-                    _ => {}
-                }
-                let i = self.nodes.len();
-                self.nodes.push(Node { key: k, player: landed, g, parent: Some((current, mv)) });
-                self.seen.insert(k, i);
-                self.open.push(Reverse(((g + self.heuristic(k)).to_bits(), i)));
-            }
-        }
-    }
-    fn finish_partial(&mut self, reason: &str) {
-        let best = self.closest();
-        self.result = Some(if best == 0 { Err(reason.into()) } else { Ok(self.path_to(best)) });
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::avatar::Player;
 
     /// A 20x10 world of air over a floor of item 1 (solid) in row 8.
     fn scene() -> (World, ItemDatabase, Player) {
@@ -562,32 +376,5 @@ mod tests {
         assert_eq!(flight.tick(10.26, 0.2, b, |_| true), Hop::Arrived);
         flight.follow(b, vec![a]);
         assert_eq!(flight.tick(10.3, 0.2, b, |_| true), Hop::Wait);
-    }
-
-    #[test]
-    fn walk_planner_reaches_a_tile_along_the_floor_and_up_a_step() {
-        let (mut world, items, mut player) = scene();
-        let w = world.width as i32;
-        let floor = (0..world.height as i32)
-            .find(|y| world.tiles[(y * w + 6) as usize].foreground != 0)
-            .unwrap();
-        let block = world.tiles[(floor * w + 6) as usize].foreground;
-        // One-tile step at x = 10.
-        for x in 10..14 {
-            world.tiles[((floor - 1) * w + x) as usize].foreground = block;
-        }
-        player.position = place([5, floor - 1], player.size);
-        player.velocity = [0.; 2];
-        player.grounded = true;
-        let mut planner = WalkPlanner::new(player, [12, floor - 2]);
-        for _ in 0..200 {
-            planner.advance(&world, &items, Duration::from_millis(50));
-            if planner.result.is_some() {
-                break;
-            }
-        }
-        let path = planner.result.unwrap().unwrap();
-        assert_eq!(path.last().unwrap().1, [12, floor - 2]);
-        assert!(path.iter().any(|(mv, _)| mv.jump > 0.), "the step needs a jump");
     }
 }

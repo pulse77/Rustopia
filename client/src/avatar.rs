@@ -8,6 +8,9 @@ use std::{collections::BTreeMap, time::Duration};
 pub(crate) mod swimming;
 #[path = "avatar_controls.rs"]
 pub mod controls;
+#[path = "avatar_rehearsal.rs"]
+#[cfg_attr(not(feature = "mod-menu"), allow(dead_code))]
+pub mod rehearsal;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Input {
@@ -15,6 +18,13 @@ pub struct Input {
     pub right: bool,
     pub jump: bool,
     pub jump_pressed: bool,
+}
+/// A planned stretch of movement. Each input is held for one update of `dt` seconds, whatever
+/// the frame rate, so the avatar ends up exactly where the plan says.
+#[derive(Clone, Debug, Default)]
+pub struct Script {
+    pub dt: f32,
+    pub inputs: Vec<Input>,
 }
 /// Where a dungeon puts an avatar.
 #[derive(Clone, Copy, Debug)]
@@ -217,6 +227,10 @@ pub struct Player {
     previous_packet: Vec<u8>,
     server_position: Option<[f32; 2]>,
     placements: u32,
+    /// Set on a copy that only tries moves out: no looks and no sounds.
+    rehearsal: Option<rehearsal::Surroundings>,
+    /// Updates to run in the next `step` instead of one with the keys.
+    pub script: Option<Script>,
     force_send: bool,
     idle_repeated: bool,
     idle_next: Duration,
@@ -615,6 +629,8 @@ impl Player {
             previous_packet: Vec::new(),
             server_position: None,
             placements: 0,
+            rehearsal: None,
+            script: None,
             force_send: true,
             idle_repeated: false,
             idle_next: Duration::ZERO,
@@ -666,13 +682,16 @@ impl Player {
         Ok(())
     }
     pub fn sound(&mut self, name: impl Into<std::borrow::Cow<'static, str>>) {
-        if self.pending_sounds.len() < 16 {
+        if self.pending_sounds.len() < 16 && self.rehearsal.is_none() {
             self.pending_sounds.push_back(name.into());
         }
     }
     /// 5.63 `NetAvatar::OnJump` 0x14050e240 picks a sound for every accepted jump,
     /// local or remote (remote jumps arrive as movement bit 0x80, 0x140522b17).
     pub fn jump_sound(&mut self, items: &ItemDatabase, wet: bool) {
+        if self.rehearsal.is_some() {
+            return;
+        }
         let jumper = crate::sound::Jumper {
             shown: &self.clothing,
             worn: &self.clothing,
@@ -1166,6 +1185,12 @@ impl Player {
         dt: f32,
         now: Duration,
     ) -> Result<(), String> {
+        if let Some(script) = self.script.take().filter(|_| self.local && !self.dead) {
+            for input in script.inputs {
+                self.step(input, world, items, script.dt, now)?;
+            }
+            return Ok(());
+        }
         self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
         self.pose.clock = now.as_millis() as u64;
         if self.dead && !self.local {
@@ -1278,7 +1303,8 @@ impl Player {
             };
             let dt = dt / steps as f32;
             self.jump_held = input.jump;
-            let jammed = crate::jammers::antigravity_on(world);
+            let known = self.rehearsal;
+            let jammed = known.map_or_else(|| crate::jammers::antigravity_on(world), |k| k.antigravity);
             let mars = crate::world_view::active_weather(world) == 7;
             // Face 4260 or feet 9420 keep the avatar running (5.63 1405319f0, 5.43
             // NetControllerLocal.c:190-215).
@@ -1525,7 +1551,7 @@ impl Player {
                 let over_door = center
                     .and_then(|t| items.records.get(t.foreground as usize))
                     .is_some_and(|i| matches!(i.action, 13 | 27));
-                if !over_door {
+                if !over_door && known.is_none_or(|k| k.wells) {
                     let (force, near) = gravity_well_pull(world, items, self.center(), self.velocity[1]);
                     pull = force;
                     if near {
@@ -1769,6 +1795,9 @@ impl Player {
         Ok(())
     }
     fn animate(&mut self, grounded: bool, dt: f32) {
+        if self.rehearsal.is_some() {
+            return;
+        }
         self.pose.left = self.facing_left;
         let [vx, vy] = if self.dead { [0.; 2] } else { self.velocity };
         if grounded {
@@ -3350,6 +3379,10 @@ struct DoubleTap {
 }
 
 impl DoubleTap {
+    /// A tap was made that the next one can turn into a dash, or a dash is on.
+    fn busy(&self) -> bool {
+        self.key_tap || self.tick.is_some()
+    }
     fn process(&mut self, enabled: bool, key: u8, down: bool, dt: f32, clock: u64) {
         if !enabled {
             *self = Self::default();

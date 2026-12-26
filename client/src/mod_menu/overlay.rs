@@ -13,7 +13,8 @@ const SMALL: f32 = 13.;
 /// Everything the overlays may draw besides the world itself.
 pub struct Marks<'a> {
     pub route: &'a [[f32; 2]],
-    pub walk: &'a [[i32; 2]],
+    /// Where the avatar will be after each update of its walk.
+    pub walk: &'a [[f32; 2]],
     pub target: Option<[i32; 2]>,
     pub corrections: &'a [crate::network::diagnostics::Correction],
     pub found: &'a [[i32; 2]],
@@ -163,9 +164,17 @@ pub fn draw(
             c.rect(Rect { x: s[0] - 3., y: s[1] - 3., w: 6., h: 6. }, ACCENT);
             previous = Some(centre);
         }
-        for t in marks.walk {
-            let r = tile_rect(&camera, t[0], t[1]);
-            c.outline(Rect { x: r.x + r.w * 0.3, y: r.y + r.h * 0.3, w: r.w * 0.4, h: r.h * 0.4 }, ON, 2.);
+        let [width, height] = [c.width as f32, c.height as f32];
+        let mut last: Option<[f32; 2]> = None;
+        for at in marks.walk.iter().step_by(4).chain(marks.walk.last()) {
+            let s = camera.project([at[0] + half[0], at[1] + half[1]]);
+            if let Some(from) = last {
+                let seen = |i: usize, end: f32| from[i].max(s[i]) >= 0. && from[i].min(s[i]) <= end;
+                if seen(0, width) && seen(1, height) {
+                    line(c, from, s, ON, 2.);
+                }
+            }
+            last = Some(s);
         }
         if let Some(t) = marks.target {
             c.outline(tile_rect(&camera, t[0], t[1]), [90, 200, 255, 255], 2.);

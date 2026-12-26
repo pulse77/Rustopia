@@ -201,6 +201,13 @@ pub fn spring(
     false
 }
 
+/// Whether tile `index` kills an avatar that stays in it for about a second.
+#[cfg_attr(not(feature = "mod-menu"), allow(dead_code))]
+pub fn kills_in_time(world: &World, index: usize) -> bool {
+    let above = index.checked_sub(world.width as usize).map(|i| world.tiles[i].foreground);
+    above == Some(MURDER_HOLE) || cycle(world.tiles[index].foreground).is_some_and(|cycle| !cycle.lethal.is_empty())
+}
+
 /// Run after movement, before the avatar reports contact death and movement.
 pub fn process_center_tile(
     world: &mut World,
