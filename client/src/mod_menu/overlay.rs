@@ -21,6 +21,8 @@ pub struct Marks<'a> {
     pub area: Option<[i32; 4]>,
     pub ghost: Option<([f32; 2], f32)>,
     pub waypoints: &'a [super::settings::Waypoint],
+    /// The drops a click would grab.
+    pub grab: Option<super::grab::Hover>,
 }
 
 pub fn line(c: &mut Canvas, a: [f32; 2], b: [f32; 2], color: [u8; 4], width: f32) {
@@ -51,6 +53,46 @@ fn visible_tiles(world: &World, camera: &Camera, size: [f32; 2]) -> (i32, i32, i
     let x1 = (((camera.origin[0] + size[0] / camera.zoom) / 32.).ceil() as i32).min(world.width as i32);
     let y1 = (((camera.origin[1] + size[1] / camera.zoom) / 32.).ceil() as i32).min(world.height as i32);
     (x0, y0, x1, y1)
+}
+
+/// A pulsing border around the drops a click would grab, in the colour of what would happen.
+fn grab(
+    c: &mut Canvas,
+    res: &Resources,
+    world: &World,
+    items: &ItemDatabase,
+    camera: &Camera,
+    now: Duration,
+    hover: super::grab::Hover,
+) {
+    use super::grab::Outlook;
+    let (color, note) = match hover.outlook {
+        Outlook::Planning => (TEXT, "planning..."),
+        Outlook::Returns => (ON, "click to grab"),
+        Outlook::Stays => (WARN, "click to grab, no way back"),
+        Outlook::NoRoute => (BAD, "no route"),
+        Outlook::Refused => (BAD, "cannot pick up"),
+    };
+    let pulse = (now.as_secs_f32() * 6.).sin() * 0.5 + 0.5;
+    let mut below: Option<[f32; 2]> = None;
+    let mut names = Vec::new();
+    for object in world.objects.iter().filter(|o| o.picked_at.is_none() && o.tile() == hover.tile) {
+        let a = camera.project([object.x, object.y]);
+        let b = camera.project([object.x + 16., object.y + 16.]);
+        for (gap, alpha) in [(2., 255.), (4. + pulse * 2., 150.), (6. + pulse * 4., 70.)] {
+            let r = Rect { x: a[0] - gap, y: a[1] - gap, w: b[0] - a[0] + gap * 2., h: b[1] - a[1] + gap * 2. };
+            c.outline(r, [color[0], color[1], color[2], alpha as u8], 2.);
+        }
+        names.push(format!("{} x{}", item_name(items, object.item), object.amount));
+        let at = below.get_or_insert([a[0], b[1]]);
+        *at = [at[0].min(a[0]), at[1].max(b[1])];
+    }
+    if let Some([x, y]) = below {
+        names.push(note.into());
+        for (i, text) in names.iter().enumerate() {
+            label(c, res, text, [x, y + 12. + i as f32 * 14.], color);
+        }
+    }
 }
 
 pub fn item_name(items: &ItemDatabase, id: u16) -> String {
@@ -214,6 +256,9 @@ pub fn draw(
                 [255, 210, 120, 255],
             );
         }
+    }
+    if let Some(hover) = marks.grab {
+        grab(c, res, world, items, &camera, now, hover);
     }
     if settings.on(Flag::PlayerInfo) {
         for p in players.actors.values() {

@@ -36,46 +36,48 @@ impl Session {
         Ok(can)
     }
 
-    /// Which of the objects the avatar could pick up if it were at `position`.
-    pub fn collectable_from(&mut self, position: [f32; 2], uids: &[u32]) -> Result<Vec<u32>, String> {
+    /// Runs `f` as if the avatar were at `position`.
+    fn as_if_at<T>(&mut self, position: [f32; 2], f: impl FnOnce(&mut Self) -> T) -> Result<T, String> {
         let player = self.avatars.local_mut().ok_or("no local avatar")?;
         let actual = std::mem::replace(&mut player.position, position);
-        let checked: Result<Vec<_>, String> = uids.iter().map(|&uid| Ok((uid, self.can_collect(uid)?))).collect();
+        let result = f(self);
         if let Some(player) = self.avatars.local_mut() {
             player.position = actual;
         }
+        Ok(result)
+    }
+
+    /// Which of the objects the avatar could pick up if it were at `position`.
+    pub fn collectable_from(&mut self, position: [f32; 2], uids: &[u32]) -> Result<Vec<u32>, String> {
+        let checked: Result<Vec<_>, String> =
+            self.as_if_at(position, |s| uids.iter().map(|&uid| Ok((uid, s.can_collect(uid)?))).collect())?;
         Ok(checked?.into_iter().filter(|(_, can)| *can).map(|(uid, _)| uid).collect())
     }
 
+    /// Whether the avatar could pick up any of the objects at `position`. Shows and changes nothing.
+    pub fn could_collect(&mut self, position: [f32; 2], uids: &[u32]) -> bool {
+        self.as_if_at(position, |s| {
+            uids.iter().any(|&uid| {
+                matches!(s.may_collect(uid), Ok(Some((item, _))) if s.items.as_deref().is_some_and(|items| s.inventory.can_fit(item, items)))
+            })
+        })
+        .unwrap_or(false)
+    }
+
     /// Picks up objects that `collectable_from` allowed from where the avatar is now. The movement
-    /// packets `hops` that bring it here go out first.
+    /// packets `hops` that bring it here go out first, reliably: without one of them the server
+    /// refuses the rest.
     pub fn collect_after(&mut self, hops: Vec<Vec<u8>>, uids: &[u32]) -> Result<(), String> {
         for hop in hops {
-            self.queue_raw(hop, false);
+            self.queue_raw(hop, true);
         }
         uids.iter().try_for_each(|&uid| self.send_pickup(uid))
     }
 
     /// Whether the avatar can pick up the object now. A full backpack is not tried again at once.
     fn can_collect(&mut self, uid: u32) -> Result<bool, String> {
-        let waits = self.pickup_pending.get(&uid).is_some_and(|deadline| self.clock < *deadline);
-        if self.state != State::WorldLoaded || !self.inventory.ready || waits {
-            return Ok(false);
-        }
-        let player = self.avatars.local().ok_or("no local avatar")?;
-        if player.frozen || player.dead {
-            return Ok(false);
-        }
-        let world = self.world.as_ref().ok_or("no loaded world")?;
-        let object = world.objects.iter().find(|o| o.uid == uid).ok_or("unknown object UID")?;
+        let Some((item, tile)) = self.may_collect(uid)? else { return Ok(false) };
         let items = self.items.as_deref().ok_or("pickup needs metadata")?;
-        // Ordinary noncolliding object-center path; display-box behavior remains pending.
-        let center = [object.x + 8., object.y + 8.];
-        let tile = center.map(|v| (v / 32.) as i32);
-        if !self.may_take(player, object) || !may_take_from(player, world, items, tile)? {
-            return Ok(false);
-        }
-        let item = object.item;
         // 5.63 OnActivateObject 1405534a9: WorldObject::m_timeTouched is stamped, then
         // PlayerItems::CanFitItem decides. `send_pickup` stamps it for an item that fits.
         if !self.inventory.can_fit(item, items) {
@@ -85,6 +87,25 @@ impl Session {
             return Ok(false);
         }
         Ok(true)
+    }
+
+    /// The object's item and tile, if everything but room in the backpack lets the avatar take it.
+    fn may_collect(&self, uid: u32) -> Result<Option<(u16, [i32; 2])>, String> {
+        let waits = self.pickup_pending.get(&uid).is_some_and(|deadline| self.clock < *deadline);
+        if self.state != State::WorldLoaded || !self.inventory.ready || waits {
+            return Ok(None);
+        }
+        let player = self.avatars.local().ok_or("no local avatar")?;
+        if player.frozen || player.dead {
+            return Ok(None);
+        }
+        let world = self.world.as_ref().ok_or("no loaded world")?;
+        let object = world.objects.iter().find(|o| o.uid == uid).ok_or("unknown object UID")?;
+        let items = self.items.as_deref().ok_or("pickup needs metadata")?;
+        // Ordinary noncolliding object-center path; display-box behavior remains pending.
+        let tile = object.tile();
+        let may = self.may_take(player, object) && may_take_from(player, world, items, tile)?;
+        Ok(may.then_some((object.item, tile)))
     }
 
     /// Sends the pickup and shows it, without any check.

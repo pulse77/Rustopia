@@ -1306,7 +1306,7 @@ fn a_far_pickup_is_checked_first_and_sent_after_the_hops() {
     session.collect_after(vec![vec![1], vec![2]], &[1]).unwrap();
     for hop in [vec![1], vec![2]] {
         let sent = session.take_outgoing_packet().unwrap();
-        assert_eq!((sent.bytes, sent.reliable), (hop, false));
+        assert_eq!((sent.bytes, sent.reliable), (hop, true));
     }
     let pickup = session.take_outgoing_packet().unwrap();
     assert!(pickup.reliable);

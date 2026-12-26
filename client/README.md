@@ -301,6 +301,10 @@ native replay tests run unchanged with the menu idle.
   use only what the avatar can do itself: every move is tried out with the game's own
   physics first, then played back exactly. They follow the switches that are on, such as
   god mode or extra jumps, and end as close as possible if there is no way.
+  - **Grab drops from afar:** hold G over a drop and click. The avatar flies there, picks up
+    everything in that tile and flies back, all sent at once. The border shows what a click
+    would do: green comes back, orange has no way back and stays there, red does not work,
+    white is still planning. Scripts use `player.grab(x, y)`.
   - **Follow** next to a player repeats each of their movement packets as our own (position,
     speed, facing, ground, jump) in the network poll that received it. **Head walk** does the
     same one block higher, and at their real height while a block is in the way there. The

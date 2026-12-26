@@ -8,6 +8,7 @@
 mod api;
 pub mod automation;
 mod blink;
+mod grab;
 pub mod farm_cycle;
 pub mod keys;
 #[cfg(feature = "lua")]
@@ -52,6 +53,8 @@ pub struct FrameInput {
     pub ctrl: bool,
     pub shift: bool,
     pub alt: bool,
+    /// The key for grabbing drops (G) is held.
+    pub grab: bool,
     /// Keys pressed this frame.
     pub keys: Vec<KeyCode>,
     /// Held left, right, up, down (arrows, WASD, Space for up).
@@ -161,6 +164,7 @@ pub struct ModMenu {
     drag_panel: Option<[f32; 2]>,
     drag_knob: Option<(Knob, Rect)>,
     area_drag: Option<[i32; 2]>,
+    grab: grab::Grab,
     held: [bool; 4],
     route: Route,
     follow: Option<Follow>,
@@ -250,6 +254,7 @@ impl ModMenu {
             drag_panel: None,
             drag_knob: None,
             area_drag: None,
+            grab: Default::default(),
             held: [false; 4],
             route: Route::default(),
             follow: None,
@@ -540,6 +545,20 @@ impl ModMenu {
             }
             self.drag_knob = None;
             self.drag_scroll = None;
+        }
+        // Holding G marks the drop under the pointer, and a click then grabs it.
+        let grabbing = self.on(Flag::GrabDrops) && f.grab && f.in_world && !over && self.focus.is_none();
+        if let Some(c) = connection.as_deref_mut() {
+            let point = f.cursor.zip(f.camera).filter(|_| grabbing);
+            let point = point.map(|(p, camera)| [0, 1].map(|i| p[i] / camera.zoom + camera.origin[i]));
+            self.look_for_drops(&mut c.session, point);
+            if grabbing && f.left_pressed {
+                consumed.pointer = true;
+                if let Some(hover) = self.grab.hover {
+                    self.grab_clicked(c, hover.tile);
+                }
+                return consumed;
+            }
         }
         // World gestures: Ctrl+click routes, Shift+click teleports, Alt+drag marks the farm area.
         if !over
@@ -1422,7 +1441,9 @@ impl ModMenu {
     /// Sends an instant flight and logs its hops.
     fn send_blink(connection: &mut Connection, blink: Blink) {
         Self::log_hops(connection, blink.start, blink.size, &blink.hops);
-        connection.send_raw_many(blink.packets, false);
+        // Reliable: ENet itself drops some unreliable packets when the ping rises, and one missing
+        // hop leaves the next one too far away.
+        connection.send_raw_many(blink.packets, true);
     }
 
     fn log_hops(connection: &mut Connection, mut from: [f32; 2], size: [f32; 2], hops: &[[f32; 2]]) {
@@ -1448,55 +1469,6 @@ impl ModMenu {
             previous = hop;
         }
         packets
-    }
-
-    /// Flies to the drops in a tile, picks them up and flies back to the same position, all sent
-    /// at once. Without a way back the avatar stays there. Returns how many pickups were sent
-    /// and whether the avatar came back.
-    fn grab(&mut self, connection: &mut Connection, tile: [i32; 2]) -> Result<(usize, bool), String> {
-        self.follow = None;
-        self.cancel_route();
-        let (now, profile) = (connection.clock(), connection.session.profile);
-        let session = &mut connection.session;
-        let ready = session.world.as_ref().zip(session.items.as_ref()).zip(session.avatars.local());
-        let ((world, _), player) = ready.ok_or("You are not in a world yet.")?;
-        let in_tile = |o: &&crate::world::WorldObject| [o.x, o.y].map(|v| ((v + 8.) / 32.).floor() as i32) == tile;
-        let drops: Vec<u32> = world.objects.iter().filter(in_tile).take(16).map(|o| o.uid).collect();
-        if drops.is_empty() {
-            return Err("Nothing is dropped in that tile.".into());
-        }
-        let (size, home) = (player.size, player.position);
-        let start = player.server_position().unwrap_or(home);
-        // The quick check comes first: planning takes much longer.
-        let drops = session.collectable_from(pathfind::centre(tile, size), &drops)?;
-        if drops.is_empty() {
-            return Err("You cannot pick that up now.".into());
-        }
-        let ready = session.world.as_ref().zip(session.items.as_ref()).zip(session.avatars.local());
-        let ((world, items), player) = ready.ok_or("You are not in a world yet.")?;
-        let avoid_hazards = !self.on(Flag::GodMode);
-        let terrain = pathfind::Terrain { world, items, user: player.user_id, size, avoid_hazards };
-        let trip = blink::round_trip(&terrain, start, home, tile)?;
-        let landing = *trip.there.last().ok_or("No route to that tile.")?;
-
-        let player = session.avatars.local_mut().ok_or("no local avatar")?;
-        let there = Self::hop_packets(player, now, &trip.there, profile);
-        player.correct(landing)?;
-        session.collect_after(there, &drops)?;
-        let player = session.avatars.local_mut().ok_or("no local avatar")?;
-        let mut back = Vec::new();
-        if let Some(hops) = &trip.back {
-            back = Self::hop_packets(player, now, hops, profile);
-            player.correct(home)?;
-        }
-        let count = drops.len();
-        Self::log_hops(connection, start, size, &trip.there);
-        connection.session.note(format_args!("grab tile={tile:?} pickups={count}"));
-        Self::log_hops(connection, landing, size, trip.back.as_deref().unwrap_or_default());
-        connection.send_raw_many(back, false);
-        let returned = trip.back.is_some();
-        self.say(if returned { "Grabbed and came back." } else { "Grabbed; there is no way back." });
-        Ok((count, returned))
     }
 
     /// Moves the avatar to the last of `hops`, which start where the server has it.
@@ -1588,6 +1560,7 @@ impl ModMenu {
             area: self.auto.area,
             ghost: trace,
             waypoints: &waypoints,
+            grab: self.grab.hover,
         };
         let cursor = if self.open && self.cursor.is_some_and(|p| self.widget_at(p).is_some()) { None } else { self.cursor };
         overlay::draw(c, res, &self.settings, world, items, &session.avatars, camera, connection.clock(), cursor, &marks);
@@ -1744,7 +1717,7 @@ impl ModMenu {
                 };
                 p.buttons(&[(Cmd::CyclePathMode, mode), (Cmd::CancelRoute, "Cancel route")]);
                 p.slider(Knob::PathStep, self.settings.path_step_ms, 200.);
-                toggles(self, p, &[Flag::InstantPathfinder]);
+                toggles(self, p, &[Flag::InstantPathfinder, Flag::GrabDrops]);
                 if let Some(t) = self.route.target {
                     let state = match &self.route.walk {
                         Some(walk) => match (walk.looked(), walk.progress()) {

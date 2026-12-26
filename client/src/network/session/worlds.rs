@@ -182,11 +182,13 @@ impl Session {
     }
 }
 
+/// `WORLD` or `WORLD|DOORID`: the server splits at the bar. Controls stay
+/// refused, so a name cannot add a line to the packet.
 pub fn world_name(name: &str) -> Result<&str, String> {
     let name = name.trim_matches([' ', '\t', '\r', '\n']);
-    let printable = name.bytes().all(|b| b.is_ascii() && !b.is_ascii_control() && b != b'|');
+    let printable = name.bytes().all(|b| b.is_ascii() && !b.is_ascii_control());
     if name.is_empty() || name.len() > 32 || !printable {
-        return Err("World names need 1..32 printable characters without pipe separators.".into());
+        return Err("World names need 1..32 printable characters.".into());
     }
     Ok(name)
 }

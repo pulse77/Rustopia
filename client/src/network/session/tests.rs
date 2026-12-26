@@ -57,7 +57,7 @@ fn validation_is_text_join_is_independent_and_disconnect_clears_requests() {
     assert!(s.take_outgoing().is_none());
     s.world_button("MENU_TOP").unwrap();
     assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(3, "action|world_button\nname|MENU_TOP\n"));
-    assert!(world_name("X|action|quit").is_err());
+    assert_eq!(world_name("BUYBLUE|LOL"), Ok("BUYBLUE|LOL"));
     assert!(world_name("X\nname|OTHER").is_err());
     assert!(world_name(&"X".repeat(33)).is_err());
     s.disconnected();
