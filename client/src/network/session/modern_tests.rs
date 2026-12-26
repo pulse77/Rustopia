@@ -533,6 +533,18 @@ fn modern_departed_parameter_blocks_do_not_accumulate_across_worlds() {
 }
 
 #[test]
+fn a_join_of_the_world_the_player_is_in_keeps_it() {
+    let mut s = modern();
+    let name = String::from_utf8(s.world.as_ref().unwrap().name.clone()).unwrap();
+    while s.take_outgoing().is_some() {}
+    s.join_world(&format!("{}|456", name.to_lowercase())).unwrap();
+    let sent = format!("action|join_request\nname|{}|456\ninvitedWorld|0\n", name.to_lowercase());
+    assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(3, &sent));
+    assert_eq!(s.state, State::WorldLoaded);
+    assert!(s.world.is_some());
+}
+
+#[test]
 fn modern_world_category_validation_and_direct_travel() {
     let mut s = modern();
     assert!(s.send_chat("/go AYONGG").unwrap());
@@ -1246,7 +1258,7 @@ fn lock_double_click_requests_one_activation_and_waits_for_server() {
 #[test]
 fn explicit_join_survives_one_transfer_selector_only() {
     let mut s = modern();
-    s.join_world("TEST").unwrap();
+    s.join_world("OTHER").unwrap();
     let request = s.take_outgoing().unwrap();
     let mut menu = slots("OnRequestWorldSelectMenu");
     menu[1] = Some(Variant::String(b"add_filter|\n".to_vec()));

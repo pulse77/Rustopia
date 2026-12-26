@@ -34,9 +34,19 @@ impl Session {
         if self.state != State::WorldSelectReady && !(modern && self.state == State::WorldLoaded) {
             return Err("world join requires a selector or loaded modern world".into());
         }
-        self.reset_for_world_entry();
+        // Live 5.63: a join of the world the player is in only moves the avatar (OnSetPos), to
+        // the door with the ID or the main door. No map follows, so the world has to stay.
+        let world = name.split('|').next().unwrap_or(name);
+        let here = self.world.as_ref().is_some_and(|w| w.name.eq_ignore_ascii_case(world.as_bytes()));
+        let stays = self.state == State::WorldLoaded && here;
+        if !stays {
+            self.reset_for_world_entry();
+        }
         let invited = if modern { "invitedWorld|0\n" } else { "" };
         self.outgoing.game_message(&format!("action|join_request\nname|{name}\n{invited}"));
+        if stays {
+            return Ok(());
+        }
         self.pending_destination = Some(name.to_owned());
         self.state = State::JoiningWorld;
         self.deadline = Some(self.clock + Duration::from_secs(30));

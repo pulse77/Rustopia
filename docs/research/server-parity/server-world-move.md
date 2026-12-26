@@ -36,3 +36,22 @@ a join. On the world menu, where the original has no game GUI, the map is ignore
 Checked by the unit test `a_server_can_move_the_player_to_another_world_without_a_request` and by
 `curse_moves_player_to_hell` against the C++ server (2026-12-21). Not compared with the running
 original.
+
+## Joining the world the player is already in (live 5.63, 2026-12-26)
+
+Measured by sending `join_request` packets by hand while the client kept its world.
+
+| `name|` | Result |
+|---|---|
+| `WORLD|ID` (any case, with or without `invitedWorld`) | `OnSetPos` to that door after about 0.17 s; no map |
+| `WORLD` | `OnSetPos` to the main door; no map |
+| `WORLD:ID` | "Sorry, spaces and special characters are not allowed in world or door names." |
+| `|ID` | another world (START1) |
+
+From the world menu `WORLD|ID` loads the world and starts the avatar at that door.
+
+`door_edit` replies: on an existing door a new ID was ignored without a message 1.0 to 1.6 s after
+the last saved one, and saved after 2.05 s or more. Another door could be saved 1.0 s later. The
+delay between the window and the reply did not matter. A door placed 0.2 s earlier took no ID and
+one placed 4.5 s earlier did; that this is the same 2 s limit is inferred. Replies without an open
+window were mostly ignored.

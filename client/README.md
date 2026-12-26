@@ -305,10 +305,10 @@ native replay tests run unchanged with the menu idle.
     everything in that tile and flies back, all sent at once. The border shows what a click
     would do: green comes back, orange has no way back and stays there, red does not work,
     white is still planning. Scripts use `player.grab(x, y)`.
-  - **Door-hopper:** hold H over a door or an empty tile and click. The client joins the world
-    again as `WORLD|ID`, which starts the avatar at that door. An empty tile gets a Door, or a
-    Screen Door, first. A door without an ID gets a random one and keeps its label and
-    destination. The border shows what a click would do: green hops, blue places a door
+  - **Door-hopper:** hold H over a door or an empty tile and click. The client joins the world it
+    is in as `WORLD|ID`, and the server moves the avatar to that door without a reload. An empty tile gets a Door, or a
+    Screen Door, first. A door without an ID gets a random one, about 2 seconds after
+    it was placed or changed, and keeps its label and destination. The border shows what a click would do: green hops, blue places a door
     first, red does not work. IDs are remembered per world, so those doors work from any
     distance. Scripts use `player.hop(x, y)`.
   - **Follow** next to a player repeats each of their movement packets as our own (position,

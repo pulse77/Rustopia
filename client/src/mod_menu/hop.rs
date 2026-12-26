@@ -1,6 +1,6 @@
 //! Door-hopper: hold H over a door or an empty tile and click to appear at that door.
 //!
-//! The avatar joins its own world again as `WORLD|ID`, which starts it at the door with that ID.
+//! Joining the world the avatar is in as `WORLD|ID` moves it to the door with that ID at once.
 //! An empty tile gets a new door first, and a door without an ID gets a random one. The door's
 //! window is answered in the frame it arrives in, before anything is drawn.
 use super::settings::{DoorId, Flag, ModSettings};
@@ -20,7 +20,13 @@ const WRENCH: u16 = 32;
 const DOOR_TYPE: u8 = 2;
 /// The longest wait for each answer of the server.
 const ANSWER: Duration = Duration::from_secs(3);
-const JOIN: Duration = Duration::from_secs(30);
+/// The live server silently ignores a new ID for a door that changed, or was placed, less than
+/// about 2 s ago: 1.6 s was too soon, 2.05 s was not.
+const REST: Duration = Duration::from_millis(2100);
+/// A saved ID was confirmed within 0.15 s.
+const SAVED: Duration = Duration::from_secs(1);
+/// How often an ID is sent before giving up.
+const TRIES: u32 = 3;
 /// No letter or digit that looks like another one.
 const LETTERS: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /// With the longest world name (24) and the bar this just fits a join request.
@@ -46,6 +52,8 @@ enum Stage {
     Place(u16),
     /// The door is sent; the server has not shown it yet.
     Placed(u16),
+    /// The server takes no ID yet.
+    Rest(Duration),
     Wrench,
     /// The door's window is asked for.
     Window,
@@ -60,6 +68,8 @@ struct Run {
     tile: [i32; 2],
     stage: Stage,
     until: Duration,
+    /// IDs sent.
+    tries: u32,
 }
 
 #[derive(Default)]
@@ -141,8 +151,9 @@ fn answer_window(session: &mut Session) -> Result<(String, bool), String> {
 
 impl Run {
     fn go(&mut self, stage: Stage, now: Duration) {
-        let wait = if matches!(stage, Stage::Landing(_)) { JOIN } else { ANSWER };
-        (self.stage, self.until) = (stage, now + wait);
+        let saving = matches!(stage, Stage::Saving { .. });
+        self.tries += u32::from(saving);
+        (self.stage, self.until) = (stage, now + if saving { SAVED } else { ANSWER });
     }
 
     /// Does what can be done now. Some once the hop is over.
@@ -155,16 +166,24 @@ impl Run {
                 Err(end) => return Some(end),
             }
         }
-        (now >= self.until).then(|| {
-            End::Failed(
+        if now < self.until {
+            return None;
+        }
+        Some(match self.stage {
+            Stage::Landing(_) => End::Elsewhere,
+            Stage::Saving { .. } if self.tries < TRIES => {
+                self.go(Stage::Rest(now + REST), now);
+                return None;
+            }
+            _ => End::Failed(
                 match self.stage {
                     Stage::Place(_) | Stage::Placed(_) => "The server did not place the door.",
-                    Stage::Wrench | Stage::Window => "The server did not open the door's window.",
+                    Stage::Rest(_) | Stage::Wrench | Stage::Window => "The server did not open the door's window.",
                     Stage::Saving { .. } => "The server did not save the door's ID.",
-                    Stage::Join(_) | Stage::Landing(_) => "The world did not load.",
+                    Stage::Join(_) | Stage::Landing(_) => "The server did not answer.",
                 }
                 .into(),
-            )
+            ),
         })
     }
 
@@ -183,9 +202,10 @@ impl Run {
         let windowless = session.dialog.is_none();
         Ok(match &self.stage {
             Stage::Place(door) => use_item(session, tile, *door).map_err(failed)?.then_some(Stage::Placed(*door)),
-            Stage::Placed(door) if foreground == *door => Some(Stage::Wrench),
+            Stage::Placed(door) if foreground == *door => Some(Stage::Rest(now + REST)),
             Stage::Placed(_) if foreground != 0 => return Err(failed("Something else was built there.".into())),
             Stage::Placed(_) => None,
+            Stage::Rest(until) => (now >= *until).then_some(Stage::Wrench),
             Stage::Wrench => use_item(session, tile, WRENCH).map_err(failed)?.then_some(Stage::Window),
             Stage::Window if windowless => None,
             Stage::Window if session.dialog.as_ref().is_some_and(|dialog| is_window_of(dialog, tile)) => {
@@ -206,13 +226,13 @@ impl Run {
 
     fn landed(&self, session: &Session, id: &str) -> Result<Option<Stage>, End> {
         if session.state == State::WorldSelectReady {
-            return Err(End::Failed("The server refused to join the world again.".into()));
+            return Err(End::Failed("The server sent you to the world menu.".into()));
         }
         let loaded = session.world.as_ref().filter(|_| session.state == State::WorldLoaded);
         let Some((world, player)) = loaded.zip(session.avatars.local()) else { return Ok(None) };
         let at = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
         let there = world.name == self.world && at == self.tile;
-        Err(if there { End::At(DoorId { tile: self.tile, id: id.into() }) } else { End::Elsewhere })
+        if there { Err(End::At(DoorId { tile: self.tile, id: id.into() })) } else { Ok(None) }
     }
 }
 
@@ -247,7 +267,10 @@ impl ModMenu {
             (None, _) => return Err("That tile is outside the world.".into()),
         };
         self.cancel_route();
-        self.hop.run = Some(Run { world, tile, stage, until: now + ANSWER });
+        self.hop.run = Some(Run { world, tile, stage, until: now + ANSWER, tries: 0 });
+        if matches!(self.hop.run, Some(Run { stage: Stage::Place(_), .. })) {
+            self.say("Placing a door; its ID takes about 2 seconds.");
+        }
         Ok(())
     }
 
@@ -272,7 +295,7 @@ impl ModMenu {
             }
             End::Elsewhere => {
                 doors.retain(|known| known.tile != [x, y]);
-                format!("The server did not start you at the door at {x},{y}.")
+                format!("The server did not take you to the door at {x},{y}.")
             }
             End::Failed(reason) => reason,
         };

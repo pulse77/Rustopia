@@ -24,7 +24,7 @@ fn session(owned: &[u16]) -> Session {
     }
     items.records[1].action = 17;
     items.records[usize::from(WRENCH)].action = 1;
-    player.position = [2. * 32., 2. * 32.];
+    player.position = [3. * 32., 2. * 32.];
     let mut session = Session::new("Probe").unwrap();
     session.profile = ProtocolVersion::Modern562;
     session.state = State::WorldLoaded;
@@ -52,7 +52,7 @@ fn open_window(session: &mut Session, text: &str) {
 }
 
 fn run(stage: Stage) -> Run {
-    Run { world: b"HOME".to_vec(), tile: TILE, stage, until: ANSWER }
+    Run { world: b"HOME".to_vec(), tile: TILE, stage, until: ANSWER, tries: 0 }
 }
 
 fn step(run: &mut Run, session: &mut Session, ms: u64) -> Option<End> {
@@ -103,10 +103,13 @@ fn a_new_door_gets_an_id_before_the_join() {
     assert!(sent(&mut s).0.is_empty());
     set_tile(&mut s, 858, 1200);
     assert_eq!(step(&mut run, &mut s, 1300), None);
+    assert_eq!(step(&mut run, &mut s, 3300), None);
+    assert!(sent(&mut s).0.is_empty(), "too soon for an ID");
+    assert_eq!(step(&mut run, &mut s, 3400), None);
     assert_eq!(sent(&mut s).0, [WRENCH as u8]);
 
     open_window(&mut s, &WINDOW.replace("{id}", ""));
-    assert_eq!(step(&mut run, &mut s, 1400), None);
+    assert_eq!(step(&mut run, &mut s, 3500), None);
     assert!(s.dialog.is_none(), "answered before it is drawn");
     let Stage::Saving { id, .. } = run.stage.clone() else { panic!("{:?}", run.stage) };
     assert_eq!(id.len(), ID_LENGTH);
@@ -116,10 +119,10 @@ fn a_new_door_gets_an_id_before_the_join() {
     );
     assert_eq!(texts, [reply], "the label and destination stay");
 
-    assert_eq!(step(&mut run, &mut s, 1500), None);
+    assert_eq!(step(&mut run, &mut s, 3600), None);
     assert!(sent(&mut s).1.is_empty(), "waits until the ID is saved");
-    set_tile(&mut s, 858, 1600);
-    assert_eq!(step(&mut run, &mut s, 1650), None);
+    set_tile(&mut s, 858, 3650);
+    assert_eq!(step(&mut run, &mut s, 3700), None);
     assert_eq!(sent(&mut s).1, [format!("action|join_request\nname|HOME|{id}\ninvitedWorld|0\n")]);
     assert_eq!(run.stage, Stage::Landing(id));
 }
@@ -137,13 +140,15 @@ fn a_door_with_an_id_is_only_read() {
     assert!(!texts.iter().any(|text| text.contains("door_id")), "{texts:?}");
     assert_eq!(texts.last().unwrap(), "action|join_request\nname|HOME|456\ninvitedWorld|0\n");
 
-    // The world comes back with the avatar at the door, or somewhere else.
-    let back = session(&[]);
-    s.state = State::WorldLoaded;
-    (s.world, s.avatars) = (back.world, back.avatars);
-    assert_eq!(step(&mut run, &mut s, 1300), Some(End::At(DoorId { tile: TILE, id: "456".into() })));
+    // The world stays; the server only moves the avatar, to the door or somewhere else.
+    assert_eq!(s.state, State::WorldLoaded);
+    assert!(s.world.is_some());
     s.avatars.local_mut().unwrap().position = [5. * 32., 2. * 32.];
-    assert_eq!(step(&mut run, &mut s, 1300), Some(End::Elsewhere));
+    assert_eq!(step(&mut run, &mut s, 1300), None);
+    let mut lost = Run { world: run.world.clone(), stage: run.stage.clone(), ..run };
+    assert_eq!(step(&mut lost, &mut s, 4200), Some(End::Elsewhere));
+    s.avatars.local_mut().unwrap().position = [2. * 32., 2. * 32.];
+    assert_eq!(step(&mut run, &mut s, 1400), Some(End::At(DoorId { tile: TILE, id: "456".into() })));
 }
 
 #[test]
@@ -156,7 +161,7 @@ fn a_refusal_ends_the_hop_in_the_world() {
     assert!(matches!(step(&mut hop, &mut s, 1000), Some(End::Failed(_))));
     assert!(s.dialog.is_none());
     // No answer.
-    for stage in [Stage::Placed(858), Stage::Window, Stage::Saving { id: "A".into(), since: Duration::ZERO }] {
+    for stage in [Stage::Placed(858), Stage::Window] {
         let mut s = session(&[858]);
         if stage != Stage::Placed(858) {
             set_tile(&mut s, 858, 0);
@@ -166,6 +171,24 @@ fn a_refusal_ends_the_hop_in_the_world() {
         assert!(matches!(step(&mut hop, &mut s, 3000), Some(End::Failed(_))));
         assert_eq!(s.state, State::WorldLoaded);
     }
+    // An ID that is not saved is sent again after a rest, a few times.
+    let mut s = session(&[]);
+    set_tile(&mut s, 858, 0);
+    let mut hop = run(Stage::Window);
+    let (mut ms, mut ids) = (0, 0);
+    let end = loop {
+        ms += 100;
+        if hop.stage == Stage::Window {
+            open_window(&mut s, &WINDOW.replace("{id}", ""));
+        }
+        let end = step(&mut hop, &mut s, ms);
+        ids += sent(&mut s).1.iter().filter(|text| text.contains("door_id")).count();
+        if end.is_some() || ms > 20_000 {
+            break end;
+        }
+    };
+    assert!(matches!(end, Some(End::Failed(_))), "{end:?} at {ms}");
+    assert_eq!(ids, TRIES as usize);
     // Another window belongs to the player.
     let mut s = session(&[]);
     set_tile(&mut s, 858, 0);
