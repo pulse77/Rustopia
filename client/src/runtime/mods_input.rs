@@ -11,6 +11,43 @@ use bevy::{
     window::PrimaryWindow,
 };
 
+/// While the code editor has the keyboard or the pointer, the menu and the game get neither.
+/// egui has read the messages by now, in `PreUpdate`.
+#[cfg(feature = "lua")]
+pub(super) fn editor_input(
+    editor: Res<bevy_egui::input::EguiWantsInput>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut typed: ResMut<Messages<KeyboardInput>>,
+    mut wheel: ResMut<Messages<MouseWheel>>,
+) {
+    if editor.wants_any_keyboard_input() {
+        take_keyboard(&mut keys, &mut typed);
+    }
+    if editor.wants_any_pointer_input() {
+        mouse.reset_all();
+        wheel.clear();
+    }
+}
+
+/// Takes every key but the function keys, so the menu can still be closed and its bindings
+/// used.
+#[cfg(feature = "lua")]
+fn take_keyboard(keys: &mut ButtonInput<KeyCode>, typed: &mut Messages<KeyboardInput>) {
+    let function: Vec<KeyCode> = keys.get_just_pressed().copied().filter(|&key| is_function_key(key)).collect();
+    keys.reset_all();
+    for key in function {
+        keys.press(key);
+    }
+    typed.clear();
+}
+
+#[cfg(feature = "lua")]
+fn is_function_key(key: KeyCode) -> bool {
+    use KeyCode::*;
+    matches!(key, F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 | F12)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn mod_menu_input(
     time: Res<Time>,
@@ -85,5 +122,21 @@ fn text_event(event: &KeyboardInput, ctrl: bool) -> Option<TextEvent> {
         (Key::Space, _) | (_, KeyCode::Space) => Some(TextEvent::Char(" ".into())),
         (Key::Character(text), _) if !ctrl => Some(TextEvent::Char(text.to_string())),
         _ => None,
+    }
+}
+
+#[cfg(all(test, feature = "lua"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typing_editor_leaves_the_game_only_the_function_keys() {
+        let mut keys = ButtonInput::<KeyCode>::default();
+        keys.press(KeyCode::KeyW);
+        keys.press(KeyCode::Enter);
+        keys.press(KeyCode::F1);
+        take_keyboard(&mut keys, &mut Messages::default());
+        assert_eq!(keys.get_pressed().copied().collect::<Vec<_>>(), [KeyCode::F1]);
+        assert!(keys.just_pressed(KeyCode::F1));
     }
 }

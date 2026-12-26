@@ -283,6 +283,14 @@ impl ModMenu {
         self.open
     }
 
+    /// Drops a deleted script from the ones that start with the game.
+    #[cfg(feature = "lua")]
+    pub fn forget_script(&mut self, file: &str) {
+        if self.settings.lua_autorun.remove(file) {
+            self.save();
+        }
+    }
+
     pub fn save(&self) {
         if let Ok(bytes) = serde_json::to_vec_pretty(&self.settings) {
             let _ = write_file("mods.json", &bytes);
@@ -915,11 +923,13 @@ impl ModMenu {
             #[cfg(feature = "lua")]
             Cmd::LuaEdit(i) => {
                 if let Some(row) = self.lua.rows.get(i) {
-                    self.lua.requests.push(lua::Request::Edit(row.file.clone()));
+                    self.lua.editor.request(row.file.clone());
                 }
             }
             #[cfg(feature = "lua")]
-            Cmd::LuaNew => self.lua.requests.push(lua::Request::New),
+            Cmd::LuaEditor => self.lua.editor.show(),
+            #[cfg(feature = "lua")]
+            Cmd::LuaNew => self.lua.editor.new_script(),
             #[cfg(feature = "lua")]
             Cmd::LuaStopAll => self.lua.requests.push(lua::Request::StopAll),
             #[cfg(feature = "lua")]
@@ -2042,7 +2052,7 @@ impl ModMenu {
                     let run = if row.running { "Stop" } else { "Run" };
                     p.item(&row.file, color, &[(Cmd::LuaToggle(i), run), (Cmd::LuaEdit(i), "Edit"), (Cmd::LuaAuto(i), auto)]);
                 }
-                p.buttons(&[(Cmd::LuaNew, "New script"), (Cmd::LuaStopAll, "Stop all"), (Cmd::LuaFolder, "Open folder"), (Cmd::LuaClear, "Clear log")]);
+                p.buttons(&[(Cmd::LuaNew, "New script"), (Cmd::LuaEditor, "Editor"), (Cmd::LuaStopAll, "Stop all"), (Cmd::LuaFolder, "Open folder"), (Cmd::LuaClear, "Clear log")]);
                 p.heading("Console");
                 p.field(FieldId::LuaLine, &self.field(FieldId::LuaLine), "one line of Lua, Enter to run", self.focus == Some(FieldId::LuaLine), blink);
                 p.heading("Log (newest first)");
