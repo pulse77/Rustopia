@@ -118,6 +118,7 @@ mod weapon_feedback;
 mod world_details;
 mod world_lock_storage;
 mod weapon_punch;
+mod touch_controls;
 mod weather;
 mod world;
 mod world_hud;

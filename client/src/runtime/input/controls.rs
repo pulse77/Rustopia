@@ -1,18 +1,17 @@
 //! What the keyboard, the mouse and the window did this frame.
 use crate::render::{Action, Hit};
-use crate::runtime::{client::Client, draw::Frame};
+use crate::runtime::{Surface, client::Client, draw::Frame};
 use bevy::{
     ecs::system::SystemParam,
     input::{keyboard::KeyboardInput, mouse::MouseWheel},
     prelude::*,
-    window::PrimaryWindow,
 };
 
 #[derive(SystemParam)]
 pub(in crate::runtime) struct Controls<'w, 's> {
     time: Res<'w, Time>,
     frame: Res<'w, Frame>,
-    pub window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
+    pub window: Surface<'w, 's>,
     pub keys: Res<'w, ButtonInput<KeyCode>>,
     pub mouse: Res<'w, ButtonInput<MouseButton>>,
     /// The keys in the order they went down and up, with the text they type.

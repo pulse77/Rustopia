@@ -459,7 +459,7 @@ pub(crate) fn route(cancel: &std::sync::atomic::AtomicBool) -> Result<Route, Fai
         .map_err(|error| failure.classify(&error))
 }
 
-fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
+fn discovery_text(http: &mut Http, failure: &mut Failure) -> Result<String, String> {
     let profile = ProtocolVersion::Modern562;
     let game_version = profile.version();
     let protocol = profile.number().to_string();
@@ -470,7 +470,7 @@ fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
         let url = format!("https://{host}/growtopia/server_data.php");
         *failure = Failure::at("server discovery");
         match http.post(&url, UBI_AGENT, discovery_body.clone(), &[]) {
-            Ok(response) if response.status.is_success() && response.body.contains("server|") => {
+            Ok(response) if response.status.is_success() && (response.body.contains("server|") || active_maintenance(&response.body).is_some()) => {
                 failure.response(&response, "invalid server information");
                 discovery = Some(response.body);
                 break;
@@ -482,24 +482,38 @@ fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
             Err(error) => last_error = error,
         }
     }
-    let discovery = discovery.ok_or_else(|| {
+    discovery.ok_or_else(|| {
         if last_error.is_empty() { "server_data.php did not return a server".into() } else { last_error }
-    })?;
+    })
+}
 
+fn fields(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    text.lines().take_while(|line| !line.starts_with("RTENDMARKERBS1001"))
+        .filter_map(|line| line.split_once('|'))
+        .map(|(key, value)| (key.trim(), value.trim()))
+}
+
+fn active_maintenance(text: &str) -> Option<&str> {
+    fields(text).find_map(|(key, value)| (key == "maint" && !value.is_empty()).then_some(value))
+}
+
+fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
+    let discovery = discovery_text(http, failure)?;
+    if active_maintenance(&discovery).is_some() {
+        failure.reason = "server under maintenance";
+        return Err("Server maintenance".into());
+    }
     let mut server = None;
     let mut port = None;
     let mut login_url = None;
     let mut meta = String::new();
-    let mut maintenance = None;
-    for line in discovery.lines() {
-        if line.starts_with("RTENDMARKERBS1001") { break; }
-        let Some((key, value)) = line.split_once('|') else { continue };
+    let maintenance = None;
+    for (key, value) in fields(&discovery) {
         match key.trim() {
             "server" => server = Some(value.trim().to_string()),
             "port" => port = Some(value.trim().parse::<u16>().map_err(|_| "invalid discovery port")?),
             "loginurl" => login_url = Some(value.trim().to_string()),
             "meta" => meta = value.trim().to_string(),
-            "#maint" => maintenance = Some(value.trim().to_string()),
             _ => {}
         }
     }
@@ -654,5 +668,175 @@ mod tests {
     fn redirects_resolve_like_the_reference_client() {
         assert_eq!(resolve_url("https://example.com/a/b?x=1", "/c").unwrap(), "https://example.com/c");
         assert_eq!(resolve_url("https://example.com/a/b?x=1", "c").unwrap(), "https://example.com/a/c");
+    }
+}
+
+// Only accept the official dashboard's provider launch links. Never forward
+// custom schemes, arbitrary hosts, or a return URL supplied by the user.
+#[cfg(any(test, target_os = "ios"))]
+fn provider_link(html: &str, apple: bool) -> Option<String> {
+    let path = if apple { "/apple/redirect" } else { "/google/redirect" };
+    html.match_indices("<a").find_map(|(at, _)| {
+        if !html.as_bytes().get(at + 2)?.is_ascii_whitespace() {
+            return None;
+        }
+        let tag = html[at..].split_once('>')?.0;
+        let href = attribute(tag, "href")?;
+        let url = reqwest::Url::parse(&href).ok()?;
+        if trusted_host(&href).ok()? != "login.growtopiagame.com"
+            || url.path() != path || url.fragment().is_some() {
+            return None;
+        }
+        let mut pairs = url.query_pairs();
+        let (key, value) = pairs.next()?;
+        (key == "token" && !value.is_empty() && pairs.next().is_none()).then_some(href)
+    })
+}
+
+/// One dashboard request and the cookies that belong to it, kept for the
+/// exchange after the provider returns.
+#[cfg(any(test, target_os = "ios"))]
+pub(crate) struct ProviderLogin<'a> {
+    pub route: Route,
+    pub google: Option<String>,
+    pub apple: Option<String>,
+    http: Http<'a>,
+}
+
+#[cfg(any(test, target_os = "ios"))]
+impl<'a> ProviderLogin<'a> {
+    pub(crate) fn start(cancel: &'a std::sync::atomic::AtomicBool) -> Result<Self, Failure> {
+        let mut failure = Failure::at("HTTPS setup");
+        Self::open(cancel, &mut failure).map_err(|error| failure.classify(&error))
+    }
+
+    fn open(cancel: &'a std::sync::atomic::AtomicBool, failure: &mut Failure) -> Result<Self, String> {
+        let mut http = Http::new(cancel)?;
+        let route = discover(&mut http, failure)?;
+        *failure = Failure::at("account selection");
+        let page = http.post(&dashboard_url(&route.login_url), BROWSER_AGENT,
+            dashboard_body(&route.meta, 0), &[])?;
+        trusted_host(&page.final_url)?;
+        let google = provider_link(&page.body, false);
+        let apple = provider_link(&page.body, true);
+        if google.is_none() && apple.is_none() {
+            // Includes the intermittent "Please try login again." reply, which
+            // clears on a later attempt.
+            failure.response(&page, "dashboard unavailable");
+            return Err("no provider link".into());
+        }
+        Ok(Self { route, google, apple, http })
+    }
+
+    /// Open a page in the dashboard's HTTP session and return its final text.
+    pub(crate) fn get(&mut self, url: &str) -> Result<String, Failure> {
+        let mut failure = Failure::at("sign-in result");
+        let page = self.http.get(url, BROWSER_AGENT)
+            .map_err(|error| Failure::at("sign-in result").classify(&error))?;
+        if !page.status.is_success() {
+            failure.response(&page, "HTTP error");
+            return Err(failure);
+        }
+        Ok(page.body)
+    }
+}
+
+/// Describes a sign-in callback by its field names and value lengths. Values
+/// never appear: text that is not clearly a field name is only counted.
+#[cfg(any(test, target_os = "ios"))]
+pub(crate) fn callback_shape(url: &str) -> String {
+    const ROUTE_WORDS: [&str; 16] = [
+        "login", "logon", "token", "google", "apple", "callback", "auth", "success",
+        "validate", "close", "player", "growid", "logon-name", "dashboard", "link", "app",
+    ];
+    fn name(text: &str) -> Option<&str> {
+        (!text.is_empty() && text.len() <= 24
+            && text.bytes().all(|b| b.is_ascii_alphabetic() || b == b'_' || b == b'-'))
+            .then_some(text)
+    }
+    fn size(value: &str) -> String {
+        match value.chars().count() {
+            0 => "empty".into(),
+            count => format!("{count} characters"),
+        }
+    }
+    fn list(lines: &mut Vec<String>, label: &str, text: &str) {
+        for part in text.split('&').filter(|part| !part.is_empty()) {
+            let mut scratch = reqwest::Url::parse("http://x.invalid/").unwrap();
+            scratch.set_query(Some(part));
+            let (key, value) = scratch.query_pairs().next().unwrap_or_default();
+            // Without '=' the whole part may be the secret itself.
+            if !part.contains('=') {
+                lines.push(format!("{label}: unnamed, {}", size(&key)));
+                continue;
+            }
+            let key = name(&key).unwrap_or("(unrecognized name)");
+            lines.push(format!("{label}: {key}, {}", size(&value)));
+            if let Ok(Value::Object(fields)) = serde_json::from_str::<Value>(&value) {
+                for (inner, value) in &fields {
+                    let inner = name(inner).unwrap_or("(unrecognized name)");
+                    let text = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+                    lines.push(format!("  inside {key}: {inner}, {}", size(&text)));
+                }
+            }
+        }
+    }
+    let Ok(url) = reqwest::Url::parse(url) else {
+        return "Unreadable address".into();
+    };
+    let mut lines = vec![format!("Address type: {}", if url.scheme() == "grow" { "grow" } else { "other" })];
+    let path = url.path().split('/');
+    for part in url.host_str().into_iter().chain(path).filter(|part| !part.is_empty()) {
+        lines.push(match ROUTE_WORDS.iter().find(|word| part.eq_ignore_ascii_case(word)) {
+            Some(word) => format!("Path: {word}"),
+            None => format!("Path: unnamed, {}", size(part)),
+        });
+    }
+    list(&mut lines, "Field", url.query().unwrap_or_default());
+    list(&mut lines, "Fragment", url.fragment().unwrap_or_default());
+    if lines.len() == 1 {
+        lines.push("Nothing else in the address".into());
+    }
+    lines.join("\n")
+}
+
+#[test]
+fn ios_callback_shape_never_shows_values() {
+    assert_eq!(callback_shape("grow://login?token=SECRET%2B1&status=success#code=SECRET"),
+        "Address type: grow\nPath: login\nField: token, 8 characters\nField: status, 7 characters\nFragment: code, 6 characters");
+    assert_eq!(callback_shape("grow://"), "Address type: grow\nNothing else in the address");
+    let nested = callback_shape("grow://x?data=%7B%22token%22%3A%22SECRET%22%2C%22accountAge%22%3A2%7D");
+    assert!(nested.contains("inside data: token, 6 characters"), "{nested}");
+    for url in ["grow://SECRET", "grow://login/SECRET", "grow:SECRET", "grow://?SECRET", "grow://?SECRET=",
+        "grow://login#SECRET", "grow://?SECRET9=x", "grow://SECRET@login", "SECRET://x", "SECRET",
+        "grow://?SECRET&token=SECRET", "grow://?d=%7B%22a%22%3A%7B%22SECRET%22%3A1%7D%7D"] {
+        let shape = callback_shape(url);
+        // A short alphabetic key with '=' is a field name by definition.
+        assert_eq!(shape.contains("SECRET"), url == "grow://?SECRET=", "{url}: {shape}");
+        assert!(shape.is_ascii());
+    }
+}
+
+#[test]
+fn commented_maintenance_is_inactive() {
+    for line in ["#maint|inactive", "maint|  ", "RTENDMARKERBS1001\nmaint|ignored"] {
+        assert_eq!(active_maintenance(line), None);
+    }
+    assert_eq!(active_maintenance("maint|offline"), Some("offline"));
+}
+
+#[test]
+fn ios_browser_links() {
+    let root = "https://login.growtopiagame.com";
+    for (name, apple) in [("google", false), ("apple", true)] {
+        let good = format!("{root}/{name}/redirect?token=synthetic");
+        let html = format!("<a class='provider' href='{good}'>Continue</a>");
+        assert_eq!(provider_link(&html, apple), Some(good.clone()));
+        assert_eq!(provider_link(&html, !apple), None);
+        for bad in [good.replace("https:", "http:"), good.replace(".com", ".com.invalid"),
+            good.replace("redirect", "callback"), good.replace("synthetic", ""),
+            format!("{good}&amp;next=other"), format!("{good}#fragment")] {
+            assert!(provider_link(&format!("<a href='{bad}'>"), apple).is_none());
+        }
     }
 }

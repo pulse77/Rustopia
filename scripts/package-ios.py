@@ -7,13 +7,13 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 binary, output = map(Path, sys.argv[1:])
 assert binary.is_file(), f"missing executable: {binary}"
-root = "Payload/Rustopia.app/"
-executable = "Rustopia"
+root = "Payload/GrowtopiaRewrite.app/"
+executable = "GrowtopiaRewrite"
 info = {
-    "CFBundleDisplayName": "Rustopia",
-    "CFBundleName": "Rustopia",
+    "CFBundleDisplayName": "Growtopia Rewrite",
+    "CFBundleName": "GrowtopiaRewrite",
     "CFBundleExecutable": executable,
-    "CFBundleIdentifier": "io.github.pulse77.rustopia",
+    "CFBundleIdentifier": "personal.growtopia.rewrite",
     "CFBundlePackageType": "APPL",
     "CFBundleInfoDictionaryVersion": "6.0",
     "CFBundleShortVersionString": "0.1.0",
@@ -35,6 +35,7 @@ info = {
     "UILaunchScreen": {},
     "UIFileSharingEnabled": True,
     "LSSupportsOpeningDocumentsInPlace": True,
+    "NSLocalNetworkUsageDescription": "Connect to your own test server on your Wi-Fi network.",
 }
 with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
     entry = ZipInfo(root + executable)

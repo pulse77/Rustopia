@@ -56,3 +56,7 @@ keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
 gtk = "0.18"
 soup3 = "0.5"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+raw-window-handle = "0.6.2"
+objc2-ui-kit = { version = "0.2.2", default-features = false, features = ["std", "UIView", "UIGeometry", "UIKeyboardLayoutGuide", "UILayoutGuide", "UITrackingLayoutGuide"] }

@@ -53,14 +53,22 @@ pub fn escape(client: &mut Client, now: f32) -> bool {
     false
 }
 
-pub fn scroll_page(client: &mut Client, controls: &mut Controls) {
-    let limit = match client.page {
+/// How far a page scrolls, if it does.
+pub fn scroll_max(page: Page) -> f32 {
+    match page {
         Page::Options => OPTIONS_SCROLL,
         Page::About => 2100.,
         Page::Personal => 650.,
         Page::Privacy => 400.,
-        _ => return controls.wheel.clear(),
-    };
+        _ => 0.,
+    }
+}
+
+pub fn scroll_page(client: &mut Client, controls: &mut Controls) {
+    let limit = scroll_max(client.page);
+    if limit == 0. {
+        return controls.wheel.clear();
+    }
     for event in controls.wheel.read() {
         client.scroll = (client.scroll - event.y * 40.).clamp(0., limit);
         client.dirty = true;

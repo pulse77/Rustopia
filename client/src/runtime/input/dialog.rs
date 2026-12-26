@@ -133,7 +133,7 @@ fn type_text(client: &mut Client, controls: &mut Controls) {
         if !event.state.is_pressed() {
             continue;
         }
-        if matches!(event.key_code, KeyCode::Enter | KeyCode::NumpadEnter) {
+        if event.key_code == KeyCode::NumpadEnter || crate::runtime::is_return(event) {
             if !event.repeat {
                 enter(client, now);
             }

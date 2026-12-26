@@ -83,6 +83,20 @@ impl Attempt {
         ))
     }
 
+    /// Google or Apple through the system browser sheet.
+    #[cfg(target_os = "ios")]
+    pub fn begin_web(id: u64) -> Self {
+        Self::Live(spawn_job(
+            id,
+            Duration::from_secs(900),
+            Default::default(),
+            |cancel| {
+                let (route, session) = super::ios_login::sign_in(cancel, crate::ios::browse)?;
+                live_admission(route.endpoint, route.meta, session)
+            },
+        ))
+    }
+
     /// Reconnect with an existing session: server discovery only, then the same
     /// token. The route comes from the new discovery response.
     #[cfg(any(windows, target_os = "linux"))]

@@ -12,6 +12,9 @@ mod hud;
 mod input;
 mod login_screen;
 mod menu_check;
+#[cfg(any(target_os = "ios", test))]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod mobile;
 #[cfg(feature = "mod-menu")]
 mod mods_input;
 mod movement;
@@ -29,7 +32,7 @@ use crate::render::{self, Canvas, Resources};
 use crate::storage;
 use bevy::{
     prelude::*,
-    window::{MonitorSelection, WindowMode, WindowResolution},
+    window::{MonitorSelection, PrimaryWindow, WindowMode, WindowResolution},
     winit::WinitSettings,
 };
 use client::Client;
@@ -38,6 +41,21 @@ use menu_check::MenuCheck;
 use options::Options;
 use smoke::Smoke;
 use std::path::Path;
+
+/// What the game is laid out in: the window, or on iPhone its safe area.
+#[cfg(not(target_os = "ios"))]
+type Surface<'w, 's> = Single<'w, 's, &'static Window, With<PrimaryWindow>>;
+#[cfg(target_os = "ios")]
+type Surface<'w, 's> = Res<'w, mobile::View>;
+
+/// The Return key, which the iPhone's keyboard reports only as text.
+fn is_return(event: &bevy::input::keyboard::KeyboardInput) -> bool {
+    #[cfg(target_os = "ios")]
+    if mobile::enter(event) {
+        return true;
+    }
+    event.key_code == KeyCode::Enter
+}
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut args = args.collect();
@@ -112,6 +130,7 @@ fn play(options: &Options, client: Client, canvas: Canvas, check: MenuCheck) -> 
     app.insert_non_send_resource(crate::mod_menu::lua::Scripts::new(storage::root().join("scripts")))
         .add_systems(Update, commands::run_scripts.after(commands::control).before(movement::move_players));
     let fullscreen = client.settings.fullscreen && options.smoke.is_none();
+    #[cfg(not(target_os = "ios"))]
     let window = Window {
         title: "Growtopia: Rust".into(),
         resolution: WindowResolution::new(options.size.0, options.size.1),
@@ -121,6 +140,18 @@ fn play(options: &Options, client: Client, canvas: Canvas, check: MenuCheck) -> 
             WindowMode::Windowed
         },
         ..default()
+    };
+    #[cfg(target_os = "ios")]
+    let window = {
+        let _ = fullscreen;
+        app.init_resource::<mobile::Pad>().init_resource::<mobile::View>().add_systems(
+            Update,
+            (
+                (mobile::touches, mobile::publish).chain().before(input::input),
+                mobile::keyboard.after(input::input).before(movement::move_players),
+            ),
+        );
+        crate::ios::window()
     };
     let assets = AssetPlugin { file_path: options.root.to_string_lossy().into_owned(), ..default() };
     app.insert_resource(check)

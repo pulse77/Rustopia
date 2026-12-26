@@ -88,7 +88,7 @@ pub fn item_choice(client: &mut Client, controls: &mut Controls) -> bool {
 pub fn login_prompts(client: &mut Client, controls: &mut Controls) -> bool {
     let Some(session) = client.session_mut() else { return false };
     let open = session.login_prompts.open();
-    session.login_pointer(PlayerPointer::read(&controls.window, &controls.mouse).as_ref());
+    session.login_pointer(PlayerPointer::read(controls.window.focused, controls.window.cursor_position(), &controls.mouse).as_ref());
     if !open {
         return false;
     }

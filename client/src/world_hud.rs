@@ -35,6 +35,8 @@ pub struct Hud {
     pub inventory_y: f32,
     pub console_y: f32,
     pub panel_drag: Option<PanelDrag>,
+    /// On-screen movement buttons, when this device shows them.
+    pub touch: Option<crate::touch_controls::Controls>,
     pub selection_source: Option<([f32; 2], bool)>,
     pub selection_labels: Vec<SelectionLabel>,
     pub selection_clock: f32,
@@ -95,6 +97,7 @@ impl Default for Hud {
             inventory_y: 452.,
             console_y: 226.,
             panel_drag: None,
+            touch: None,
             selection_source: None,
             selection_labels: Vec::new(),
             selection_clock: 0.,
@@ -437,6 +440,15 @@ pub fn rect(v: [f32; 2], r: [f32; 4]) -> Rect {
         w: r[2] * v[0] / 1536.,
         h: r[3] * v[1] / 1152.,
     }
+}
+/// The four-slot bar, which rides on top of the inventory panel.
+pub fn quick_bar(v: [f32; 2], hud: &Hud) -> Rect {
+    let y = if hud.inventory_open && !hud.menu_open {
+        hud.inventory_y + 36.
+    } else {
+        1002.
+    };
+    rect(v, [513., y, 510., 150.])
 }
 pub fn edges(v: [f32; 2], hud: &Hud) -> [f32; 2] {
     [
@@ -786,6 +798,7 @@ pub fn draw(
     let v = [c.width as f32, c.height as f32];
     let sx = v[0] / 1536.;
     let sy = v[1] / 1152.;
+    crate::touch_controls::draw(c, res, hud);
     if (hud.console_open || hud.chat_open) && !hud.menu_open {
         let bottom = hud.console_bottom();
         let log_height = bottom - if hud.chat_open { 56. } else { 0. };
@@ -917,7 +930,7 @@ pub fn draw(
             );
             hit(c, handle, Action::ToggleInventory);
         }
-        hud_panel(c, res, inv_rect([513., 488., 510., 150.]), true);
+        hud_panel(c, res, quick_bar(v, hud), true);
         for (i, id) in hud.quick.iter().enumerate() {
             slot(
                 c,
@@ -1060,7 +1073,7 @@ pub fn draw(
             let handle = rect(v, [732., 952., 72., 50.]);
             image(c, res, "interface/handle_up.rttex", handle);
             hit(c, handle, Action::ToggleInventory);
-            hud_panel(c, res, rect(v, [513., 1002., 510., 150.]), true);
+            hud_panel(c, res, quick_bar(v, hud), true);
             for (i, id) in hud.quick.iter().enumerate() {
                 slot(
                     c,

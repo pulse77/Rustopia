@@ -456,7 +456,9 @@ executable in `target/release/` or copy it to `dist/`.
 
 - `true` (default) shows the adjusted Rustopia logo and `1.0`. The client looks
   for `assets/rustopia_logo_gemini1.jpeg` beside the executable first, then in
-  the build workspace under `gameFiles/assets/`. If absent, the original logo
+  `assets/` inside the game asset directory (on iPhone,
+  `GrowtopiaAssets/assets/`), then in the build workspace under
+  `gameFiles/assets/`. If absent, the original logo
   appears with the custom version label.
 - `false` skips custom asset loading and restores the original logo, its
   717 x 302 layout and the `V2.994` label.
@@ -720,3 +722,24 @@ The incremental fixture source is preserved in `server/patches/hazards.patch`. A
 The game draws on the GPU and falls back to drawing on the CPU when there is no
 usable one. `--cpu-render` forces the CPU, for comparing the two or if a graphics
 driver draws wrongly. The first line of output says which is in use.
+
+## iPhone
+
+The unsigned iPhone workflow builds when it is started by hand (`tools/ios/install-ios.ps1 -DispatchBranch main`) or on a push to `ci/ios-ipa`. It requires the macOS runner and Apple SDK. Signing and installation are separate. Keep the same bundle identifier and app container to retain imported files. The IPA contains no game assets. Import your own files into Files > On My iPhone > Growtopia Rewrite > GrowtopiaAssets and reopen the app.
+
+The iPhone build uses the interactive 5.62 path with audio disabled. Tap a field to open the keyboard. Return advances from account name to password, enters the typed world or sends chat. Done dismisses editing without submitting. The Windows credential store is unavailable on iOS.
+
+**Google / Apple** in the Live login opens the provider's page in an iOS sign-in sheet. The client catches the returned address and finishes on Growtopia's login host. Google sign-in has worked on a real iPhone; Apple is untested. The game token stays in memory, so you sign in again after closing the app. See [iPhone sign-in](../docs/research/login-flow/ios-return.md).
+
+Tap **Info** at the top right of the title to toggle viewport diagnostics. The overlay stays enabled across pages until toggled again or the app closes. It shows physical pixels, logical window points, scale, canvas size, visible sprite size in points, safe insets in left/top/right/bottom order and keyboard top in points. It contains no account or chat data.
+
+The main and import windows use the primary screen in borderless mode. The game reads safe insets and the docked keyboard layout guide from its UIKit view. It fits the canvas to the safe area and pans only the visible portion when a focused field would be covered. Touch positions use the same crop. Pinching with two free fingers in gameplay changes the world camera independently of this layout.
+
+Gameplay uses the original arrow, jump and punch artwork from your own game files, with the original layout and touch rules. Options has **Enable touch controls** and **Add jump button to the left too**. Drag to scroll Options and dialogs. See [touch-controls.md](../docs/research/touch-controls.md) for what was compared and what is still open.
+
+### Device checks still required
+
+1. Rotate both landscape directions. Check title size, edge clearance, menu hit positions and the home indicator. For a 2778×1284 display at 3×, expect 926×428 points. Verify the full title and both login modes including Back and Connect. Check that the viewport follows any changes to safe insets.
+2. Verify keyboard appearance, deletion, password masking and dismissal. Check that the selected field stays visible and the full viewport returns after dismissal. Confirm sign-in and world entry only during an authorized live test.
+3. Check chat, inventory opening, panel dragging and item selection. Tap tiles at different zoom levels. Hold movement while jumping and punching. Slide one finger between the arrows, and from an arrow onto jump. Punch hits the nearest tile up to two ahead and leaves the selected tool alone.
+4. Pinch with two fingers, lift one, then both. The first finger acts on contact, as in the original, so it can hit a tile before the pinch begins. No tile should change while zooming. Background and resume while moving to check cancellation.

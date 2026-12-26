@@ -4,7 +4,7 @@ use crate::save::Save;
 use bevy::prelude::*;
 
 /// The save records of `Client::toggles`.
-pub(super) const TOGGLES: [&str; 4] = ["touch", "enter", "rememberZoom", "useSpacebarForPunch"];
+pub(super) const TOGGLES: [&str; 5] = ["touch", "enter", "rememberZoom", "useSpacebarForPunch", "addJump"];
 
 impl Client {
     /// The option "Remember zoom".

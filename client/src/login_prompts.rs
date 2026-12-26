@@ -47,9 +47,9 @@ pub struct PlayerPointer {
 
 impl PlayerPointer {
     /// `None` while another window has the focus.
-    pub fn read(window: &Window, mouse: &ButtonInput<MouseButton>) -> Option<Self> {
-        window.focused.then(|| Self {
-            at: window.cursor_position().map(|p| [p.x, p.y]),
+    pub fn read(focused: bool, cursor: Option<bevy::math::Vec2>, mouse: &ButtonInput<MouseButton>) -> Option<Self> {
+        focused.then(|| Self {
+            at: cursor.map(|p| [p.x, p.y]),
             pressed: mouse.just_pressed(MouseButton::Left),
             released: !mouse.pressed(MouseButton::Left),
         })

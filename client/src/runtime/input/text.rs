@@ -43,7 +43,7 @@ pub fn chat(client: &mut Client, controls: &mut Controls) {
         if !event.state.is_pressed() || event.key_code == KeyCode::Escape {
             continue;
         }
-        if event.key_code == KeyCode::Enter {
+        if crate::runtime::is_return(event) {
             if event.repeat {
                 continue;
             }
@@ -95,6 +95,17 @@ pub fn focused_field(client: &mut Client, controls: &mut Controls) {
         client.dirty = true;
     }
     for event in controls.typed.read().filter(|event| event.state.is_pressed()) {
+        #[cfg(target_os = "ios")]
+        if crate::runtime::mobile::enter(event) {
+            client.focused = None;
+            client.dirty = true;
+            match field {
+                field::GROW_ID => client.focused = Some(field::PASSWORD),
+                field::WORLD => client.action(Action::EnterWorld, now),
+                _ => {}
+            }
+            break;
+        }
         client.edit_field(field, &event.logical_key, ctrl);
         if field == field::WORLD {
             client.world_name_edited(now);

@@ -5,7 +5,7 @@
 mod windows;
 mod world;
 
-use super::client::Client;
+use super::{Surface, client::Client};
 use crate::gpu_present::{self, Listed, Pending};
 use crate::render::{self, Canvas, Page};
 use bevy::{
@@ -122,13 +122,15 @@ pub(super) fn setup(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw(
     time: Res<Time>,
-    window: Single<&Window, With<PrimaryWindow>>,
+    window: Surface,
     mut client: ResMut<Client>,
     mut frame: ResMut<Frame>,
     mut images: ResMut<Assets<Image>>,
     mut pending: ResMut<Pending>,
     mut sprite: Single<&mut Sprite, With<Screen>>,
     #[cfg(feature = "mod-menu")] mut mods: ResMut<crate::mod_menu::ModMenu>,
+    #[cfg(target_os = "ios")] mut transform: Single<&mut Transform, With<Screen>>,
+    #[cfg(target_os = "ios")] pad: Res<super::mobile::Pad>,
 ) {
     let (client, frame) = (&mut *client, &mut *frame);
     let now = time.elapsed_secs();
@@ -165,8 +167,15 @@ pub(super) fn draw(
     }
     #[cfg(feature = "mod-menu")]
     mods.draw_panel(canvas, &client.resources, client.connection.as_ref(), client.page == Page::World && in_menus);
+    #[cfg(target_os = "ios")]
+    super::mobile::paint(canvas, client, &pad);
     frame.present(resized, &mut images, &mut pending);
-    sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
+    #[cfg(not(target_os = "ios"))]
+    {
+        sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
+    }
+    #[cfg(target_os = "ios")]
+    window.present(&mut sprite, &mut transform);
     frame.last_time = now;
     // Request the final settled frame even when the world is idle.
     client.dirty = client.dialog_view.entry_offset(now) > 0.;

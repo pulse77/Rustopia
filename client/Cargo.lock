@@ -3318,6 +3318,8 @@ dependencies = [
  "keyring",
  "md-5",
  "mlua",
+ "objc2-ui-kit",
+ "raw-window-handle",
  "reqwest",
  "rusty_enet",
  "serde",

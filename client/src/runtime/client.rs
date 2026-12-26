@@ -126,7 +126,7 @@ pub(super) struct Client {
     pub media_config: MediaConfig,
     pub resources: Resources,
     pub settings: TitleSettings,
-    pub toggles: [bool; 4],
+    pub toggles: [bool; 5],
     pub secondary: SecondaryState,
     pub profile: String,
     /// The save as it was loaded, with all its unknown records.
@@ -207,7 +207,9 @@ impl Client {
             media_config: options.media(options.skip_audio_media),
             resources,
             settings: source.settings(),
-            toggles: saving::TOGGLES.map(|key| source.integer(key, 0) != 0),
+            // Touch controls start on where there is no keyboard.
+            toggles: saving::TOGGLES
+                .map(|key| source.integer(key, (cfg!(target_os = "ios") && key == "touch").into()) != 0),
             secondary: SecondaryState::new(&source),
             profile: save::profile_id(),
             source,

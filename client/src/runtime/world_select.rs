@@ -39,7 +39,7 @@ impl Client {
         }
         self.selector.name = target;
         self.world_edit_time = now - CHECK_AFTER;
-        self.focused = Some(field::WORLD);
+        self.focused = (!cfg!(target_os = "ios")).then_some(field::WORLD);
         self.enter_world();
     }
 

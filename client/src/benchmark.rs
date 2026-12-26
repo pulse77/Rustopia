@@ -364,7 +364,7 @@ pub fn run(
         hover: None,
         message: None,
         pending_link: None,
-        toggles: [false; 4],
+        toggles: [false; 5],
         selector: &selector,
     };
     let mut canvas = Canvas::new(size.0, size.1);
@@ -738,7 +738,7 @@ fn window_frame(
         hover: None,
         message: None,
         pending_link: None,
-        toggles: [false; 4],
+        toggles: [false; 5],
         selector: &b.selector,
     };
     b.canvas.hits.clear();

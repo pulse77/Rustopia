@@ -5,6 +5,9 @@
 mod controls;
 mod dialog;
 mod menus;
+#[cfg(any(target_os = "ios", test))]
+#[cfg_attr(not(target_os = "ios"), allow(unused_imports))]
+pub(super) use menus::scroll_max;
 #[cfg(test)]
 mod tests;
 mod text;

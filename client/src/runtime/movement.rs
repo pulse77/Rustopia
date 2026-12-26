@@ -1,12 +1,13 @@
 //! The keys that move the local player, and the step they lead to.
 use super::{
+    Surface,
     client::{Client, camera},
     sounds::Sounds,
 };
 use crate::avatar::Input;
 use crate::network::Session;
 use crate::render::Page;
-use bevy::{prelude::*, window::PrimaryWindow};
+use bevy::prelude::*;
 
 /// How long a held punch key keeps punching, in seconds.
 const PUNCH_KEY_TIME: f32 = 11.;
@@ -15,9 +16,10 @@ pub(super) fn move_players(
     mut sounds: Sounds,
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
-    window: Single<&Window, With<PrimaryWindow>>,
+    window: Surface,
     mut client: ResMut<Client>,
     mut scripted: ResMut<crate::control::Held>,
+    #[cfg(target_os = "ios")] pad: Res<super::mobile::Pad>,
     #[cfg(feature = "mod-menu")] mut mods: ResMut<crate::mod_menu::ModMenu>,
 ) {
     let client = &mut *client;
@@ -40,8 +42,13 @@ pub(super) fn move_players(
     let active = window.focused && free;
     let door = client.session().and_then(|session| session.standing_door());
     let pressed = if active { walk_keys(&keys, !client.space_punches(), door.is_some()) } else { Input::default() };
+    #[cfg(target_os = "ios")]
+    let pressed = if active { either(pressed, pad.input()) } else { pressed };
     let input = either(pressed, if free { scripted } else { Input::default() });
     let punching = client.punch_key(active && keys.pressed(KeyCode::Space), now);
+    // The on-screen button punches whatever the spacebar option says.
+    #[cfg(target_os = "ios")]
+    let punching = punching || active && pad.punching();
 
     let Some(connection) = &mut client.connection else { return };
     let session = &mut connection.session;

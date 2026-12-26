@@ -309,6 +309,8 @@ impl Client {
             self.world_renderer.forget_world();
             self.inventory_page = 0;
             self.hud = Default::default();
+            // A phone's screen is too small to start with the inventory up.
+            self.hud.inventory_open = !cfg!(target_os = "ios");
             self.page = Page::World;
             self.message = None;
             self.focused = None;

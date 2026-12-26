@@ -4,7 +4,10 @@ use crate::{
     save::TitleSettings,
 };
 use crate::gpu_list::{self, Blend, Colours, DisplayList, Quad};
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 #[cfg(test)]
 #[path = "render_tests.rs"]
@@ -299,6 +302,23 @@ pub struct Resources {
     pub big: BitmapFont,
     clouds: Vec<Cloud>,
 }
+/// Custom title artwork: beside the executable, then in the game asset folder
+/// (how iPhone users import it), then in the build workspace.
+fn custom_art(root: &Path, name: &str) -> PathBuf {
+    let bundled = std::env::current_exe().ok();
+    bundled
+        .as_deref()
+        .and_then(Path::parent)
+        .into_iter()
+        .chain([root])
+        .map(|dir| dir.join("assets").join(name))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../gameFiles/assets")
+                .join(name)
+        })
+}
 impl Resources {
     pub fn load(root: &Path) -> Result<Self, String> {
         let mut textures = HashMap::new();
@@ -331,7 +351,10 @@ impl Resources {
             "interface/large/menu_button.rttex",
             "interface/large/chat_button.rttex",
             "interface/large/friend_button.rttex",
-        ] {
+        ]
+        .into_iter()
+        .chain(crate::touch_controls::ART.map(|(name, _)| name))
+        {
             textures.insert(
                 name.to_string(),
                 assets::load_texture(root.join(name)).map_err(|e| format!("{name}: {e}"))?,
@@ -344,19 +367,7 @@ impl Resources {
             }
         }
         if CUSTOM_SCREEN {
-            let bundled = std::env::current_exe().ok();
-            let asset = |name: &str| {
-                bundled
-                    .as_deref()
-                    .and_then(Path::parent)
-                    .map(|dir| dir.join("assets").join(name))
-                    .filter(|path| path.is_file())
-                    .unwrap_or_else(|| {
-                        Path::new(env!("CARGO_MANIFEST_DIR"))
-                            .join("../gameFiles/assets")
-                            .join(name)
-                    })
-            };
+            let asset = |name: &str| custom_art(root, name);
             // Keep a complete set separate from the world textures. Generated
             // hills are numbered from far to near, opposite the RTTEX files.
             let layers = [
@@ -1328,7 +1339,7 @@ pub struct View<'a> {
     pub hover: Option<Action>,
     pub message: Option<&'a str>,
     pub pending_link: Option<&'a str>,
-    pub toggles: [bool; 4],
+    pub toggles: [bool; 5],
     pub selector: &'a crate::world_view::Selector,
 }
 
@@ -1529,7 +1540,7 @@ fn age_select(c: &mut Canvas, res: &Resources, v: &View) {
 }
 
 /// Options scroll range; two sliders were added above the checkboxes (2 × 96).
-pub const OPTIONS_SCROLL: f32 = 662.;
+pub const OPTIONS_SCROLL: f32 = 732.;
 
 pub(crate) fn cloud_tint(depth: f32, detail: f32) -> [u8; 4] {
     if detail > 0.8 {
@@ -1542,6 +1553,12 @@ pub(crate) fn cloud_tint(depth: f32, detail: f32) -> [u8; 4] {
             255,
         ]
     }
+}
+
+// Align the account fields to a shared right edge across phone and tablet widths.
+fn account_field(width: f32, left: f32, y: f32, height: f32, mobile: bool) -> Rect {
+    let w = if mobile { width * 0.96 - left } else { 300. * (width / 1024.) };
+    Rect { x: left, y, w, h: height }
 }
 
 pub fn compose(
@@ -1578,7 +1595,13 @@ pub fn compose(
         } else {
             (original, 717., 302., y(20.))
         };
-        let scale = (w * 0.7 / lw).min(h * 0.4 / lh);
+        let split = cfg!(target_os = "ios") && CUSTOM_SCREEN && w >= 1.2 * h;
+        let (scale, top, center) = if split {
+            let scale = (w * 0.56 / lw).min(h * 0.82 / lh);
+            (scale, (h - lh * scale) * 0.5, w * 0.30)
+        } else {
+            ((w * 0.7 / lw).min(h * 0.4 / lh), top, w * 0.5)
+        };
         let bob = if v.time >= 1.7 {
             y(3.) * (std::f32::consts::PI * (v.time - 1.7)).sin()
         } else {
@@ -1594,7 +1617,7 @@ pub fn compose(
         c.texture(
             logo,
             Rect {
-                x: (w - lw * scale) / 2.,
+                x: center - lw * scale * 0.5,
                 y: top + bob + slide,
                 w: lw * scale,
                 h: lh * scale,
@@ -1613,7 +1636,7 @@ pub fn compose(
         {
             let delay = 0.1 + i as f32 * 0.3;
             let progress = ((v.time - delay) / 0.5).clamp(0., 1.);
-            let bx = w / 2. - w * (1. - progress).powi(2);
+            let bx = w * (if split { 0.79 } else { 0.5 }) - w * (1. - progress).powi(2);
             if CUSTOM_SCREEN {
                 cove::button(c, res, i, name, action, bx, v.hover == Some(action));
                 continue;
@@ -1781,21 +1804,17 @@ pub fn compose(
                     if v.auth.account_mode {
                         let gy = bottom;
                         c.text(f, "Grow ID: ", x(512.), gy + 2., s, muted, false);
-                        let growrect = Rect {
-                            x: x(512.) + f.text_width("Grow ID: ", s),
-                            y: gy,
-                            w: x(300.),
-                            h: height + y(5.),
-                        };
+                        let growrect = account_field(
+                            w, x(512.) + f.text_width("Grow ID: ", s),
+                            gy, height + y(5.), cfg!(target_os = "ios"),
+                        );
                         draw_field(c, res, v, 1, growrect, v.auth.username, height, active);
                         let py = gy + y(72.);
                         c.text(f, "Password: ", x(512.), py + 2., s, muted, false);
-                        let passrect = Rect {
-                            x: x(512.) + f.text_width("Password: ", s),
-                            y: py,
-                            w: x(300.),
-                            h: height + y(5.),
-                        };
+                        let passrect = account_field(
+                            w, x(512.) + f.text_width("Password: ", s),
+                            py, height + y(5.), cfg!(target_os = "ios"),
+                        );
                         let pass = "*".repeat(v.auth.password.chars().count());
                         draw_field(c, res, v, 2, passrect, &pass, height, active);
                         let ay = py + y(72.);
@@ -1809,7 +1828,11 @@ pub fn compose(
                             };
                             draw_field(c, res, v, 7, authrect, server, height, active);
                         } else {
-                            c.text(f, "login.growtopiagame.com", x(512.), ay, s, WHITE, false);
+                            let host = "login.growtopiagame.com";
+                            let scale = if cfg!(target_os = "ios") {
+                                s * (w * 0.46 / f.text_width(host, s).max(1.)).min(1.)
+                            } else { s };
+                            c.text(f, host, x(512.), ay, scale, WHITE, false);
                         }
                         bottom = ay + y(104.);
                         if authenticated {
@@ -1849,7 +1872,7 @@ pub fn compose(
                                 Action::AuthCancel,
                             );
                             bottom += y(120.);
-                        } else if live && cfg!(any(windows, target_os = "linux")) {
+                        } else if live && cfg!(any(windows, target_os = "linux", target_os = "ios")) {
                             c.button(
                                 res,
                                 "Google / Apple",
@@ -1875,7 +1898,9 @@ pub fn compose(
                             bottom += y(70.);
                         }
                     }
-                    let explanation = if live {
+                    let explanation = if live && cfg!(target_os = "ios") {
+                        "Google / Apple opens the official sign-in page. Grow ID uses the fields on the right. Live access is experimental."
+                    } else if live {
                         "Connect signs you in over HTTPS and looks up the game server. Google / Apple opens the official login page. Live access is experimental."
                     } else if v.auth.account_mode {
                         "Private test accounts only. Do not enter a real Grow ID password here."
@@ -2067,9 +2092,11 @@ pub fn compose(
                         "Allow <ENTER> to default to yes in menus (dangerous!)",
                         1042.,
                     ),
-                    ("Remember Zoom Through Doors", 1112.),
+                    ("Remember Zoom Through Doors", 1182.),
                     // 5.63 `check_use_spacebar_for_punch`.
-                    ("Use spacebar for punch", 1182.),
+                    ("Use spacebar for punch", 1252.),
+                    // Toggle 4, shown third as in the original list.
+                    ("Add jump button to the left too", 1112.),
                 ]
                 .into_iter()
                 .enumerate()
@@ -2430,4 +2457,31 @@ mod parallel_tests {
 #[cfg(test)]
 pub(crate) fn cove_sky(c: &mut Canvas) {
     cove::sky(c, true);
+}
+
+#[test]
+fn phone_account_fields_fit_both_columns() {
+    for w in [768., 1025., 1177., 1242.] {
+        for (label_width, y) in [(125., 120.), (150., 174.)] {
+            let r = account_field(w, w * 0.5 + label_width, y, 36., true);
+            assert!(r.w >= 180. && r.x + r.w <= w);
+            assert!(r.y + r.h < 576.);
+        }
+    }
+}
+
+#[cfg(test)]
+mod custom_art_tests {
+    #[test]
+    fn artwork_is_found_in_the_imported_asset_folder() {
+        let root = std::env::temp_dir().join(format!("rustopia-art-{}", std::process::id()));
+        let name = "custom-art-lookup-test.png";
+        assert!(!super::custom_art(&root, name).is_file());
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        let file = root.join("assets").join(name);
+        std::fs::write(&file, b"art").unwrap();
+        let found = super::custom_art(&root, name);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, file);
+    }
 }
