@@ -103,6 +103,14 @@ const FOLLOW_REROUTE: f32 = 1.5;
 /// How long an instant flight waits for the server to send the avatar back, in seconds.
 const BLINK_SETTLE: f32 = 1.;
 
+/// An instant flight that is ready to be sent.
+struct Blink {
+    /// Where the server has the avatar before it.
+    start: [f32; 2],
+    hops: Vec<[f32; 2]>,
+    packets: Vec<Vec<u8>>,
+}
+
 impl Route {
     fn active(&self) -> bool {
         self.target.is_some()
@@ -1345,8 +1353,15 @@ impl ModMenu {
         let free = |p| noclip || terrain.free(p);
         let flight = &self.route.flight;
         let clear = !flight.displaced(player.position) && flight.points.iter().all(|&point| free(point));
-        if clear && self.on(Flag::InstantPathfinder) && let Some(packets) = self.blink_step(player, now, profile) {
-            connection.send_raw_many(packets, false);
+        if clear && self.on(Flag::InstantPathfinder) && let Some(blink) = self.blink_step(player, now, profile) {
+            let (size, count) = (player.size, blink.hops.len());
+            let mut from = blink.start;
+            for (i, &to) in blink.hops.iter().enumerate() {
+                let (tile, far) = (pathfind::key(to, size), (to[0] - from[0]).hypot(to[1] - from[1]));
+                session.note(format_args!("flight hop {}/{count} tile={tile:?} to={to:?} distance={far:.0}", i + 1));
+                from = to;
+            }
+            connection.send_raw_many(blink.packets, false);
             return None;
         }
         match self.route.flight.tick(self.time, gap, player.position, free) {
@@ -1358,6 +1373,8 @@ impl ModMenu {
                 }
                 if player.correct(next).is_ok() {
                     player.send_now();
+                    let tile = pathfind::key(next, player.size);
+                    session.note(format_args!("flight step tile={tile:?} to={next:?}"));
                 }
             }
             pathfind::Hop::Displaced | pathfind::Hop::Blocked => {
@@ -1370,15 +1387,15 @@ impl ModMenu {
         Some(RouteControl::Hover)
     }
 
-    /// Moves the avatar to the end of its flight and returns the packets for it, in hops the
-    /// server accepts. `None` if there is no such hop: the flight then goes on block by block.
-    fn blink_step(&mut self, player: &mut Player, now: Duration, profile: ProtocolVersion) -> Option<Vec<Vec<u8>>> {
+    /// Moves the avatar to the end of its flight and returns the hops there, each one short
+    /// enough for the server. `None` if there is no such hop: the flight then goes on block by block.
+    fn blink_step(&mut self, player: &mut Player, now: Duration, profile: ProtocolVersion) -> Option<Blink> {
         let end = *self.route.flight.points.last()?;
         let start = player.server_position().unwrap_or(player.position);
         let hops = pathfind::blink_hops(start, &self.route.flight.points)?;
         let mut previous = player.position;
         let mut packets = Vec::with_capacity(hops.len());
-        for hop in hops {
+        for &hop in &hops {
             let side = hop[0] - previous[0];
             if side.abs() > 1. {
                 player.facing_left = side < 0.;
@@ -1389,7 +1406,7 @@ impl ModMenu {
         player.correct(end).ok()?;
         self.route.flight.points.clear();
         self.route.settles_at = Some(self.time + BLINK_SETTLE);
-        Some(packets)
+        Some(Blink { start, hops, packets })
     }
 
     fn route_step(&mut self, connection: &mut Connection, dt: f32) -> Option<RouteControl> {

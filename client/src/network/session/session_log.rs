@@ -22,10 +22,11 @@ impl SessionLog {
         if std::env::var_os("GT_SESSION_LOG").as_deref() == Some(std::ffi::OsStr::new("0")) {
             return Self::default();
         }
-        let Some(root) = std::env::var_os("LOCALAPPDATA") else {
+        // Tests keep their logs out of the user's folder.
+        if cfg!(test) && std::env::var_os("LOCALAPPDATA").is_none() {
             return Self::default();
-        };
-        let dir = std::path::PathBuf::from(root).join("GrowtopiaRewrite/logs/sessions");
+        }
+        let dir = crate::storage::root().join("logs/sessions");
         if std::fs::create_dir_all(&dir).is_err() {
             return Self::default();
         }

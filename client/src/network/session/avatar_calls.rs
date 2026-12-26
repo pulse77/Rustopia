@@ -201,6 +201,9 @@ impl Session {
         let from = player.position;
         player.correct_for_profile(to, self.profile)?;
         if player.local {
+            let tile = |at: [f32; 2]| crate::avatar::feet_tile(at, player.size);
+            let (left, reached) = (tile(from), tile(to));
+            self.log.event(format_args!("server moved us from={from:?} tile={left:?} to={to:?} tile={reached:?}"));
             if self.corrections.len() >= 256 {
                 self.corrections.pop_front();
             }

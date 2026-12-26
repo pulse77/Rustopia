@@ -3223,6 +3223,13 @@ fn numbers(b: &[u8], count: usize) -> Result<Vec<f32>, String> {
     }
     Ok(v)
 }
+/// The tile an avatar stands in: its centre column and the row of its feet.
+pub fn feet_tile(position: [f32; 2], size: [f32; 2]) -> [i32; 2] {
+    [
+        ((position[0] + size[0] * 0.5) / 32.).floor() as i32,
+        ((position[1] + size[1] - 1.) / 32.).floor() as i32,
+    ]
+}
 /// How a tile's contact treats an avatar, by the rules of `Player::touch_tile`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Danger {

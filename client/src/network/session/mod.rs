@@ -339,6 +339,12 @@ impl Session {
         Ok(session)
     }
 
+    /// Adds a line to the session log.
+    #[cfg_attr(not(feature = "mod-menu"), allow(dead_code))]
+    pub(crate) fn note(&mut self, message: std::fmt::Arguments<'_>) {
+        self.log.event(message);
+    }
+
     pub(super) fn start_log(&mut self) {
         self.log = session_log::SessionLog::open();
         self.log.event(format_args!("profile={:?}", self.profile));
