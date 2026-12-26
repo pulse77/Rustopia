@@ -161,7 +161,8 @@ fn field_rules(field: usize, account: bool) -> (usize, fn(char) -> bool) {
         field::GROW_ID if account => (64, |c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')),
         field::PASSWORD if account => (128, no_bar),
         field::GROW_ID => (18, alphanumeric),
-        field::WORLD => (32, no_bar),
+        // 5.43 WorldSelectScreen: loose filtering, 24 characters; WORLD|DOORID.
+        field::WORLD => (24, printable),
         field::SERVER => (64, printable),
         field::AUTH_SERVER => (160, |c| c.is_ascii_alphanumeric() || ":/[]-._~%?&=".contains(c)),
         _ => (18, printable),
@@ -219,7 +220,7 @@ mod tests {
         assert_eq!(typed(field::GROW_ID, true, "a_b-c.d|"), "a_b-c.d");
         assert_eq!(typed(field::PASSWORD, false, "p w|é\n"), "p w|");
         assert_eq!(typed(field::PASSWORD, true, "p w|é\n"), "p w");
-        assert_eq!(typed(field::WORLD, false, "WORLD|1"), "WORLD1");
+        assert_eq!(typed(field::WORLD, false, "WORLD|1"), "WORLD|1");
         assert_eq!(typed(field::SERVER, false, "[::1]:17091"), "[::1]:17091");
         assert_eq!(typed(field::AUTH_SERVER, true, "http://a.b/c?d=e f#"), "http://a.b/c?d=ef");
     }
