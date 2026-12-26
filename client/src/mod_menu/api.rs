@@ -97,7 +97,7 @@ impl ModMenu {
                 self.auto.reset_farm();
                 return done;
             }
-            "find_tiles" | "ready_trees" | "waypoint_add" | "recorder" | "teleport" | "route_start" | "net_inject" => {}
+            "find_tiles" | "ready_trees" | "waypoint_add" | "recorder" | "teleport" | "route_start" | "grab" | "net_inject" => {}
             _ => return Ok(None),
         }
         let c = connection.ok_or("not connected")?;
@@ -178,11 +178,17 @@ impl ModMenu {
                 }
                 self.follow = None;
                 self.start_route_as(c, tile, mode);
+                self.route.no_wait = request["no_wait"] == true;
                 // An instant flight ends at once; only a planning failure leaves its reason here.
                 if !self.route.active() && self.route_end != "arrived" {
                     return Err(self.status.clone());
                 }
                 Ok(Some(json!({ "ok": true, "id": self.route_id })))
+            }
+            "grab" => {
+                let tile = Self::world_tile(c, [int("x")? as i32, int("y")? as i32])?;
+                let (sent, returned) = self.grab(c, tile)?;
+                Ok(Some(json!({ "ok": true, "sent": sent, "returned": returned })))
             }
             "net_inject" => {
                 let bytes = netdebug::fake_packet(text("text")?, c.session.avatars.local_id, c.session.profile)?;

@@ -86,6 +86,8 @@ struct Route {
     placements: u32,
     /// An instant flight is sent; until this time the server may still refuse it.
     settles_at: Option<f32>,
+    /// An instant flight counts as arrived once it is sent.
+    no_wait: bool,
     /// The flight is planned as hops from here, where the server had the avatar.
     hops_from: Option<[f32; 2]>,
 }
@@ -1409,15 +1411,85 @@ impl ModMenu {
 
     /// Sends an instant flight and logs its hops.
     fn send_blink(connection: &mut Connection, blink: Blink) {
-        let count = blink.hops.len();
-        let mut from = blink.start;
-        for (i, &to) in blink.hops.iter().enumerate() {
-            let (tile, far) = (pathfind::key(to, blink.size), (to[0] - from[0]).hypot(to[1] - from[1]));
+        Self::log_hops(connection, blink.start, blink.size, &blink.hops);
+        connection.send_raw_many(blink.packets, false);
+    }
+
+    fn log_hops(connection: &mut Connection, mut from: [f32; 2], size: [f32; 2], hops: &[[f32; 2]]) {
+        let count = hops.len();
+        for (i, &to) in hops.iter().enumerate() {
+            let (tile, far) = (pathfind::key(to, size), (to[0] - from[0]).hypot(to[1] - from[1]));
             let line = format_args!("flight hop {}/{count} tile={tile:?} to={to:?} distance={far:.0}", i + 1);
             connection.session.note(line);
             from = to;
         }
-        connection.send_raw_many(blink.packets, false);
+    }
+
+    /// The movement packets for `hops`, turning the avatar the way it goes.
+    fn hop_packets(player: &mut Player, now: Duration, hops: &[[f32; 2]], profile: ProtocolVersion) -> Vec<Vec<u8>> {
+        let mut previous = player.position;
+        let mut packets = Vec::with_capacity(hops.len());
+        for &hop in hops {
+            let side = hop[0] - previous[0];
+            if side.abs() > 1. {
+                player.facing_left = side < 0.;
+            }
+            packets.extend(player.blink_packet(now, hop, profile));
+            previous = hop;
+        }
+        packets
+    }
+
+    /// Flies to the drops in a tile, picks them up and flies back to the same position, all sent
+    /// at once. Without a way back the avatar stays there. Returns how many pickups were sent
+    /// and whether the avatar came back.
+    fn grab(&mut self, connection: &mut Connection, tile: [i32; 2]) -> Result<(usize, bool), String> {
+        self.follow = None;
+        self.cancel_route();
+        let (now, profile) = (connection.clock(), connection.session.profile);
+        let session = &mut connection.session;
+        let ready = session.world.as_ref().zip(session.items.as_ref()).zip(session.avatars.local());
+        let ((world, items), player) = ready.ok_or("You are not in a world yet.")?;
+        let in_tile = |o: &&crate::world::WorldObject| [o.x, o.y].map(|v| ((v + 8.) / 32.).floor() as i32) == tile;
+        let drops: Vec<u32> = world.objects.iter().filter(in_tile).take(16).map(|o| o.uid).collect();
+        if drops.is_empty() {
+            return Err("Nothing is dropped in that tile.".into());
+        }
+        let terrain = pathfind::Terrain {
+            world,
+            items,
+            user: player.user_id,
+            size: player.size,
+            avoid_hazards: !self.on(Flag::GodMode),
+        };
+        let (before, home) = (player.clone(), player.position);
+        let start = player.server_position().unwrap_or(home);
+        let trip = blink::round_trip(&terrain, start, home, tile)?;
+        let landing = *trip.there.last().ok_or("No route to that tile.")?;
+
+        let player = session.avatars.local_mut().ok_or("no local avatar")?;
+        let there = Self::hop_packets(player, now, &trip.there, profile);
+        player.correct(landing)?;
+        let sent = session.collect_after(there, &drops);
+        let player = session.avatars.local_mut().ok_or("no local avatar")?;
+        if !matches!(sent, Ok(1..)) {
+            *player = before;
+            sent?;
+            return Err("You cannot pick that up now.".into());
+        }
+        let mut back = Vec::new();
+        if let Some(hops) = &trip.back {
+            back = Self::hop_packets(player, now, hops, profile);
+            player.correct(home)?;
+        }
+        let (count, size) = (sent?, before.size);
+        Self::log_hops(connection, start, size, &trip.there);
+        connection.session.note(format_args!("grab tile={tile:?} pickups={count}"));
+        Self::log_hops(connection, landing, size, trip.back.as_deref().unwrap_or_default());
+        connection.send_raw_many(back, false);
+        let returned = trip.back.is_some();
+        self.say(if returned { "Grabbed and came back." } else { "Grabbed; there is no way back." });
+        Ok((count, returned))
     }
 
     /// Moves the avatar to the last of `hops`, which start where the server has it.
@@ -1430,19 +1502,10 @@ impl ModMenu {
         hops: Vec<[f32; 2]>,
     ) -> Option<Blink> {
         let end = *hops.last()?;
-        let mut previous = player.position;
-        let mut packets = Vec::with_capacity(hops.len());
-        for &hop in &hops {
-            let side = hop[0] - previous[0];
-            if side.abs() > 1. {
-                player.facing_left = side < 0.;
-            }
-            packets.extend(player.blink_packet(now, hop, profile));
-            previous = hop;
-        }
+        let packets = Self::hop_packets(player, now, &hops, profile);
         player.correct(end).ok()?;
         self.route.flight.points.clear();
-        self.route.settles_at = Some(self.time + BLINK_SETTLE);
+        self.route.settles_at = Some(self.time + if self.route.no_wait { 0. } else { BLINK_SETTLE });
         Some(Blink { start, size: player.size, hops, packets })
     }
 

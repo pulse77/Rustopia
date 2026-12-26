@@ -27,7 +27,38 @@ impl Session {
         Ok(())
     }
 
+    /// Picks up an object the avatar touches.
     pub fn collect_object(&mut self, uid: u32) -> Result<bool, String> {
+        let can = self.can_collect(uid)?;
+        if can {
+            self.send_pickup(uid)?;
+        }
+        Ok(can)
+    }
+
+    /// Picks up objects from where the avatar is now, reached by the movement packets `hops`,
+    /// which go out first. Sends nothing if none of the objects can be picked up.
+    pub fn collect_after(&mut self, hops: Vec<Vec<u8>>, uids: &[u32]) -> Result<usize, String> {
+        let mut can = Vec::new();
+        for &uid in uids {
+            if self.can_collect(uid)? {
+                can.push(uid);
+            }
+        }
+        if can.is_empty() {
+            return Ok(0);
+        }
+        for hop in hops {
+            self.queue_raw(hop, false);
+        }
+        for &uid in &can {
+            self.send_pickup(uid)?;
+        }
+        Ok(can.len())
+    }
+
+    /// Whether the avatar can pick up the object now. Starts the wait before the next try.
+    fn can_collect(&mut self, uid: u32) -> Result<bool, String> {
         let waits = self.pickup_pending.get(&uid).is_some_and(|deadline| self.clock < *deadline);
         if self.state != State::WorldLoaded || !self.inventory.ready || waits {
             return Ok(false);
@@ -45,7 +76,7 @@ impl Session {
         if !self.may_take(player, object) || !may_take_from(player, world, items, tile)? {
             return Ok(false);
         }
-        let (item, position) = (object.item, player.position);
+        let item = object.item;
         // 5.63 OnActivateObject 1405534a9: WorldObject::m_timeTouched is stamped, then
         // PlayerItems::CanFitItem decides.
         self.pickup_pending.insert(uid, self.clock + RETRY);
@@ -54,17 +85,24 @@ impl Session {
             self.add_tile_text(tile, if full { "`4(Backpack full)``" } else { "`!(item maxed)``" });
             return Ok(false);
         }
+        Ok(true)
+    }
+
+    /// Sends the pickup and shows it, without any check.
+    fn send_pickup(&mut self, uid: u32) -> Result<(), String> {
+        let position = self.avatars.local().ok_or("no local avatar")?.position;
         let checksum = position[0].trunc() as i32 + position[1].trunc() as i32 + 4;
         self.outgoing.push_back(interaction::request(11, uid, position, [checksum, 0]));
         if let Some(player) = self.avatars.local_mut() {
             player.mark_pickup();
         }
-        self.play_at("audio/object_collect.wav", center);
         let mut objects = self.world.iter_mut().flat_map(|world| &mut world.objects);
         if let Some(object) = objects.find(|object| object.uid == uid) {
             object.picked_at = Some(self.clock);
+            let center = [object.x + 8., object.y + 8.];
+            self.play_at("audio/object_collect.wav", center);
         }
-        Ok(true)
+        Ok(())
     }
 
     fn may_take(&self, player: &Player, object: &WorldObject) -> bool {

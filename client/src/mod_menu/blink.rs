@@ -221,6 +221,29 @@ pub fn route(terrain: &Terrain, start: [f32; 2], target: [i32; 2]) -> Result<Vec
     Ok(hops)
 }
 
+/// The hops of a visit to a tile.
+pub struct Trip {
+    pub there: Vec<[f32; 2]>,
+    /// Ends exactly at the home position. `None` if there is no way back.
+    pub back: Option<Vec<[f32; 2]>>,
+}
+
+/// Plans a visit to `target` itself, from where the server has the avatar and back to `home`.
+pub fn round_trip(terrain: &Terrain, start: [f32; 2], home: [f32; 2], target: [i32; 2]) -> Result<Trip, String> {
+    let there = route(terrain, start, target)?;
+    let landing = *there.last().ok_or("No route to that tile.")?;
+    if key(landing, terrain.size) != target {
+        return Err("There is no free space in that tile.".into());
+    }
+    let mut back = route(terrain, landing, key(home, terrain.size)).ok();
+    if let Some(back) = &mut back
+        && back.last() != Some(&home)
+    {
+        back.push(home);
+    }
+    Ok(Trip { there, back })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,6 +324,26 @@ mod tests {
         assert_eq!(hops(&["S>G"]).unwrap(), [[2, 0]]);
         assert!(hops(&["G>S"]).is_err());
         assert_eq!(hops(&["G<S"]).unwrap(), [[0, 0]]);
+    }
+
+    #[test]
+    fn a_visit_ends_where_it_began_or_stays_without_a_way_back() {
+        let visit = |rows: &[&str]| {
+            let (world, items, player, [a, b]) = draw(rows);
+            let terrain = Terrain { world: &world, items: &items, user: None, size: player.size, avoid_hazards: true };
+            let mut home = centre(a, player.size);
+            home[0] += 3.;
+            (home, round_trip(&terrain, home, home, b), centre(b, player.size))
+        };
+        let (home, trip, goal) = visit(&["S..............G"]);
+        let trip = trip.unwrap();
+        assert_eq!(trip.there.last(), Some(&goal));
+        assert_eq!(trip.back.unwrap().last(), Some(&home));
+        let (_, trip, goal) = visit(&["S>G"]);
+        let trip = trip.unwrap();
+        assert_eq!(trip.there.last(), Some(&goal));
+        assert!(trip.back.is_none());
+        assert!(visit(&["S#G"]).1.is_err());
     }
 
     /// `ITEMS_DAT`, `WORLD_DUMP`, `FROM` and `TO` as for the walking routes.

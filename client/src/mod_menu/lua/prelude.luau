@@ -123,8 +123,8 @@ function require(name)
 	return result
 end
 
-local function route(x, y, mode)
-	local started, reason = call("route_start", { x = x, y = y, mode = mode })
+local function route(x, y, mode, no_wait)
+	local started, reason = call("route_start", { x = x, y = y, mode = mode, no_wait = no_wait == true })
 	if not started then
 		return nil, reason
 	end
@@ -185,8 +185,15 @@ player = {
 	walk_to = function(x, y)
 		return route(x, y, "walk")
 	end,
-	fly_to = function(x, y)
-		return route(x, y, "fly")
+	fly_to = function(x, y, no_wait)
+		return route(x, y, "fly", no_wait)
+	end,
+	grab = function(x, y)
+		local reply, reason = call("grab", { x = x, y = y })
+		if not reply then
+			return nil, reason
+		end
+		return true, if reply.returned then "returned" else "stayed"
 	end,
 	cancel_route = function()
 		return act("route_cancel")

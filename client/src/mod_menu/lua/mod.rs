@@ -27,7 +27,7 @@ const ACTIONS: &[&str] = &[
     "move", "jump", "stop", "join", "leave", "select", "use_tile", "activate", "chat", "hud",
     "set_skin", "wrench_player", "collect", "dialog_set", "dialog_check", "dialog_click",
     "dialog_submit", "dialog_close", "net_text", "net_raw", "net_packet", "net_inject", "teleport",
-    "route_start", "route_cancel", "mod_set", "knob_set", "farm", "waypoint_add",
+    "route_start", "route_cancel", "grab", "mod_set", "knob_set", "farm", "waypoint_add",
     "waypoint_remove", "recorder",
 ];
 

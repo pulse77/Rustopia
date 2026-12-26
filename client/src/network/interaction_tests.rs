@@ -1285,6 +1285,28 @@ fn background_placement_preserves_foreground_and_consumes_only_local_inventory()
 }
 
 #[test]
+fn hops_go_out_before_the_pickup_and_only_with_it() {
+    let mut session = session();
+    receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 99));
+    while session.take_outgoing().is_some() {}
+    let hops = || vec![vec![1], vec![2]];
+    // Too fresh to be picked up: nothing is sent.
+    assert_eq!(session.collect_after(hops(), &[1]).unwrap(), 0);
+    assert!(session.take_outgoing_packet().is_none());
+    session.tick(Duration::from_millis(630)).unwrap();
+    while session.take_outgoing().is_some() {}
+    assert_eq!(session.collect_after(hops(), &[1]).unwrap(), 1);
+    for hop in hops() {
+        let sent = session.take_outgoing_packet().unwrap();
+        assert_eq!((sent.bytes, sent.reliable), (hop, false));
+    }
+    let pickup = session.take_outgoing_packet().unwrap();
+    assert!(pickup.reliable);
+    assert_eq!(pickup.bytes[4], 11);
+    assert!(session.take_outgoing_packet().is_none());
+}
+
+#[test]
 fn objects_spawn_modify_and_award_only_local_collection() {
     let mut session = session();
     receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 99));

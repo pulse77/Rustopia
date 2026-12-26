@@ -76,7 +76,12 @@ declare player: {
 	stop: () -> (boolean?, string?),
 	-- Finds a path to a tile and waits until it ends. true only at the tile itself.
 	walk_to: (x: number, y: number) -> (boolean?, string?),
-	fly_to: (x: number, y: number) -> (boolean?, string?),
+	-- With no_wait an instant flight does not wait a second to see if the server sends you back:
+	-- true then only means that it was sent.
+	fly_to: (x: number, y: number, no_wait: boolean?) -> (boolean?, string?),
+	-- Flies to the drops in a tile, picks them up and flies back, all sent at once. true means
+	-- that it was sent, with "returned", or "stayed" when there is no way back.
+	grab: (x: number, y: number) -> (boolean?, string?),
 	cancel_route: () -> (boolean?, string?),
 	teleport: (x: number, y: number) -> (boolean?, string?),
 	respawn: () -> (boolean?, string?),
