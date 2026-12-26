@@ -42,7 +42,7 @@ mod inventory;
 mod items;
 mod jammers;
 mod links;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod live_credentials;
 mod media;
 #[cfg(feature = "mod-menu")]

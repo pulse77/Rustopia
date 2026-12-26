@@ -17,7 +17,7 @@ impl Client {
         if !self.live || self.smoke {
             return;
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         match crate::live_credentials::LIVE.load() {
             Ok(Some(login)) => (self.auth_username, self.auth_password) = login,
             Ok(None) => {}
@@ -168,9 +168,9 @@ impl Client {
         self.edited_fields[field::GROW_ID] = false;
         self.edited_fields[field::PASSWORD] = false;
         self.message = Some("Logged out.".into());
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         if self.live && crate::live_credentials::LIVE.forget().is_err() {
-            self.message = Some("Logged out. Remove growtopia-rs/live/GrowID in Windows Credential Manager.".into());
+            self.message = Some("Logged out. Remove growtopia-rs/live/GrowID from the system password store.".into());
         }
         // Otherwise the next person could pick the same Google account.
         #[cfg(any(windows, target_os = "linux"))]

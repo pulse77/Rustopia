@@ -155,11 +155,11 @@ impl Client {
         if version != protocol::DEFAULT_MODERN_VERSION && storage::load_game_version().as_deref() != Some(version) {
             let _ = storage::save_game_version(version);
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         if let Some((name, password)) = self.pending_live_login.take()
             && crate::live_credentials::LIVE.save(&name, &password).is_err()
         {
-            self.message = Some("Signed in, but Windows could not save the Grow ID.".into());
+            self.message = Some("Signed in, but the Grow ID could not be saved.".into());
         }
     }
 

@@ -17,17 +17,18 @@ sending game version 5.63
 the accepted version in `%LOCALAPPDATA%\GrowtopiaRewrite\game-version.txt`.
 `--game-version V` overrides both.
 In the Online menu, open **Server** and choose **Custom** to enter an IP and port.
-After the live game server confirms sign-in, Windows Credential Manager stores
+After the live game server confirms sign-in, Windows Credential Manager (on Linux,
+the Secret Service keyring, such as GNOME Keyring or KWallet) stores
 the last Grow ID and password under `growtopia-rs/live/GrowID`. Opening Live
 again fills both fields. You still press Connect to sign in. Switching to Custom
 clears the fields and keeps the custom address for this run. To forget the saved
-login, log out in Live or remove the entry in Windows Credential Manager.
-Anyone using your Windows account can use the remembered login.
+login, log out in Live or remove the entry in the system password store.
+Anyone using your OS account can use the remembered login.
 
 **Google / Apple** opens Growtopia's official login page in its own window, the
 way the original client does. On Windows it needs the Microsoft Edge WebView2
 Runtime, which Windows 11 includes. On Linux it needs GTK 3 and WebKitGTK 4.1
-(Arch: `webkit2gtk-4.1`; Debian and Ubuntu: `libgtk-3-dev` and
+(Arch: `webkit2gtk-4.1`; Debian and Ubuntu: `libgtk-3-dev`, `libdbus-1-dev` and
 `libwebkit2gtk-4.1-dev`), both to build the client and to run it. You type your details into the provider's page; this client
 only receives the game token. The window's title names the site you are on.
 Google may remember you in `%LOCALAPPDATA%\GrowtopiaRewrite\sign-in-browser`;
@@ -385,7 +386,7 @@ original game's folder.
   step. If several clients run at once, the last one to change a setting wins.
 - **Passwords.** Our save never holds the Grow ID password, its checksums or the
   Personal Settings password. The live login stays in Windows Credential
-  Manager. The 2.994 password must be typed each session, and a Personal
+  Manager or the Linux keyring. The 2.994 password must be typed each session, and a Personal
   Settings password locks that page only until the client closes. The Personal
   Settings choices themselves are kept. All other records, including unknown
   ones, are preserved.

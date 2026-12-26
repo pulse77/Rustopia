@@ -49,6 +49,7 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
 gtk = "0.18"
 soup3 = "0.5"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }

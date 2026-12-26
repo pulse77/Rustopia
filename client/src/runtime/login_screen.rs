@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 pub(super) const RETRIES: u32 = 2;
 /// The official login page throttles closely spaced requests for up to a
-/// minute. Five retries wait 3, 6, 12, 24 and 30 seconds.
+/// minute. Each wait is 1.5 times the last, from 1s; five add up to about 13s.
 pub(super) const WEB_RETRIES: u32 = 5;
 
 #[derive(Default)]
@@ -43,10 +43,10 @@ impl Screen {
     pub(super) fn retry(&mut self, now: f32, reason: &str, limit: u32) -> bool {
         self.progress = None;
         if self.retries >= limit { return false; }
-        let delay = (3u32 << self.retries.min(4)).min(30);
+        let delay = 1.5f32.powi(self.retries.min(9) as i32).min(30.);
         self.retries = self.retries.saturating_add(1);
-        self.log(&format!("{reason} Retrying in {delay}s..."));
-        self.retry_at = Some(now + delay as f32);
+        self.log(&format!("{reason} Retrying in {}s...", (delay * 10.).round() / 10.));
+        self.retry_at = Some(now + delay);
         true
     }
 
@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn retry_schedule_is_bounded_and_single_shot() {
         let mut s = Screen::default();
-        for (limit, waits) in [(RETRIES, &[3., 6.][..]), (WEB_RETRIES, &[3., 6., 12., 24., 30.])] {
+        for (limit, waits) in [(RETRIES, &[1., 1.5][..]), (WEB_RETRIES, &[1., 1.5, 2.25, 3.375, 5.0625])] {
             s = Screen::default();
             for &wait in waits {
                 assert!(s.retry(0., "Network unavailable.", limit));
