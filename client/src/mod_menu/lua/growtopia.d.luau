@@ -82,6 +82,9 @@ declare player: {
 	-- Flies to the drops in a tile, picks them up and flies back, all sent at once. true means
 	-- that it was sent, with "returned", or "stayed" when there is no way back.
 	grab: (x: number, y: number) -> (boolean?, string?),
+	-- Joins the world again at the door in this tile, or at a new one there. true means that it
+	-- started.
+	hop: (x: number, y: number) -> (boolean?, string?),
 	cancel_route: () -> (boolean?, string?),
 	teleport: (x: number, y: number) -> (boolean?, string?),
 	respawn: () -> (boolean?, string?),

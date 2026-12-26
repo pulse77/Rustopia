@@ -1653,6 +1653,12 @@ impl WorldRenderer {
             }
         }
     }
+    #[cfg(feature = "mod-menu")]
+    pub(crate) fn draw_faint_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
+        if let Some(item) = db.records.get(id as usize) {
+            crate::tile_visuals::draw_icon_alpha(c, &self.textures, item, r, 0.6);
+        }
+    }
     pub(crate) fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
             if !crate::small_details::draw_item(c, &self.textures, db, item, r, [255; 4], None, false) {

@@ -86,6 +86,10 @@ impl Client {
             &self.console.rows,
         );
         #[cfg(feature = "mod-menu")]
+        if let (Some((door, at)), Some(items)) = (mods.door_preview(&camera), &connection.session.items) {
+            self.world_renderer.draw_faint_item(canvas, items, door, at);
+        }
+        #[cfg(feature = "mod-menu")]
         mods.draw_world(canvas, &self.resources, connection, camera);
         self.draw_over_world(canvas, camera);
     }

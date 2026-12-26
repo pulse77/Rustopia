@@ -190,6 +190,11 @@ impl ModMenu {
                 let (sent, returned) = self.grab(c, tile)?;
                 Ok(Some(json!({ "ok": true, "sent": sent, "returned": returned })))
             }
+            "hop" => {
+                let tile = Self::world_tile(c, [int("x")? as i32, int("y")? as i32])?;
+                self.hop(c, tile)?;
+                done
+            }
             "net_inject" => {
                 let bytes = netdebug::fake_packet(text("text")?, c.session.avatars.local_id, c.session.profile)?;
                 c.inject_incoming(&bytes)?;

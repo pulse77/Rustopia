@@ -23,6 +23,8 @@ pub struct Marks<'a> {
     pub waypoints: &'a [super::settings::Waypoint],
     /// The drops a click would grab.
     pub grab: Option<super::grab::Hover>,
+    /// The door a click would hop to, or the place for a new one.
+    pub hop: Option<super::hop::Hover>,
 }
 
 pub fn line(c: &mut Canvas, a: [f32; 2], b: [f32; 2], color: [u8; 4], width: f32) {
@@ -41,7 +43,7 @@ fn label(c: &mut Canvas, res: &Resources, text: &str, at: [f32; 2], color: [u8; 
     c.label(res, text, at[0], at[1], SMALL, color, true);
 }
 
-fn tile_rect(camera: &Camera, x: i32, y: i32) -> Rect {
+pub(super) fn tile_rect(camera: &Camera, x: i32, y: i32) -> Rect {
     let a = camera.project([x as f32 * 32., y as f32 * 32.]);
     let b = camera.project([x as f32 * 32. + 32., y as f32 * 32. + 32.]);
     Rect { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }
@@ -93,6 +95,23 @@ fn grab(
             label(c, res, text, [x, y + 12. + i as f32 * 14.], color);
         }
     }
+}
+
+/// A pulsing border around the door a click would hop to, or the tile it would place one in.
+fn hop(c: &mut Canvas, res: &Resources, items: &ItemDatabase, camera: &Camera, now: Duration, hover: super::hop::Hover) {
+    use super::hop::Outlook;
+    let (color, note) = match hover.outlook {
+        Outlook::Hop => (ON, "click to hop".into()),
+        Outlook::Place(door) => (ACCENT, format!("click to place {} and hop", item_name(items, door))),
+        Outlook::Refused(reason) => (BAD, reason.into()),
+    };
+    let r = tile_rect(camera, hover.tile[0], hover.tile[1]);
+    let pulse = (now.as_secs_f32() * 6.).sin() * 0.5 + 0.5;
+    for (gap, alpha) in [(0., 255.), (2. + pulse * 2., 150.), (4. + pulse * 4., 70.)] {
+        let r = Rect { x: r.x - gap, y: r.y - gap, w: r.w + gap * 2., h: r.h + gap * 2. };
+        c.outline(r, [color[0], color[1], color[2], alpha as u8], 2.);
+    }
+    label(c, res, &note, [r.x, r.y + r.h + 12.], color);
 }
 
 pub fn item_name(items: &ItemDatabase, id: u16) -> String {
@@ -259,6 +278,9 @@ pub fn draw(
     }
     if let Some(hover) = marks.grab {
         grab(c, res, world, items, &camera, now, hover);
+    }
+    if let Some(hover) = marks.hop {
+        hop(c, res, items, &camera, now, hover);
     }
     if settings.on(Flag::PlayerInfo) {
         for p in players.actors.values() {

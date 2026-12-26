@@ -9,6 +9,7 @@ mod api;
 pub mod automation;
 mod blink;
 mod grab;
+mod hop;
 pub mod farm_cycle;
 pub mod keys;
 #[cfg(feature = "lua")]
@@ -55,6 +56,8 @@ pub struct FrameInput {
     pub alt: bool,
     /// The key for grabbing drops (G) is held.
     pub grab: bool,
+    /// The key for hopping to a door (H) is held.
+    pub hop: bool,
     /// Keys pressed this frame.
     pub keys: Vec<KeyCode>,
     /// Held left, right, up, down (arrows, WASD, Space for up).
@@ -165,6 +168,7 @@ pub struct ModMenu {
     drag_knob: Option<(Knob, Rect)>,
     area_drag: Option<[i32; 2]>,
     grab: grab::Grab,
+    hop: hop::Hop,
     held: [bool; 4],
     route: Route,
     follow: Option<Follow>,
@@ -255,6 +259,7 @@ impl ModMenu {
             drag_knob: None,
             area_drag: None,
             grab: Default::default(),
+            hop: Default::default(),
             held: [false; 4],
             route: Route::default(),
             follow: None,
@@ -548,6 +553,20 @@ impl ModMenu {
                 consumed.pointer = true;
                 if let Some(hover) = self.grab.hover {
                     self.grab_clicked(c, hover.tile);
+                }
+                return consumed;
+            }
+        }
+        // Holding H marks the door, or the place for one, and a click hops there.
+        let hopping = self.hopping_on() && f.hop && !grabbing && f.in_world && !over && self.focus.is_none();
+        if let Some(c) = connection.as_deref_mut() {
+            let point = f.cursor.zip(f.camera).filter(|_| hopping);
+            let point = point.map(|(p, camera)| [0, 1].map(|i| p[i] / camera.zoom + camera.origin[i]));
+            self.look_for_doors(&c.session, point);
+            if hopping && f.left_pressed {
+                consumed.pointer = true;
+                if let Some(hover) = self.hop.hover {
+                    self.hop_clicked(c, hover.tile);
                 }
                 return consumed;
             }
@@ -1190,6 +1209,7 @@ impl ModMenu {
     /// None while the simulation is paused.
     pub fn before_step(&mut self, connection: &mut Connection, keyboard: Input, dt: f32) -> Option<(Input, f32)> {
         self.sync(connection);
+        self.hop_step(connection);
         let mut controls = self.controls();
         let mut input = keyboard;
         let mut dt = dt * self.settings.time_scale;
@@ -1551,6 +1571,7 @@ impl ModMenu {
             ghost: trace,
             waypoints: &waypoints,
             grab: self.grab.hover,
+            hop: self.hop.hover,
         };
         let cursor = if self.open && self.cursor.is_some_and(|p| self.widget_at(p).is_some()) { None } else { self.cursor };
         overlay::draw(c, res, &self.settings, world, items, &session.avatars, camera, connection.clock(), cursor, &marks);
@@ -1707,7 +1728,7 @@ impl ModMenu {
                 };
                 p.buttons(&[(Cmd::CyclePathMode, mode), (Cmd::CancelRoute, "Cancel route")]);
                 p.slider(Knob::PathStep, self.settings.path_step_ms, 200.);
-                toggles(self, p, &[Flag::InstantPathfinder, Flag::GrabDrops]);
+                toggles(self, p, &[Flag::InstantPathfinder, Flag::GrabDrops, Flag::DoorHopper]);
                 if let Some(t) = self.route.target {
                     let state = match &self.route.walk {
                         Some(walk) => match (walk.looked(), walk.progress()) {

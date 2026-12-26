@@ -195,6 +195,9 @@ player = {
 		end
 		return true, if reply.returned then "returned" else "stayed"
 	end,
+	hop = function(x, y)
+		return act("hop", { x = x, y = y })
+	end,
 	cancel_route = function()
 		return act("route_cancel")
 	end,

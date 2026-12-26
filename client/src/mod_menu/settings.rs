@@ -35,6 +35,7 @@ pub enum Flag {
     PathView,
     InstantPathfinder,
     GrabDrops,
+    DoorHopper,
     DesyncView,
     AutoHarvest,
     AutoFarm,
@@ -75,6 +76,7 @@ impl Flag {
         Flag::PathView,
         Flag::InstantPathfinder,
         Flag::GrabDrops,
+        Flag::DoorHopper,
         Flag::DesyncView,
         Flag::AutoHarvest,
         Flag::AutoFarm,
@@ -114,6 +116,7 @@ impl Flag {
             Flag::PathView => "Show route",
             Flag::InstantPathfinder => "Instant pathfinder",
             Flag::GrabDrops => "Grab drops from afar (hold G and click one)",
+            Flag::DoorHopper => "Door-hopper (hold H and click a door or empty tile)",
             Flag::DesyncView => "Desync view",
             Flag::AutoHarvest => "Auto-harvest ready trees",
             Flag::AutoFarm => "Auto-farm the area",
@@ -188,6 +191,13 @@ pub enum FarmMode {
 pub struct Waypoint {
     pub name: String,
     pub position: [f32; 2],
+}
+
+/// A door whose ID is known.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoorId {
+    pub tile: [i32; 2],
+    pub id: String,
 }
 
 /// A slider.
@@ -334,6 +344,8 @@ pub struct ModSettings {
     pub keep_seeds: f32,
     pub binds: Vec<(Bind, String)>,
     pub waypoints: BTreeMap<String, Vec<Waypoint>>,
+    /// Doors hopped to, by world.
+    pub door_ids: BTreeMap<String, Vec<DoorId>>,
     pub panel: [f32; 2],
     /// Wanted panel size. A smaller window shows less without changing it.
     pub panel_size: [f32; 2],
@@ -374,6 +386,7 @@ impl Default for ModSettings {
                 (Bind::StepOnce, "F11".into()),
             ],
             waypoints: BTreeMap::new(),
+            door_ids: BTreeMap::new(),
             panel: [24., 96.],
             panel_size: [480., 720.],
             panel_collapsed: false,
