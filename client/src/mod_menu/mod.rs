@@ -1449,40 +1449,37 @@ impl ModMenu {
         let (now, profile) = (connection.clock(), connection.session.profile);
         let session = &mut connection.session;
         let ready = session.world.as_ref().zip(session.items.as_ref()).zip(session.avatars.local());
-        let ((world, items), player) = ready.ok_or("You are not in a world yet.")?;
+        let ((world, _), player) = ready.ok_or("You are not in a world yet.")?;
         let in_tile = |o: &&crate::world::WorldObject| [o.x, o.y].map(|v| ((v + 8.) / 32.).floor() as i32) == tile;
         let drops: Vec<u32> = world.objects.iter().filter(in_tile).take(16).map(|o| o.uid).collect();
         if drops.is_empty() {
             return Err("Nothing is dropped in that tile.".into());
         }
-        let terrain = pathfind::Terrain {
-            world,
-            items,
-            user: player.user_id,
-            size: player.size,
-            avoid_hazards: !self.on(Flag::GodMode),
-        };
-        let (before, home) = (player.clone(), player.position);
+        let (size, home) = (player.size, player.position);
         let start = player.server_position().unwrap_or(home);
+        // The quick check comes first: planning takes much longer.
+        let drops = session.collectable_from(pathfind::centre(tile, size), &drops)?;
+        if drops.is_empty() {
+            return Err("You cannot pick that up now.".into());
+        }
+        let ready = session.world.as_ref().zip(session.items.as_ref()).zip(session.avatars.local());
+        let ((world, items), player) = ready.ok_or("You are not in a world yet.")?;
+        let avoid_hazards = !self.on(Flag::GodMode);
+        let terrain = pathfind::Terrain { world, items, user: player.user_id, size, avoid_hazards };
         let trip = blink::round_trip(&terrain, start, home, tile)?;
         let landing = *trip.there.last().ok_or("No route to that tile.")?;
 
         let player = session.avatars.local_mut().ok_or("no local avatar")?;
         let there = Self::hop_packets(player, now, &trip.there, profile);
         player.correct(landing)?;
-        let sent = session.collect_after(there, &drops);
+        session.collect_after(there, &drops)?;
         let player = session.avatars.local_mut().ok_or("no local avatar")?;
-        if !matches!(sent, Ok(1..)) {
-            *player = before;
-            sent?;
-            return Err("You cannot pick that up now.".into());
-        }
         let mut back = Vec::new();
         if let Some(hops) = &trip.back {
             back = Self::hop_packets(player, now, hops, profile);
             player.correct(home)?;
         }
-        let (count, size) = (sent?, before.size);
+        let count = drops.len();
         Self::log_hops(connection, start, size, &trip.there);
         connection.session.note(format_args!("grab tile={tile:?} pickups={count}"));
         Self::log_hops(connection, landing, size, trip.back.as_deref().unwrap_or_default());

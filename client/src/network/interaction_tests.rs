@@ -1285,18 +1285,26 @@ fn background_placement_preserves_foreground_and_consumes_only_local_inventory()
 }
 
 #[test]
-fn hops_go_out_before_the_pickup_and_only_with_it() {
+fn a_far_pickup_is_checked_first_and_sent_after_the_hops() {
     let mut session = session();
     receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 99));
+    let there = session.avatars.local().unwrap().position;
+    let far = [there[0] + 600., there[1]];
+    session.avatars.local_mut().unwrap().position = far;
+    assert!(session.collectable_from(there, &[1]).unwrap().is_empty(), "too fresh");
+    session.clock = Duration::from_millis(630);
     while session.take_outgoing().is_some() {}
-    let hops = || vec![vec![1], vec![2]];
-    // Too fresh to be picked up: nothing is sent.
-    assert_eq!(session.collect_after(hops(), &[1]).unwrap(), 0);
+    assert!(session.collectable_from(far, &[1]).unwrap().is_empty(), "out of reach");
+    // A check sends nothing, moves nothing and can be repeated.
+    for _ in 0..2 {
+        assert_eq!(session.collectable_from(there, &[1]).unwrap(), [1]);
+    }
+    assert_eq!(session.avatars.local().unwrap().position, far);
     assert!(session.take_outgoing_packet().is_none());
-    session.tick(Duration::from_millis(630)).unwrap();
-    while session.take_outgoing().is_some() {}
-    assert_eq!(session.collect_after(hops(), &[1]).unwrap(), 1);
-    for hop in hops() {
+
+    session.avatars.local_mut().unwrap().position = there;
+    session.collect_after(vec![vec![1], vec![2]], &[1]).unwrap();
+    for hop in [vec![1], vec![2]] {
         let sent = session.take_outgoing_packet().unwrap();
         assert_eq!((sent.bytes, sent.reliable), (hop, false));
     }
@@ -1304,6 +1312,7 @@ fn hops_go_out_before_the_pickup_and_only_with_it() {
     assert!(pickup.reliable);
     assert_eq!(pickup.bytes[4], 11);
     assert!(session.take_outgoing_packet().is_none());
+    assert!(!session.collect_object(1).unwrap(), "waits before the next try");
 }
 
 #[test]

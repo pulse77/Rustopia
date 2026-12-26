@@ -36,28 +36,27 @@ impl Session {
         Ok(can)
     }
 
-    /// Picks up objects from where the avatar is now, reached by the movement packets `hops`,
-    /// which go out first. Sends nothing if none of the objects can be picked up.
-    pub fn collect_after(&mut self, hops: Vec<Vec<u8>>, uids: &[u32]) -> Result<usize, String> {
-        let mut can = Vec::new();
-        for &uid in uids {
-            if self.can_collect(uid)? {
-                can.push(uid);
-            }
+    /// Which of the objects the avatar could pick up if it were at `position`.
+    pub fn collectable_from(&mut self, position: [f32; 2], uids: &[u32]) -> Result<Vec<u32>, String> {
+        let player = self.avatars.local_mut().ok_or("no local avatar")?;
+        let actual = std::mem::replace(&mut player.position, position);
+        let checked: Result<Vec<_>, String> = uids.iter().map(|&uid| Ok((uid, self.can_collect(uid)?))).collect();
+        if let Some(player) = self.avatars.local_mut() {
+            player.position = actual;
         }
-        if can.is_empty() {
-            return Ok(0);
-        }
+        Ok(checked?.into_iter().filter(|(_, can)| *can).map(|(uid, _)| uid).collect())
+    }
+
+    /// Picks up objects that `collectable_from` allowed from where the avatar is now. The movement
+    /// packets `hops` that bring it here go out first.
+    pub fn collect_after(&mut self, hops: Vec<Vec<u8>>, uids: &[u32]) -> Result<(), String> {
         for hop in hops {
             self.queue_raw(hop, false);
         }
-        for &uid in &can {
-            self.send_pickup(uid)?;
-        }
-        Ok(can.len())
+        uids.iter().try_for_each(|&uid| self.send_pickup(uid))
     }
 
-    /// Whether the avatar can pick up the object now. Starts the wait before the next try.
+    /// Whether the avatar can pick up the object now. A full backpack is not tried again at once.
     fn can_collect(&mut self, uid: u32) -> Result<bool, String> {
         let waits = self.pickup_pending.get(&uid).is_some_and(|deadline| self.clock < *deadline);
         if self.state != State::WorldLoaded || !self.inventory.ready || waits {
@@ -78,9 +77,9 @@ impl Session {
         }
         let item = object.item;
         // 5.63 OnActivateObject 1405534a9: WorldObject::m_timeTouched is stamped, then
-        // PlayerItems::CanFitItem decides.
-        self.pickup_pending.insert(uid, self.clock + RETRY);
+        // PlayerItems::CanFitItem decides. `send_pickup` stamps it for an item that fits.
         if !self.inventory.can_fit(item, items) {
+            self.pickup_pending.insert(uid, self.clock + RETRY);
             let full = self.inventory.quantity(item) == 0;
             self.add_tile_text(tile, if full { "`4(Backpack full)``" } else { "`!(item maxed)``" });
             return Ok(false);
@@ -91,6 +90,7 @@ impl Session {
     /// Sends the pickup and shows it, without any check.
     fn send_pickup(&mut self, uid: u32) -> Result<(), String> {
         let position = self.avatars.local().ok_or("no local avatar")?.position;
+        self.pickup_pending.insert(uid, self.clock + RETRY);
         let checksum = position[0].trunc() as i32 + position[1].trunc() as i32 + 4;
         self.outgoing.push_back(interaction::request(11, uid, position, [checksum, 0]));
         if let Some(player) = self.avatars.local_mut() {
