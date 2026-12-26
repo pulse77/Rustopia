@@ -1461,6 +1461,30 @@ impl Dialog {
     pub fn picking_item(&self) -> bool {
         self.picker.is_some()
     }
+    /// What the Enter key does: `Some(true)` presses the confirm button, `Some(false)` closes a
+    /// dialog that only informs. `None` if the player has to choose a button.
+    pub fn enter_submits(&self) -> Option<bool> {
+        if self.confirming.is_some() {
+            return Some(true);
+        }
+        if self.picking_item() || self.store || self.shop.is_some() || self.daily.is_some() {
+            return None;
+        }
+        if !self.ok.is_empty() {
+            return Some(true);
+        }
+        let choices = self.records.iter().any(|record| {
+            matches!(
+                record,
+                Record::RatingStar { .. }
+                    | Record::Input(_)
+                    | Record::Checkbox(_)
+                    | Record::Button { .. }
+                    | Record::Link { .. }
+            )
+        });
+        (!self.cancel.is_empty() && !choices).then_some(false)
+    }
     /// After a pick through `add_confirm_item_picker`: the ConfirmMsg to show with Yes!/No!.
     pub fn confirmation(&self) -> Option<&str> {
         let (record, _) = self.confirming?;

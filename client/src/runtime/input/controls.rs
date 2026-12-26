@@ -68,6 +68,10 @@ impl Controls<'_, '_> {
         self.keys.just_pressed(KeyCode::Escape)
     }
 
+    pub fn enter(&self) -> bool {
+        self.keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter])
+    }
+
     pub fn ctrl(&self) -> bool {
         self.keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight])
     }

@@ -1,7 +1,7 @@
 //! Finding the server, connecting to it and reconnecting after a drop.
 use super::client::Client;
 use crate::network::{
-    Connection, ConnectionOptions, TransportMode,
+    Connection, ConnectionOptions, State, TransportMode,
     auth::{AuthState, diagnostics},
     discovery::{self, Target},
     is_private_endpoint,
@@ -13,6 +13,16 @@ use std::{
 };
 
 impl Client {
+    /// A sign-in or a connection is under way. Closing its message would cancel it.
+    pub fn connecting(&self) -> bool {
+        let settled = |state: &State| {
+            matches!(state, State::WorldSelectReady | State::WorldLoaded | State::Disconnected | State::Failed(_))
+        };
+        self.discovery_job.is_some()
+            || self.auth.state.is_busy()
+            || self.session().is_some_and(|session| !settled(&session.state))
+    }
+
     /// Resolves the clarified Connect policy: a literal IP:port connects
     /// directly, while a hostname (or --discover) runs the recovered endpoint
     /// discovery request on a worker thread first.

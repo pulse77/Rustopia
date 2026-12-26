@@ -285,3 +285,14 @@ fn modern_563_focuses_the_first_text_input_but_not_player_pickers() {
     let legacy = Dialog::parse(b"add_text_input|a|A||5\nend_dialog|x||OK").unwrap();
     assert_eq!(legacy.initial_focus(), None);
 }
+
+#[test]
+fn enter_confirms_closes_or_leaves_the_choice() {
+    let enter = |script: &str| Dialog::parse_for_profile(script.as_bytes(), Modern562).unwrap().enter_submits();
+    let door = "add_label|big|Password|left|\nadd_text_input|password|Password:||24|\nend_dialog|password_reply|Cancel|OK|";
+    assert_eq!(enter(door), Some(true));
+    let notice = "add_label|big|Hello|left|\nadd_spacer|small|\nend_dialog|notice|Close||";
+    assert_eq!(enter(notice), Some(false));
+    let menu = "add_label|big|Menu|left|\nadd_button|one|One|noflags|0|0|\nend_dialog|menu|Close||";
+    assert_eq!(enter(menu), None);
+}

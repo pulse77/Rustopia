@@ -105,8 +105,23 @@ fn scroll(client: &mut Client, controls: &mut Controls) {
     }
 }
 
+/// Presses the dialog's confirm button.
+fn enter(client: &mut Client, now: f32) {
+    let focus = client.dialog_view.focus.take();
+    // A dialog can open while the player types in the chat. That Enter was meant for the chat.
+    if focus.is_none() && client.hud.chat_open {
+        return;
+    }
+    let dialog = client.session().and_then(|session| session.dialog.as_ref());
+    match dialog.and_then(|dialog| dialog.enter_submits()) {
+        Some(true) => client.action(Action::DialogSubmit, now),
+        Some(false) => client.action(Action::DialogCancel, now),
+        None => {}
+    }
+}
+
 fn type_text(client: &mut Client, controls: &mut Controls) {
-    let mut ctrl = controls.ctrl();
+    let (now, mut ctrl) = (controls.now(), controls.ctrl());
     for event in controls.typed.read() {
         // A complete injected/native chord can arrive within one frame.
         // Follow modifier events in order; ButtonInput may already show the
@@ -115,13 +130,18 @@ fn type_text(client: &mut Client, controls: &mut Controls) {
             ctrl = event.state.is_pressed();
             continue;
         }
-        let Some(index) = client.dialog_view.focus.filter(|_| event.state.is_pressed()) else { continue };
-        if ctrl && event.key_code == KeyCode::KeyA {
-            client.dialog_view.selected = true;
+        if !event.state.is_pressed() {
             continue;
         }
-        if event.key_code == KeyCode::Enter {
-            client.dialog_view.focus = None;
+        if matches!(event.key_code, KeyCode::Enter | KeyCode::NumpadEnter) {
+            if !event.repeat {
+                enter(client, now);
+            }
+            continue;
+        }
+        let Some(index) = client.dialog_view.focus else { continue };
+        if ctrl && event.key_code == KeyCode::KeyA {
+            client.dialog_view.selected = true;
             continue;
         }
         let selected = client.dialog_view.selected;

@@ -43,6 +43,10 @@ pub fn message(client: &mut Client, controls: &mut Controls) -> bool {
     let now = controls.now();
     if controls.escape() {
         client.action(Action::CloseMessage, now);
+    } else if controls.enter() && !client.hud.chat_open && !client.connecting() {
+        // Agrees to a question, closes anything else.
+        let agree = client.pending_link.is_some();
+        client.action(if agree { Action::LaunchLink } else { Action::CloseMessage }, now);
     } else if let Some(action @ (Action::CloseMessage | Action::LaunchLink)) = controls.window_click(client) {
         client.action(action, now);
     }

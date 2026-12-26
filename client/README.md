@@ -141,6 +141,11 @@ have the keyboard focus. `--smoke-test` plays through the menus; with
 `--server` it also walks, breaks, picks up and places in the world TEST, which
 needs a server started with `--flat-worlds`.
 
+## Dialogs
+
+Enter presses the confirm button (OK, Yes) of a dialog or message, also while typing in one of
+its fields. Escape cancels. On the login page Enter presses Connect.
+
 ## Chat
 
 In a world, press Enter or click the chat bubble to open chat. Type a message

@@ -74,6 +74,10 @@ pub(super) fn input(mut client: ResMut<Client>, mut controls: Controls, mut soun
     }
     text::chat(client, controls);
     text::focused_field(client, controls);
+    // After the typing, so that nothing typed just before Enter is lost.
+    if controls.enter() && client.page == Page::Online && client.message.is_none() {
+        client.action(Action::Connect, now);
+    }
 }
 
 /// The left button went down on `hit`.
