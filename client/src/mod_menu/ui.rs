@@ -92,6 +92,9 @@ pub enum Cmd {
     TeleportDoor,
     TeleportPlayer(i32),
     RoutePlayer(i32),
+    /// Copy a player's movement; with `true` from one block above.
+    FollowPlayer(i32, bool),
+    StopFollow,
     SaveWaypoint,
     GotoWaypoint(usize),
     RouteWaypoint(usize),

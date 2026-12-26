@@ -26,7 +26,7 @@ pub struct Script {
     pub dt: f32,
     pub inputs: Vec<Input>,
 }
-/// Where a dungeon puts an avatar.
+/// Where a dungeon, or a copied player, puts an avatar.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DungeonMove {
     /// Upper left corner.
@@ -2058,6 +2058,40 @@ impl Player {
         }
     }
     /// Makes the next movement packet due at once. It is an ordinary packet and restarts the timer.
+    /// Whether the ordinary gap since the last movement packet has passed.
+    pub fn may_send(&self, now: Duration) -> bool {
+        now >= self.next_send
+    }
+    /// A state that the server must get at once, such as a punch or the answer to a correction.
+    pub fn state_is_urgent(&self) -> bool {
+        self.pending_flags & 0x804 != 0
+    }
+    /// What another avatar's last packet said, or how it stands if it has not moved yet.
+    pub fn last_movement(&self) -> Movement {
+        self.remote.map_or_else(
+            || Movement {
+                position: self.position,
+                velocity: [0.; 2],
+                flags: if self.facing_left { 0x30 } else { 0x20 },
+                item: 0,
+                tile: [-1; 2],
+            },
+            |(_, last, _)| last,
+        )
+    }
+    /// The packet that reports `state` as ours, and whether to send it reliably: like the
+    /// ordinary sender, only a repeated state is. The caller moves the avatar.
+    pub fn mirror_packet(&mut self, state: &Movement, now: Duration) -> (Vec<u8>, bool) {
+        let packet = state_packet(state.flags, 0, state.position, state.velocity, [-1; 2]);
+        let repeated = packet == self.previous_packet;
+        self.idle_repeated = repeated;
+        self.idle_force = false;
+        self.last_real_send = now;
+        self.next_send = now + Duration::from_millis(self.controls.tuning.send_interval_ms);
+        self.server_position = Some(state.position);
+        self.previous_packet = packet.clone();
+        (packet, repeated)
+    }
     pub fn send_now(&mut self) {
         self.next_send = Duration::ZERO;
     }
@@ -2098,8 +2132,6 @@ impl Player {
         if !self.local || (!immediate && now < self.next_send) {
             return None;
         }
-        let mut b = vec![0; 61];
-        b[..4].copy_from_slice(&4u32.to_le_bytes());
         // GetVisualState 0x14050aea0: facing +0x61, ground contact +0xe0 (with 0x200000 while
         // render action 0x19, the wall hang, is set), ice +0xe1.
         let on_solid = self.grounded && self.velocity[1] >= 0.;
@@ -2108,20 +2140,9 @@ impl Player {
             | if on_solid { 0x20 } else { 0 }
             | if on_solid && self.wall_hang { 0x200000 } else { 0 }
             | if self.footing.slick { 0x20000 } else { 0 };
-        b[16..20].copy_from_slice(&flags.to_le_bytes());
-        b[24..28].copy_from_slice(&u32::from(self.hand_item).to_le_bytes());
         let position = packet_position(self.position);
-        for (off, value) in [
-            (28, position[0]),
-            (32, position[1]),
-            (36, self.velocity[0]),
-            (40, self.velocity[1]),
-        ] {
-            b[off..off + 4].copy_from_slice(&value.to_le_bytes());
-        }
         let tile = if flags & 0x8e00 != 0 { self.hand_tile } else { [-1; 2] };
-        b[48..52].copy_from_slice(&tile[0].to_le_bytes());
-        b[52..56].copy_from_slice(&tile[1].to_le_bytes());
+        let b = state_packet(flags, self.hand_item, position, self.velocity, tile);
         // GetVisualState clears the pending flags, tile and item on every call.
         self.pending_flags = 0;
         self.hand_tile = [-1; 2];
@@ -3234,6 +3255,20 @@ pub fn tile_danger(world: &World, items: &ItemDatabase, index: usize) -> Danger 
     } else {
         Danger::None
     }
+}
+
+/// A 5.63 movement packet.
+fn state_packet(flags: u32, item: u16, position: [f32; 2], velocity: [f32; 2], tile: [i32; 2]) -> Vec<u8> {
+    let mut b = vec![0; 61];
+    b[..4].copy_from_slice(&4u32.to_le_bytes());
+    b[16..20].copy_from_slice(&flags.to_le_bytes());
+    b[24..28].copy_from_slice(&u32::from(item).to_le_bytes());
+    for (at, value) in [(28, position[0]), (32, position[1]), (36, velocity[0]), (40, velocity[1])] {
+        b[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    b[48..52].copy_from_slice(&tile[0].to_le_bytes());
+    b[52..56].copy_from_slice(&tile[1].to_le_bytes());
+    b
 }
 
 /// A position as a 5.63 movement packet carries it: whole pixels, halves rounded up.

@@ -54,7 +54,8 @@ impl Session {
             return Ok(());
         }
         self.update_access();
-        self.step_avatars(input, dt, now, dungeon.as_ref())?;
+        let mirrored = if dungeon.is_none() { self.step_mirror(now) } else { None };
+        self.step_avatars(input, dt, now, dungeon.as_ref(), mirrored)?;
         if counter_ticks {
             let _ = self.queue_sound(net_health::COUNTER_SOUND, now);
         }
@@ -117,6 +118,7 @@ impl Session {
         dt: f32,
         now: Duration,
         dungeon: Option<&BTreeMap<i32, DungeonMove>>,
+        mirrored: Option<DungeonMove>,
     ) -> Result<(), String> {
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return Ok(()) };
         let avatars = &mut self.avatars;
@@ -128,6 +130,7 @@ impl Session {
             dt,
             tick,
             in_dungeon: dungeon.is_some(),
+            mirrored,
             view: self.view,
             local_id: avatars.local_id,
             profile: self.profile,
@@ -163,6 +166,8 @@ struct Step<'a> {
     dt: f32,
     tick: f32,
     in_dungeon: bool,
+    /// Where our avatar goes while it copies another player.
+    mirrored: Option<DungeonMove>,
     view: Option<[f32; 4]>,
     local_id: Option<i32>,
     profile: ProtocolVersion,
@@ -216,7 +221,7 @@ impl Step<'_> {
                 && v[3] > player.position[1]
                 && player.position[1] + player.size[1] > v[1]
         });
-        if let Some(moved) = moved {
+        if let Some(moved) = moved.or(self.mirrored.as_ref().filter(|_| player.local)) {
             player.step_dungeon(*moved, self.tick, self.now);
             return Ok(());
         }
@@ -415,6 +420,10 @@ impl Step<'_> {
     fn send_movement(&mut self, player: &mut Player) {
         // A dungeon sends inputs in place of movement packets.
         if self.in_dungeon || player.local && self.doors.using.holds_movement(player.freeze_state) {
+            return;
+        }
+        // The other player's packets stand in for ours, except for what only we did.
+        if self.mirrored.is_some() && player.local && !player.state_is_urgent() {
             return;
         }
         if let Some(packet) = player.packet_for_profile(self.now, self.profile) {

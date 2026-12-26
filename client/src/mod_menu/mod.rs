@@ -20,7 +20,7 @@ pub mod ui;
 
 use crate::avatar::controls::{Controls, HurtResponse, UNLIMITED_AIR_JUMPS};
 use crate::avatar::{Camera, Input, Player, Script};
-use crate::network::Connection;
+use crate::network::{Connection, Mirror};
 use crate::protocol::ProtocolVersion;
 use crate::render::{Canvas, Rect, Resources};
 use crate::world::World;
@@ -87,6 +87,19 @@ struct Route {
     settles_at: Option<f32>,
 }
 
+/// Copying a player's movement. `network::session::mirror` does the copying; the menu brings the
+/// avatar to the player first, with the pathfinder's mode.
+struct Follow {
+    id: i32,
+    name: String,
+    head: bool,
+    /// When a new route to the player may start.
+    next_route: f32,
+}
+
+/// Seconds between routes to a followed player who keeps moving away.
+const FOLLOW_REROUTE: f32 = 1.5;
+
 /// How long an instant flight waits for the server to send the avatar back, in seconds.
 const BLINK_SETTLE: f32 = 1.;
 
@@ -136,6 +149,7 @@ pub struct ModMenu {
     area_drag: Option<[i32; 2]>,
     held: [bool; 4],
     route: Route,
+    follow: Option<Follow>,
     /// Counts started routes, so a script can tell its own route from a later one.
     route_id: u32,
     /// How the last route ended: arrived, closest, cancelled, or why it failed.
@@ -224,6 +238,7 @@ impl ModMenu {
             area_drag: None,
             held: [false; 4],
             route: Route::default(),
+            follow: None,
             route_id: 0,
             route_end: String::new(),
             frame: 1. / 60.,
@@ -614,7 +629,9 @@ impl ModMenu {
         self.teleport_to(connection, pathfind::place(tile, size));
     }
 
+    /// Ends the route, and following a player.
     fn cancel_route(&mut self) {
+        self.follow = None;
         self.end_route("cancelled");
     }
 
@@ -643,6 +660,7 @@ impl ModMenu {
     }
 
     fn start_route(&mut self, connection: &mut Connection, target: [i32; 2]) {
+        self.follow = None;
         self.start_route_as(connection, target, self.settings.path_mode);
     }
 
@@ -652,6 +670,52 @@ impl ModMenu {
         self.route_id = self.route_id.wrapping_add(1);
         self.route_end.clear();
         self.plan_route(connection);
+    }
+
+    fn follow_player(&mut self, connection: &Connection, id: i32, head: bool) {
+        let Some(player) = connection.session.avatars.actors.get(&id).filter(|p| !p.local) else { return };
+        let name = player.name.clone();
+        self.cancel_route();
+        self.say(format!("{} {name}.", if head { "Head walking on" } else { "Following" }));
+        self.follow = Some(Follow { id, name, head, next_route: 0. });
+    }
+
+    /// Hands the followed player to the session, and walks or flies there while it is too far
+    /// away to copy.
+    fn follow_step(&mut self, connection: &mut Connection, taken_over: bool) {
+        let Some(follow) = &mut self.follow else {
+            connection.session.mirror = None;
+            return;
+        };
+        let session = &mut connection.session;
+        let mirror = match &mut session.mirror {
+            Some(mirror) if mirror.target == follow.id => mirror,
+            other => other.insert(Mirror::new(follow.id, follow.head)),
+        };
+        mirror.head = follow.head;
+        let ended = if taken_over { Some("You moved; following stopped.") } else { mirror.ended };
+        let locked = mirror.locked;
+        if let Some(reason) = ended {
+            session.mirror = None;
+            self.cancel_route();
+            self.say(reason);
+            return;
+        }
+        if locked {
+            follow.next_route = 0.;
+            self.end_route("arrived");
+            return;
+        }
+        if self.time < follow.next_route || session.avatars.local().is_none_or(|p| p.dead) {
+            return;
+        }
+        let Some(tile) = session.avatars.actors.get(&follow.id).map(|p| pathfind::key(p.position, p.size)) else { return };
+        // A route that still ends near the player goes on.
+        let near = |to: [i32; 2]| (to[0] - tile[0]).abs() <= 2 && (to[1] - tile[1]).abs() <= 2;
+        if !self.route.target.is_some_and(near) {
+            follow.next_route = self.time + FOLLOW_REROUTE;
+            self.start_route_as(connection, tile, self.settings.path_mode);
+        }
     }
 
     fn plan_route(&mut self, connection: &mut Connection) {
@@ -716,6 +780,10 @@ impl ModMenu {
                     PathMode::Fly => PathMode::Walk,
                     PathMode::Walk => PathMode::Fly,
                 }
+            }
+            Cmd::StopFollow => {
+                self.cancel_route();
+                self.say("Following stopped.");
             }
             Cmd::CancelRoute => {
                 self.cancel_route();
@@ -867,6 +935,7 @@ impl ModMenu {
                     self.start_route(c, pathfind::key(p.0, p.1));
                 }
             }
+            Cmd::FollowPlayer(id, head) => self.follow_player(c, id, head),
             Cmd::SaveWaypoint => {
                 let Some(position) = c.session.avatars.local().map(|p| p.position) else { return };
                 let key = self.world_key();
@@ -1086,6 +1155,8 @@ impl ModMenu {
         let mut dt = dt * self.settings.time_scale;
         if self.paused {
             if !self.step_once {
+                // Nothing may move, so nothing is copied either.
+                connection.session.mirror = None;
                 self.apply(connection, controls);
                 return None;
             }
@@ -1146,6 +1217,9 @@ impl ModMenu {
         if let Some(max) = finished {
             self.say(format!("Trace done: max difference {max:.2}px"));
         }
+        // Freecam uses the movement keys for the camera.
+        let taken_over = keyboard != Input::default() && !self.on(Flag::Freecam);
+        self.follow_step(connection, taken_over);
         // Routes.
         self.frame += (dt.min(0.1) - self.frame) * 0.1;
         if self.route.active() {
@@ -1176,7 +1250,7 @@ impl ModMenu {
             let manual = keyboard != Input::default() && !self.on(Flag::Freecam) || self.recorder.playing();
             let routing = if self.farm_routing() {
                 farm_cycle::Routing::Farm
-            } else if self.route.active() {
+            } else if self.route.active() || self.follow.is_some() {
                 farm_cycle::Routing::Other
             } else {
                 farm_cycle::Routing::Idle
@@ -1214,7 +1288,7 @@ impl ModMenu {
             let farm = self.settings.on(Flag::AutoFarm).then_some((self.settings.farm_mode, self.settings.on(Flag::FarmMove)));
             let (now, harvest) = (connection.clock(), self.settings.on(Flag::AutoHarvest));
             if let Some(automation::Request::Route(tile)) =
-                self.auto.tick(&mut connection.session, now, harvest, farm, self.route.active())
+                self.auto.tick(&mut connection.session, now, harvest, farm, self.route.active() || self.follow.is_some())
             {
                 self.start_route(connection, tile);
             }
@@ -1432,6 +1506,9 @@ impl ModMenu {
         if !self.settings.link.is_clear() {
             active.push("Lag sim");
         }
+        if let Some(follow) = &self.follow {
+            active.push(if follow.head { "Head walk" } else { "Follow" });
+        }
         if self.route.active() {
             active.push("Route");
         }
@@ -1556,6 +1633,13 @@ impl ModMenu {
                 }
                 if let Some(s) = session {
                     p.heading("Players");
+                    if let Some(follow) = &self.follow {
+                        let locked = s.mirror.as_ref().is_some_and(|m| m.locked);
+                        let what = if follow.head { "Head walk" } else { "Following" };
+                        let state = if locked { "in sync" } else { "getting there" };
+                        let color = if locked { ui::ON } else { ui::WARN };
+                        p.item(&format!("{what}: {} ({state})", follow.name), color, &[(Cmd::StopFollow, "Stop")]);
+                    }
                     for (id, player) in &s.avatars.actors {
                         if player.local {
                             continue;
@@ -1564,7 +1648,12 @@ impl ModMenu {
                         p.item(
                             &format!("{} ({},{}){}", player.name, k[0], k[1], if player.invisible { " invisible" } else { "" }),
                             ui::TEXT,
-                            &[(Cmd::TeleportPlayer(*id), "TP"), (Cmd::RoutePlayer(*id), "Route")],
+                            &[
+                                (Cmd::TeleportPlayer(*id), "TP"),
+                                (Cmd::RoutePlayer(*id), "Route"),
+                                (Cmd::FollowPlayer(*id, false), "Follow"),
+                                (Cmd::FollowPlayer(*id, true), "Head walk"),
+                            ],
                         );
                     }
                 }

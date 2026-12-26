@@ -52,7 +52,7 @@ fn the_recorder_keeps_the_keys_of_a_planned_walk() {
     assert_eq!(kept.collect::<Vec<_>>(), [(1000, right), (1015, jump), (2000, Input::default())]);
 }
 
-fn rpc(s: &mut Session, target: i32, delay: i32, name: &str, value: Variant) {
+pub(super) fn rpc(s: &mut Session, target: i32, delay: i32, name: &str, value: Variant) {
     rpc_list(s, target, delay, name, vec![value]);
 }
 
@@ -104,7 +104,7 @@ fn spawn(s: &mut Session, id: i32, local: bool, x: f32) {
     ).into_bytes()));
 }
 
-fn movement(s: &mut Session, id: i32, position: [f32; 2], velocity: [f32; 2], flags: u32) {
+pub(super) fn movement(s: &mut Session, id: i32, position: [f32; 2], velocity: [f32; 2], flags: u32) {
     let mut packet = vec![0; 60];
     packet[0] = 4;
     packet[8..12].copy_from_slice(&id.to_le_bytes());

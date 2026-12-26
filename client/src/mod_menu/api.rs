@@ -176,6 +176,7 @@ impl ModMenu {
                 if c.session.avatars.local().is_none() || c.session.items.is_none() {
                     return Err("no local avatar".into());
                 }
+                self.follow = None;
                 self.start_route_as(c, tile, mode);
                 // An instant flight ends at once; only a planning failure leaves its reason here.
                 if !self.route.active() && self.route_end != "arrived" {

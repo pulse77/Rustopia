@@ -26,6 +26,7 @@ mod dungeon_session;
 mod effects;
 mod item_download;
 mod login_notices;
+pub mod mirror;
 mod modern;
 mod modern559_ping;
 mod npcs;
@@ -203,6 +204,8 @@ pub struct Session {
     pub world: Option<crate::world::World>,
     pub avatars: crate::avatar::Players,
     pub scene_revision: u64,
+    /// The player whose movement we copy.
+    pub mirror: Option<mirror::Mirror>,
     /// The camera's world rectangle [x0, y0, x1, y1], set by the renderer.
     pub view: Option<[f32; 4]>,
     pub zoom_memory: crate::access_zoom::ZoomMemory,

@@ -17,6 +17,8 @@ impl Session {
         if player.local {
             return Ok(());
         }
+        self.mirror_movement(update.net_id, movement, now);
+        let Some(player) = self.avatars.actors.get_mut(&update.net_id) else { return Ok(()) };
         // 5.63 SetVisualState 0x140522b17: a remote jump runs OnJump, sound included.
         // Ground contact comes from bit 0x20 (written to +0xe0 just before).
         if movement.flags & 0x80 != 0

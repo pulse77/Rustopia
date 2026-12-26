@@ -300,6 +300,13 @@ native replay tests run unchanged with the menu idle.
   use only what the avatar can do itself: every move is tried out with the game's own
   physics first, then played back exactly. They follow the switches that are on, such as
   god mode or extra jumps, and end as close as possible if there is no way.
+  - **Follow** next to a player repeats each of their movement packets as our own (position,
+    speed, facing, ground, jump) in the network poll that received it. **Head walk** does the
+    same one block higher, and at their real height while a block is in the way there. The
+    pathfinder brings the avatar near first and after a door or respawn.
+  - Punches, builds, chat, hurts and deaths are not copied. Contact with tiles is not
+    checked while copying. A movement key or Cancel route stops it, and so does a server
+    that moves the avatar back three times in a row.
 - **Combat:** god mode ignores only the client's own contact deaths; server kills
   (OnKilled, freeze state 2) still apply. Anti-knockback can still report hurt to
   the server. Anti-bounce covers bumpers and springs/launchers separately.
