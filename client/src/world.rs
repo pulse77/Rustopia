@@ -418,6 +418,12 @@ pub struct WorldObject {
     pub spawned_at: Option<std::time::Duration>,
     pub picked_at: Option<std::time::Duration>,
 }
+impl WorldObject {
+    /// The tile the object lies in, by its centre.
+    pub fn tile(&self) -> [i32; 2] {
+        [self.x, self.y].map(|v| ((v + 8.) / 32.).floor() as i32)
+    }
+}
 #[derive(Debug, Clone)]
 pub struct WorldEnvironment {
     pub fields: [u16; 4],

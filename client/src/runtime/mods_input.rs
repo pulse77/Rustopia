@@ -43,6 +43,7 @@ pub(super) fn mod_menu_input(
         ctrl,
         shift: keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]),
         alt: keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]),
+        grab: held(&[KeyCode::KeyG]),
         keys: if window.focused { keys.get_just_pressed().copied().collect() } else { Vec::new() },
         held: [
             held(&[KeyCode::ArrowLeft, KeyCode::KeyA]),
