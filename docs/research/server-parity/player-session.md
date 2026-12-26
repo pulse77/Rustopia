@@ -109,8 +109,9 @@ Type-0 validation, in order (numbers in bold are from `config.txt`):
 7. Unless the noclip bit (`+0x46c & 1`) is set, the player rect at the new position must not overlap solid tiles
    (`DoesRectOverlaySolidServerCheck`).
    - Free: step length since the last packet > `max_world_pixels_per_movement_to_punish` **700 px** →
-     `OnSuspicious("moved too far")` and reject; > `max_world_pixels_per_movement` **300 px** needs LOS or A*
-     reachability (`max_astar_steps` **300**) else `OnSuspicious("astar shows move is bad")` and reject.
+     `OnSuspicious("moved too far")` and reject; > `max_world_pixels_per_movement` **300 px** → reject, even with a
+     route. At any accepted length the destination also needs LOS or A* reachability (`max_astar_steps` **300**), else
+     `OnSuspicious("astar shows move is bad")` and reject. [C, GameWorld.c 0x5b9050; corrected 2026-12-26]
    - Solid: `OnSuspiciousTenSecond(1.5)` + `OnSuspicious(2, "on solid tile")` and reject.
    - Rejected: if the last valid position is free → `SendPositionCorrection(lastValid, 0)`, packet position rewritten,
      punch flag stripped; if that is also solid and the player is alive → `OnDamage(100)` (kill).
@@ -602,7 +603,7 @@ Shutdown (`UpdateShutdownStuff @004f1720`): "`4Global System Message``: Restarti
 | `/trade`, `/ignore`, `/friends`, `/top`, `/rate`, `/report`, `/status`, `/stats`, `/time`, `/mods`, `/news`, `/rules`, `/renderworld` | yes | trade/ignore/friends only through the wrench popup | **partial / missing** |
 | Who may use slash commands | everyone for the player list; mod (0x200) and smod (0x4) lists gated | every slash command is limited to the loopback peer; fixture set `/give /find /drop /trash /weather /warp /respawn /doublejump /jumpflags` | **partial**: no role model, remote players get "Admin commands are local-only." |
 | Tank type 0 relay | netID overwritten, rebroadcast to world | same | **implemented** |
-| Movement validation | NaN ban; speed log 8001 / ban 9000; 300 px and 700 px step limits; solid-overlap check with `OnSetPos` correction; LOS/A* | finite, in-bounds, `|v| ≤ 1e6` | **partial**: no step, solid or speed rule, no correction |
+| Movement validation | NaN ban; speed log 8001 / ban 9000; 300 px limit, points above 700 px; solid-overlap check with `OnSetPos` correction; LOS/A* at every length | finite, in-bounds, `|v| ≤ 1e6` | **partial**: no step, solid or speed rule, no correction |
 | Damage from state flags | 0x40 → lava damage, 0x10000 → 1.0; pool 5.0, reset after 3 s | "BURN" logged only; death only through client `respawn*` actions | **missing** |
 | Punch limits | 150 ms punch window, 200 ms animation window, > 8 tiles punished, 300/400 per minute | none in session code | **missing** |
 | Flood limits | movement 400/min log, 550 ban; ASAP 120 per 10 s | none | **missing** |

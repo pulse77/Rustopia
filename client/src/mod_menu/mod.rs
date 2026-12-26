@@ -18,8 +18,9 @@ pub mod settings;
 pub mod ui;
 
 use crate::avatar::controls::{Controls, HurtResponse, UNLIMITED_AIR_JUMPS};
-use crate::avatar::{Camera, Input};
+use crate::avatar::{Camera, Input, Player};
 use crate::network::Connection;
+use crate::protocol::ProtocolVersion;
 use crate::render::{Canvas, Rect, Resources};
 use crate::world::World;
 use bevy::input::keyboard::KeyCode;
@@ -86,7 +87,14 @@ struct Route {
     replans: u32,
     progress_at: f32,
     progress_pos: [f32; 2],
+    /// The avatar's `placements` when the route started.
+    placements: u32,
+    /// An instant flight is sent; until this time the server may still refuse it.
+    settles_at: Option<f32>,
 }
+
+/// How long an instant flight waits for the server to send the avatar back, in seconds.
+const BLINK_SETTLE: f32 = 1.;
 
 impl Route {
     fn active(&self) -> bool {
@@ -645,7 +653,8 @@ impl ModMenu {
     }
 
     fn start_route_as(&mut self, connection: &mut Connection, target: [i32; 2], mode: PathMode) {
-        self.route = Route { target: Some(target), mode, ..Route::default() };
+        let placements = connection.session.avatars.local().map_or(0, |player| player.placements());
+        self.route = Route { target: Some(target), mode, placements, ..Route::default() };
         self.route_id = self.route_id.wrapping_add(1);
         self.route_end.clear();
         self.route_partial = false;
@@ -675,39 +684,8 @@ impl ModMenu {
                 };
                 match result {
                     Ok(points) => {
-                        if self.on(Flag::InstantPathfinder) && !points.is_empty() {
-                            let now = connection.clock();
-                            let profile = connection.session.profile;
-                            let mut packets = Vec::new();
-                            let mut blinking = false;
-                            if let Some(player) = connection.session.avatars.local_mut() {
-                                // The first hop is measured from the server's last stored position.
-                                let start = player.last_packet_position().unwrap_or(player.position);
-                                if let Some(hops) = pathfind::blink_hops(start, &points) {
-                                    let mut previous = player.position;
-                                    for hop in hops {
-                                        let side = hop[0] - previous[0];
-                                        if side.abs() > 1. {
-                                            player.facing_left = side < 0.;
-                                        }
-                                        if let Some(packet) = player.blink_packet(now, hop, profile) {
-                                            packets.push(packet);
-                                        }
-                                        previous = hop;
-                                    }
-                                    let end = *points.last().unwrap();
-                                    let _ = player.correct(end);
-                                    blinking = true;
-                                }
-                            }
-                            if blinking {
-                                connection.send_raw_many(packets, false);
-                                self.arrive();
-                                return;
-                            }
-                        }
                         self.say(format!("Flying to {},{} ({} blocks)", target[0], target[1], points.len()));
-                        self.route.flight.follow(points);
+                        self.route.flight.follow(position, points);
                     }
                     Err(e) => {
                         self.say(e);
@@ -1265,14 +1243,32 @@ impl ModMenu {
     fn fly_step(&mut self, connection: &mut Connection) -> Option<RouteControl> {
         let (noclip, avoid_hazards) = (self.on(Flag::Noclip), !self.on(Flag::GodMode));
         let gap = self.settings.path_step_ms.max(1.) / 1000.;
+        let (now, profile) = (connection.clock(), connection.session.profile);
         let session = &mut connection.session;
         let (world, items) = session.world.as_ref().zip(session.items.as_ref())?;
         let player = session.avatars.local_mut()?;
+        if player.placements() != self.route.placements {
+            self.say("The server moved you; route stopped.");
+            self.end_route("sent back");
+            return None;
+        }
+        if let Some(at) = self.route.settles_at {
+            if self.time >= at {
+                self.arrive();
+            }
+            return None;
+        }
         if player.dead || player.frozen || player.freeze_state != 0 {
             return Some(RouteControl::Hover);
         }
         let terrain = pathfind::Terrain { world, items, user: player.user_id, size: player.size, avoid_hazards };
         let free = |p| noclip || terrain.free(p);
+        let flight = &self.route.flight;
+        let clear = !flight.displaced(player.position) && flight.points.iter().all(|&point| free(point));
+        if clear && self.on(Flag::InstantPathfinder) && let Some(packets) = self.blink_step(player, now, profile) {
+            connection.send_raw_many(packets, false);
+            return None;
+        }
         match self.route.flight.tick(self.time, gap, player.position, free) {
             pathfind::Hop::Wait => {}
             pathfind::Hop::To(next) => {
@@ -1292,6 +1288,28 @@ impl ModMenu {
             pathfind::Hop::Arrived => self.arrive(),
         }
         Some(RouteControl::Hover)
+    }
+
+    /// Moves the avatar to the end of its flight and returns the packets for it, in hops the
+    /// server accepts. `None` if there is no such hop: the flight then goes on block by block.
+    fn blink_step(&mut self, player: &mut Player, now: Duration, profile: ProtocolVersion) -> Option<Vec<Vec<u8>>> {
+        let end = *self.route.flight.points.last()?;
+        let start = player.server_position().unwrap_or(player.position);
+        let hops = pathfind::blink_hops(start, &self.route.flight.points)?;
+        let mut previous = player.position;
+        let mut packets = Vec::with_capacity(hops.len());
+        for hop in hops {
+            let side = hop[0] - previous[0];
+            if side.abs() > 1. {
+                player.facing_left = side < 0.;
+            }
+            packets.extend(player.blink_packet(now, hop, profile));
+            previous = hop;
+        }
+        player.correct(end).ok()?;
+        self.route.flight.points.clear();
+        self.route.settles_at = Some(self.time + BLINK_SETTLE);
+        Some(packets)
     }
 
     fn route_step(&mut self, connection: &mut Connection, dt: f32) -> Option<RouteControl> {

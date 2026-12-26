@@ -1,6 +1,6 @@
 //! Route planning. Fly routes are A* over tiles followed by straight-line smoothing; walk
 //! routes chain walks and jumps whose outcome is checked by running the real controller.
-use crate::avatar::{Danger, Input, Player};
+use crate::avatar::{Danger, Input, Player, packet_position};
 use crate::items::ItemDatabase;
 use crate::world::World;
 use std::cmp::Reverse;
@@ -180,7 +180,7 @@ pub fn fly_route(terrain: &Terrain, start: [f32; 2], target: [i32; 2], noclip: b
 pub struct Flight {
     /// The positions still ahead.
     pub points: Vec<[f32; 2]>,
-    /// Where the last jump ended.
+    /// Where the last jump ended, or where the route starts.
     at: Option<[f32; 2]>,
     next: f32,
 }
@@ -197,14 +197,19 @@ pub enum Hop {
 }
 
 impl Flight {
-    /// Starts on a new route. The gap since the last jump still counts.
-    pub fn follow(&mut self, points: Vec<[f32; 2]>) {
-        (self.points, self.at) = (points, None);
+    /// Starts on a route planned from `start`. The gap since the last jump still counts.
+    pub fn follow(&mut self, start: [f32; 2], points: Vec<[f32; 2]>) {
+        (self.points, self.at) = (points, Some(start));
+    }
+
+    /// Something else has moved the avatar since the last jump.
+    pub fn displaced(&self, position: [f32; 2]) -> bool {
+        self.at.is_some_and(|at| (at[0] - position[0]).hypot(at[1] - position[1]) > 4.)
     }
 
     /// Decides what happens at `now`; jumps are at least `gap` seconds apart.
     pub fn tick(&mut self, now: f32, gap: f32, position: [f32; 2], free: impl Fn([f32; 2]) -> bool) -> Hop {
-        if self.at.is_some_and(|at| (at[0] - position[0]).hypot(at[1] - position[1]) > 4.) {
+        if self.displaced(position) {
             return Hop::Displaced;
         }
         let Some(&next) = self.points.first() else { return Hop::Arrived };
@@ -223,12 +228,10 @@ impl Flight {
 
 /// Most route blocks one instant-flight packet hops over.
 const BLINK_BLOCKS: usize = 9;
-/// Farthest one blink hop moves from the server's last stored position (300 px, inclusive).
+/// Farthest one blink hop moves from the server's last stored position, inclusive. The old server
+/// refuses longer steps (`max_world_pixels_per_movement`, 0x5b9050; see
+/// docs/research/server-parity/player-session.md). Not confirmed on the live server.
 const BLINK_HOP: f32 = 300.;
-
-fn packet_position(position: [f32; 2]) -> [f32; 2] {
-    [(position[0] + 0.5).floor(), (position[1] + 0.5).floor()]
-}
 
 /// Cuts a flight route into instant-flight hops in order: at most nine path points per packet,
 /// each within the server's movement distance of the previous hop (or `start`). Distances use
@@ -550,14 +553,14 @@ mod tests {
     fn jumps_keep_their_gap_and_stop_when_something_is_wrong() {
         let (a, b) = ([6., 1.], [38., 1.]);
         let mut flight = Flight::default();
-        flight.follow(vec![a, b]);
+        flight.follow([0., 0.], vec![a, b]);
         assert_eq!(flight.tick(10., 0.2, [0., 0.], |_| true), Hop::To(a));
         assert_eq!(flight.tick(10.1, 0.2, a, |_| true), Hop::Wait);
         assert_eq!(flight.tick(10.25, 0.2, [0., 90.], |_| true), Hop::Displaced);
         assert_eq!(flight.tick(10.25, 0.2, a, |_| false), Hop::Blocked);
         assert_eq!(flight.tick(10.25, 0.2, a, |_| true), Hop::To(b));
         assert_eq!(flight.tick(10.26, 0.2, b, |_| true), Hop::Arrived);
-        flight.follow(vec![a]);
+        flight.follow(b, vec![a]);
         assert_eq!(flight.tick(10.3, 0.2, b, |_| true), Hop::Wait);
     }
 

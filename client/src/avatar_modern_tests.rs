@@ -60,7 +60,7 @@ fn blink_packets_carry_flag_800_at_distinct_positions_without_waiting() {
     }
     assert_ne!(packets[0], packets[1]);
     assert_ne!(packets[1], packets[2]);
-    assert_eq!(player.last_packet_position(), Some([288., 32.]));
+    assert_eq!(player.server_position(), Some([288., 32.]));
     assert!(player.packet_for_profile(ms(50), Modern562).is_none(), "the hops do not schedule another state");
     player.correct([288., 32.]).unwrap();
     assert_eq!(player.position, [288., 32.]);
@@ -245,4 +245,17 @@ fn modern_position_reset_marker_and_death_are_reliable() {
         .unwrap();
     assert_eq!(Movement::read(&death[4..]).unwrap().flags & 0x904, 0x904);
     assert!(player.last_packet_reliable());
+}
+
+/// The server's own idea of our position follows our packets and its corrections, not local moves.
+#[test]
+fn the_server_position_follows_packets_and_corrections() {
+    let (_, _, mut player) = tests::scene();
+    assert_eq!(player.server_position(), None);
+    player.correct([70.5, 33.]).unwrap();
+    assert_eq!((player.server_position(), player.placements()), (None, 0), "a local move is not reported yet");
+    player.packet_for_profile(Duration::ZERO, Modern562).unwrap();
+    assert_eq!(player.server_position(), Some([71., 33.]));
+    player.correct_for_profile([10., 20.], Modern562).unwrap();
+    assert_eq!((player.server_position(), player.placements()), (Some([10., 20.]), 1));
 }

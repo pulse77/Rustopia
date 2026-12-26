@@ -215,6 +215,8 @@ pub struct Player {
     pub on_screen: bool,
     next_send: Duration,
     previous_packet: Vec<u8>,
+    server_position: Option<[f32; 2]>,
+    placements: u32,
     force_send: bool,
     idle_repeated: bool,
     idle_next: Duration,
@@ -611,6 +613,8 @@ impl Player {
             on_screen: true,
             next_send: Duration::ZERO,
             previous_packet: Vec::new(),
+            server_position: None,
+            placements: 0,
             force_send: true,
             idle_repeated: false,
             idle_next: Duration::ZERO,
@@ -654,8 +658,10 @@ impl Player {
         profile: ProtocolVersion,
     ) -> Result<(), String> {
         self.correct(position)?;
+        self.placements = self.placements.wrapping_add(1);
         if self.local && profile == ProtocolVersion::Modern562 {
             self.pending_flags |= 4;
+            self.server_position = Some(packet_position(position));
         }
         Ok(())
     }
@@ -2044,13 +2050,14 @@ impl Player {
         self.position = actual;
         packet
     }
-    /// Position in the last movement packet built for this avatar, as the server reads it.
-    pub fn last_packet_position(&self) -> Option<[f32; 2]> {
-        let bytes = self.previous_packet.get(28..36)?;
-        Some([
-            f32::from_le_bytes(bytes[0..4].try_into().ok()?),
-            f32::from_le_bytes(bytes[4..8].try_into().ok()?),
-        ])
+    /// Where the server has this avatar: the last position we reported, or the one it put us at
+    /// since. `None` before the first of them.
+    pub fn server_position(&self) -> Option<[f32; 2]> {
+        self.server_position
+    }
+    /// How often the server has moved this avatar.
+    pub fn placements(&self) -> u32 {
+        self.placements
     }
     /// 5.63 AvatarPacketSender::OnUpdate (0x1404f2600). A state waits for the next
     /// 200 ms slot unless its flags hold 0x800 (punch, build, death, respawn) or the
@@ -2074,9 +2081,10 @@ impl Player {
             | if self.footing.slick { 0x20000 } else { 0 };
         b[16..20].copy_from_slice(&flags.to_le_bytes());
         b[24..28].copy_from_slice(&u32::from(self.hand_item).to_le_bytes());
+        let position = packet_position(self.position);
         for (off, value) in [
-            (28, (self.position[0] + 0.5).floor()),
-            (32, (self.position[1] + 0.5).floor()),
+            (28, position[0]),
+            (32, position[1]),
             (36, self.velocity[0]),
             (40, self.velocity[1]),
         ] {
@@ -2114,6 +2122,7 @@ impl Player {
         self.last_real_send = now;
         self.last_packet_reliable = flags & 4 != 0;
         self.previous_packet = b.clone();
+        self.server_position = Some(position);
         Some(b)
     }
     /// 5.63 ProcessTileWeAreOverLocalOrNot 0x14051c3e0: over a tile whose item below
@@ -3196,6 +3205,11 @@ pub fn tile_danger(world: &World, items: &ItemDatabase, index: usize) -> Danger 
     } else {
         Danger::None
     }
+}
+
+/// A position as a 5.63 movement packet carries it: whole pixels, halves rounded up.
+pub fn packet_position(position: [f32; 2]) -> [f32; 2] {
+    position.map(|v| (v + 0.5).floor())
 }
 
 /// Whether an avatar rectangle at `pos` overlaps a tile that blocks it.
