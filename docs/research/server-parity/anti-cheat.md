@@ -44,6 +44,28 @@ For each movement packet, measured from the last accepted position:
 - `max_movement_before_forced_jump_back` **18** is read from the config, but nothing in the
   server code was found to use it.
 
+### Live check of single hops (2026-12-26, live 5.63 server, one world)
+
+The route check was repeated outside the server and compared with hops sent to the live server.
+The search goes left, up, down and right only, never down into a platform or against a one-way
+block. It takes the first waiting tile with the least distance to both ends together, and it does
+not drop tiles that wait twice, so open space uses up the 300 steps quickly.
+
+The check explains 111 of 112 different hops, sent alone or inside instant flights:
+
+| Hop | Live result |
+|---|---|
+| Clear line, or up to 297 steps | all let through |
+| No clear line and 304 to 520 steps | 8 refused, 1 let through (351 steps; why is open) |
+| No way at all, for example behind a locked door | 6 of 6 refused |
+
+Refused hops only moved the avatar back to the last accepted position.
+
+A diagonal step between two blocks that touch at a corner was refused too. There the straight line
+runs exactly through the corner, so rounding decides; the client counts such a line as blocked.
+With these rules an instant flight of 55 hops (about 1,000 blocks on foot), sent in one burst, was
+let through completely.
+
 ## Packet counts (code for movement, config for the rest)
 
 | What | Log | Ban |

@@ -80,7 +80,7 @@ impl Terrain<'_> {
     }
 }
 
-fn nearest_free(terrain: &Terrain, target: [i32; 2]) -> Option<[i32; 2]> {
+pub fn nearest_free(terrain: &Terrain, target: [i32; 2]) -> Option<[i32; 2]> {
     for radius in 0..6i32 {
         let mut best: Option<([i32; 2], i32)> = None;
         for dy in -radius..=radius {
@@ -113,6 +113,7 @@ pub fn fly_route(terrain: &Terrain, start: [f32; 2], target: [i32; 2], noclip: b
     let begin = key(start, terrain.size);
     let begin = [begin[0].clamp(0, w - 1), begin[1].clamp(0, h - 1)];
     let index = |t: [i32; 2]| (t[1] * w + t[0]) as usize;
+    let grid = super::blink::Grid::new(terrain);
     let count = (w * h) as usize;
     let mut g = vec![f32::INFINITY; count];
     let mut parent = vec![u32::MAX; count];
@@ -144,6 +145,15 @@ pub fn fly_route(terrain: &Terrain, start: [f32; 2], target: [i32; 2], noclip: b
             }
             // No corner cutting.
             if dx != 0 && dy != 0 && (!free([t[0] + dx, t[1]]) || !free([t[0], t[1] + dy])) {
+                continue;
+            }
+            // The server lets nobody down into a platform or back through a one-way block.
+            let way = |a: [i32; 2], b: [i32; 2]| grid.step(current, a).and_then(|i| grid.step(i, b)).is_some();
+            let passes = match (dx, dy) {
+                (0, _) | (_, 0) => grid.step(current, [dx, dy]).is_some(),
+                _ => way([dx, 0], [0, dy]) || way([0, dy], [dx, 0]),
+            };
+            if !noclip && !passes {
                 continue;
             }
             let cost = g[current] + if dx != 0 && dy != 0 { std::f32::consts::SQRT_2 } else { 1. };
@@ -226,9 +236,9 @@ const BLINK_BLOCKS: usize = 9;
 /// Farthest one blink hop moves from the server's last stored position, inclusive. The old server
 /// refuses longer steps (`max_world_pixels_per_movement`, 0x5b9050; see
 /// docs/research/server-parity/player-session.md). Not confirmed on the live server.
-const BLINK_HOP: f32 = 300.;
+const BLINK_HOP: f32 = super::blink::HOP;
 
-/// Cuts a flight route into instant-flight hops in order: at most nine path points per packet,
+/// For noclip, where no walls count; `blink::route` plans the others. Cuts a flight route into instant-flight hops in order: at most nine path points per packet,
 /// each within the server's movement distance of the previous hop (or `start`). Distances use
 /// packet coordinates so the 300 px limit is checked as the server sees it. Returns `None` if
 /// even the first path point cannot be reached within one hop from `start`.

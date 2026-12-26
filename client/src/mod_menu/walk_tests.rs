@@ -530,7 +530,7 @@ pub fn dump() -> (World, ItemDatabase, Player) {
 }
 
 /// A tile named in the environment as "x,y".
-fn pair(name: &str) -> [i32; 2] {
+pub fn pair(name: &str) -> [i32; 2] {
     let text = std::env::var(name).unwrap();
     let (x, y) = text.split_once(',').unwrap();
     [x.parse().unwrap(), y.parse().unwrap()]

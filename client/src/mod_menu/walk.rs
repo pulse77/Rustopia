@@ -1158,4 +1158,4 @@ fn stop(
 
 #[cfg(test)]
 #[path = "walk_tests.rs"]
-mod tests;
+pub mod tests;
