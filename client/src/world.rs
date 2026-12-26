@@ -361,7 +361,7 @@ pub fn is_world_lock_for_profile(id: u16, _profile: ProtocolVersion) -> bool {
     is_world_lock(id)
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct TreeGrowth {
     pub elapsed: u32,
     pub fruit_count: u8,

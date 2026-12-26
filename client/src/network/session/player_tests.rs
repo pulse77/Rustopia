@@ -33,6 +33,25 @@ fn targeted_killed_correction_and_unfreeze_restore_only_the_target_actor() {
     assert_eq!(s.avatars.actors[&2].position, [96., 98.]);
 }
 
+#[test]
+fn the_recorder_keeps_the_keys_of_a_planned_walk() {
+    use crate::avatar::{Input, Script};
+    let mut s = session();
+    spawn(&mut s, 1, true, 32.);
+    s.journal = Some(diagnostics::Journal::default());
+    let right = Input { right: true, ..Input::default() };
+    let jump = Input { right: true, jump: true, jump_pressed: true, ..Input::default() };
+    let script = Script { dt: 0.015, inputs: vec![right, jump] };
+    s.avatars.local_mut().unwrap().script = Some(script);
+    s.step_players(Input::default(), 0.03, Duration::from_secs(1)).unwrap();
+    s.step_players(Input::default(), 0.03, Duration::from_secs(2)).unwrap();
+    let kept = s.journal.unwrap().entries.into_iter().map(|(at, action)| match action {
+        diagnostics::GameAction::Input(input) => (at.as_millis(), input),
+        other => panic!("{other:?}"),
+    });
+    assert_eq!(kept.collect::<Vec<_>>(), [(1000, right), (1015, jump), (2000, Input::default())]);
+}
+
 fn rpc(s: &mut Session, target: i32, delay: i32, name: &str, value: Variant) {
     rpc_list(s, target, delay, name, vec![value]);
 }

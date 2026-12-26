@@ -656,14 +656,17 @@ impl ModMenu {
 
     fn plan_route(&mut self, connection: &mut Connection) {
         let Some(target) = self.route.target else { return };
-        let Some(position) = connection.session.avatars.local().map(|p| p.position) else { return };
+        let session = &connection.session;
+        let ready = session.world.as_ref().zip(session.items.as_ref()).zip(session.avatars.local());
+        let Some(((world, items), player)) = ready else {
+            self.say("You are not in a world yet.");
+            self.end_route(self.status.clone());
+            return;
+        };
+        let position = player.position;
         match self.route.mode {
             PathMode::Fly => {
                 let result = {
-                    let session = &connection.session;
-                    let (Some(world), Some(items), Some(player)) = (session.world.as_ref(), session.items.as_ref(), session.avatars.local()) else {
-                        return;
-                    };
                     let terrain = pathfind::Terrain {
                         world,
                         items,
@@ -685,10 +688,6 @@ impl ModMenu {
                 }
             }
             PathMode::Walk => {
-                let session = &connection.session;
-                let (Some(world), Some(items), Some(player)) = (session.world.as_ref(), session.items.as_ref(), session.avatars.local()) else {
-                    return;
-                };
                 let Some(goal) = walk::goal(world, items, player, target) else {
                     self.say("There is no place to stand near it.");
                     self.end_route(self.status.clone());
@@ -1193,7 +1192,16 @@ impl ModMenu {
                     self.farm_route = Some(self.route_id);
                 }
                 farm_cycle::Act::Halt => {
-                    self.stop_farm_route();
+                    if manual {
+                        self.stop_farm_route();
+                        if let Some(player) = connection.session.avatars.local_mut() {
+                            player.script = None;
+                        }
+                    } else if self.farm_routing() && let Some(walk) = &mut self.route.walk {
+                        // It may be in the middle of a jump over something deadly.
+                        walk.end_soon();
+                        self.farm_route = None;
+                    }
                     input = if self.on(Flag::Freecam) { Input::default() } else { keyboard };
                 }
                 farm_cycle::Act::Keys(keys) => {
@@ -1204,8 +1212,9 @@ impl ModMenu {
             }
         } else if self.settings.on(Flag::AutoHarvest) || self.settings.on(Flag::AutoFarm) {
             let farm = self.settings.on(Flag::AutoFarm).then_some((self.settings.farm_mode, self.settings.on(Flag::FarmMove)));
+            let (now, harvest) = (connection.clock(), self.settings.on(Flag::AutoHarvest));
             if let Some(automation::Request::Route(tile)) =
-                self.auto.tick(connection, self.settings.on(Flag::AutoHarvest), farm, self.route.active())
+                self.auto.tick(&mut connection.session, now, harvest, farm, self.route.active())
             {
                 self.start_route(connection, tile);
             }

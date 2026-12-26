@@ -67,6 +67,16 @@ impl MoveState {
         let slow = if self.footing.slick { 4. } else { 0. };
         self.grounded && !self.wall_hang && self.velocity[1] == 0. && self.velocity[0].abs() <= slow
     }
+    /// Nothing about the avatar changes while it stands here with no key pressed.
+    pub fn calm(&self) -> bool {
+        self.resting() && self.velocity == [0.; 2] && !self.dash.busy()
+    }
+    /// The last update changed nothing, so the same keys will not change anything either.
+    pub fn stuck_since(&self, before: &MoveState) -> bool {
+        let moving = |s: &MoveState| [s.position, s.velocity, s.remainder];
+        // A board sinks after a while.
+        moving(self) == moving(before) && self.mode() == before.mode() && !self.footing.floating()
+    }
     /// Whether the jump key is down and counts: after a bumper it has to be pressed again.
     pub fn holding(&self) -> bool {
         self.jump_held && !self.jump_dropped
@@ -82,13 +92,18 @@ impl MoveState {
 pub(super) struct Surroundings {
     pub wells: bool,
     pub antigravity: bool,
+    pub stompers: bool,
 }
+
+/// It throws an avatar that falls fast enough into it back up; `Session::walk_in_contact`.
+const STEAM_STOMPER: u16 = 3270;
 
 impl Surroundings {
     pub fn of(world: &World) -> Self {
         Self {
             wells: world.tiles.iter().any(|t| t.foreground == super::GRAVITY_WELL && t.flags & 0x40 != 0),
             antigravity: crate::jammers::antigravity_on(world),
+            stompers: world.tiles.iter().any(|t| t.foreground == STEAM_STOMPER),
         }
     }
 }
@@ -229,6 +244,10 @@ impl Rehearsal {
     pub fn runs_on(&self) -> bool {
         self.body.clothing[4] == super::AUTORUN_FACE || self.body.clothing[3] == super::AUTORUN_FEET
     }
+    /// Being hurt does not throw the avatar back, but the server hears of it.
+    pub fn absorbs(&self) -> bool {
+        self.body.controls.contact.hurt == controls::HurtResponse::Absorb
+    }
     pub fn climbs(&self, items: &ItemDatabase) -> bool {
         swimming::climbs(items, &self.body.clothing, self.body.state[1])
     }
@@ -239,7 +258,7 @@ impl Rehearsal {
             || state & 1 != 0
             || match danger {
                 super::Danger::Lethal => !contact.lethal || state & (1 << 10) != 0,
-                super::Danger::Hurt => contact.hurt != controls::HurtResponse::Apply || state & (1 << 9) != 0,
+                super::Danger::Hurt => contact.hurt == controls::HurtResponse::Ignore || state & (1 << 9) != 0,
                 super::Danger::Bounce => !contact.springs && !contact.bumpers,
                 super::Danger::None => true,
             };
@@ -252,12 +271,15 @@ impl Rehearsal {
         p.springs.clear();
         p.v2 = Default::default();
         if p.step(input, world, items, dt, Duration::ZERO).is_err() || p.dead {
-            Outcome::Dead
-        } else if p.hurt_flash > 0. && p.controls.contact.hurt == controls::HurtResponse::Apply {
-            Outcome::Hurt
-        } else {
-            Outcome::Fine
+            return Outcome::Dead;
         }
+        let stomped = p.rehearsal.is_some_and(|s| s.stompers) && p.velocity[1] > 300.;
+        if stomped
+            && swimming::center_tile(world, p).is_some_and(|t| t.foreground == STEAM_STOMPER && t.damage.amount == 0)
+        {
+            p.velocity[1] = -225.;
+        }
+        if p.hurt_flash > 0. { Outcome::Hurt } else { Outcome::Fine }
     }
 }
 

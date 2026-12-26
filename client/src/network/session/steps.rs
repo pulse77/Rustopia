@@ -26,7 +26,13 @@ impl Session {
         if self.state != State::WorldLoaded {
             return Ok(());
         }
-        self.record(now, GameAction::Input(input));
+        // A planned stretch runs several updates or none in a frame.
+        match self.avatars.local().and_then(|player| player.script.clone()) {
+            Some(script) => script.inputs.iter().enumerate().for_each(|(i, &input)| {
+                self.record(now + Duration::from_secs_f32(script.dt * i as f32), GameAction::Input(input));
+            }),
+            None => self.record(now, GameAction::Input(input)),
+        }
         let Some(world) = &mut self.world else { return Ok(()) };
         crate::dropped_items::expire_pickups(world, now);
         self.avatars.visual_time = now;

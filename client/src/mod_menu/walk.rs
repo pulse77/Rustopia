@@ -10,6 +10,7 @@
 //! The result is the keys for every update. [`Walk`] plays them back with the same time
 //! step, so the avatar does exactly what was tried out.
 use super::pathfind::key;
+use crate::avatar::controls::HurtResponse;
 use crate::avatar::rehearsal::{MoveState, Outcome, Rehearsal};
 use crate::avatar::{
     Danger, Input, Player, Script, collides_ignoring_one_way, floor_tile, overlaps_solid, tile_danger,
@@ -25,6 +26,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const TILE: f32 = 32.;
+/// The item action of portals.
+const PORTAL: u8 = 26;
 /// Seconds that being hurt is worth avoiding, and that a jump is.
 const HURT_COST: f32 = 4.;
 const JUMP_COST: f32 = 0.12;
@@ -58,11 +61,17 @@ const DETAILS: [Detail; 4] = [
 const ROAM: usize = DETAILS.len();
 const ROAM_SHARE: f32 = 0.4;
 const ROAM_DETAIL: usize = 1;
-/// Hits that the server lets an avatar take, as long as none is `HEALS` milliseconds after the
-/// one before. Hits in quick succession are reported as one.
+/// A hit puts roaming off as much as this many visits: a quarter more work, far fewer hits.
+const ROAM_HIT: u32 = 5;
+/// Hits that the server lets an avatar take. It forgets them after `HEALS` milliseconds without
+/// one. A movement packet reports one hit, and there are `PACKET` milliseconds between two. An
+/// avatar that absorbs hits reports one for each `FLASH`.
 const MOST_HITS: u8 = 4;
 const HEALS: u64 = 3000;
-const ONE_HIT: u64 = 200;
+const PACKET: u64 = 200;
+const FLASH: u64 = 400;
+/// The longest move, in updates.
+const LONGEST: u16 = 300;
 
 /// What each tile means to an avatar passing through or standing above it.
 struct Ground {
@@ -80,7 +89,7 @@ struct Ground {
     deadline: Vec<bool>,
     /// Something here or just below throws the avatar, higher if the jump key is down.
     throws: Vec<bool>,
-    /// Pixels that the water from here upwards adds to a rise.
+    /// Pixels that the water anywhere above here can add to a rise.
     water: Vec<f32>,
     /// Rows that the air jumps of one landing gain.
     air: u8,
@@ -132,7 +141,7 @@ impl Ground {
             ground.open[i] = ghost || !solid && danger != Danger::Lethal;
             ground.stops[i] =
                 if ghost { [false; 3] } else { [kind == 5 && mirrored, kind == 5 && !mirrored, kind == 7] };
-            ground.portal[i] = action == 26;
+            ground.portal[i] = action == PORTAL;
             ground.deadline[i] = body.controls.contact.lethal && crate::hazards::kills_in_time(world, i);
             throws[i] = matches!(danger, Danger::Hurt | Danger::Bounce);
             if (solid || kind == 2) && danger != Danger::Lethal {
@@ -145,9 +154,13 @@ impl Ground {
                 (Danger::Bounce, _) => r.rise(tuning.spring_speed.max(tuning.bumper_speed), world, dt),
                 _ => around[i],
             };
+            if ground.open[i] {
+                let above = |dx: i32| ground.index([i as i32 % width + dx, i as i32 / width - 1]);
+                let most = (-1..=1).filter_map(above).map(|i| ground.water[i]).fold(0., f32::max);
+                ground.water[i] = most;
+            }
             if tile.flags & crate::tile_visuals::WATER != 0 && !body.controls.surfaces.ignore_water {
-                let above = if i >= width as usize { ground.water[i - width as usize] } else { 0. };
-                ground.water[i] = above + TILE * (1. - tuning.water_scale.clamp(0., 1.));
+                ground.water[i] += TILE * (1. - tuning.water_scale.clamp(0., 1.));
                 let stroke = r.rise(tuning.weak_jump_speed / tuning.water_scale.max(0.05).sqrt(), world, dt);
                 around[i] = around[i].max(jump).max(stroke);
             }
@@ -176,6 +189,9 @@ impl Ground {
             }
         }
         ground
+    }
+    fn is_portal(world: &World, items: &ItemDatabase, t: [i32; 2]) -> bool {
+        action(world, items, (t[1] * world.width as i32 + t[0]) as usize) == PORTAL
     }
     fn index(&self, t: [i32; 2]) -> Option<usize> {
         (t[0] >= 0 && t[1] >= 0 && t[0] < self.width && t[1] < self.height).then(|| (t[1] * self.width + t[0]) as usize)
@@ -221,6 +237,18 @@ pub fn goal(world: &World, items: &ItemDatabase, player: &Player, target: [i32; 
     if target[0] < 0 || target[1] < 0 || target[0] >= width || target[1] >= height {
         return None;
     }
+    if action(world, items, (target[1] * width + target[0]) as usize) == PORTAL {
+        return Some(target);
+    }
+    // On a platform, not on the floor below it.
+    let above = [target[0], target[1] - 1];
+    let platform = world
+        .tiles
+        .get((target[1] * width + target[0]) as usize)
+        .is_some_and(|tile| items.records.get(tile.foreground as usize).is_some_and(|item| item.collision_type == 2));
+    if platform && target[1] > 0 && stands(above) {
+        return Some(above);
+    }
     let below = (target[1]..height).map(|y| [target[0], y]).take_while(|&t| !solid(t)).find(|&t| stands(t));
     below.or_else(|| {
         let tiles = (0..height).flat_map(|y| (0..width).map(move |x| [x, y]));
@@ -232,7 +260,8 @@ pub fn goal(world: &World, items: &ItemDatabase, player: &Player, target: [i32; 
 }
 
 fn action(world: &World, items: &ItemDatabase, index: usize) -> u8 {
-    items.records.get(world.tiles[index].foreground as usize).map_or(0, |item| item.action)
+    let item = world.tiles.get(index).and_then(|tile| items.records.get(tile.foreground as usize));
+    item.map_or(0, |item| item.action)
 }
 
 /// The least time from anywhere to the target if walls and the height of jumps were all that
@@ -322,14 +351,14 @@ struct Keys {
     /// The jump key goes down with the move; it is let go for one update first if it was held.
     press: bool,
     lift: bool,
-    updates: u8,
+    updates: u16,
 }
 
 impl Keys {
-    fn inputs(self) -> impl Iterator<Item = Input> {
+    fn inputs(self) -> impl Iterator<Item = Input> + Clone {
         let (left, right) = (self.side < 0, self.side > 0);
         let first = self.lift.then_some(Input { left, right, ..Input::default() });
-        let held = (0..self.updates - u8::from(self.lift)).map(move |i| {
+        let held = (0..self.updates - u16::from(self.lift)).map(move |i| {
             let jump_pressed = self.press && i == 0;
             Input { left, right, jump: self.jump, jump_pressed }
         });
@@ -350,21 +379,27 @@ struct Node {
 /// What the way to a place has brought that the avatar itself does not show.
 #[derive(Clone, Copy, Default)]
 struct Past {
-    /// Still in the portal where the way starts. It works again only after leaving it.
-    in_portal: bool,
+    /// The portal where the way starts, until the avatar leaves it: only then it works again.
+    portal: Option<u32>,
     hits: u8,
+    /// When the last of them is reported.
     hit_at: u64,
 }
 
 impl Past {
+    /// The hits that the server still remembers.
+    fn recent(&self, now: u64) -> u8 {
+        if now.saturating_sub(self.hit_at) > HEALS { 0 } else { self.hits }
+    }
     /// Counts being hurt. Returns whether that is one more hit.
-    fn hit(&mut self, now: u64) -> bool {
-        let since = now - self.hit_at;
-        if self.hits > 0 && since < ONE_HIT {
+    fn hit(&mut self, now: u64, absorbed: bool) -> bool {
+        let known = self.hit_at + if absorbed { FLASH - 1 } else { 0 };
+        if self.hits > 0 && now <= known {
             return false;
         }
-        self.hits = if since > HEALS { 1 } else { self.hits + 1 };
-        self.hit_at = now;
+        let at = if self.hits == 0 || absorbed { now } else { now.max(self.hit_at + PACKET) };
+        self.hits = if self.hits > 0 && at - self.hit_at <= HEALS { self.hits + 1 } else { 1 };
+        self.hit_at = at;
         true
     }
 }
@@ -405,6 +440,8 @@ struct Search<'a> {
     target: [i32; 2],
     /// Nothing stands still in the target, so passing through is enough.
     restless: bool,
+    /// The target is a portal: it works as soon as the middle of the avatar is in it.
+    portal: Option<usize>,
     nodes: Vec<Node>,
     /// What is still to be looked at, for each detail.
     open: [BinaryHeap<Reverse<(u32, u32)>>; 4],
@@ -424,7 +461,7 @@ struct Search<'a> {
 
 impl<'a> Search<'a> {
     /// A search from where `r` is to where the avatar rests in tile `target`.
-    fn new(r: Rehearsal, world: &'a World, items: &'a ItemDatabase, target: [i32; 2], dt: f32) -> Self {
+    fn new(r: Rehearsal, world: &'a World, items: &'a ItemDatabase, target: [i32; 2], dt: f32, past: Past) -> Self {
         let ground = Ground::new(&r, world, items, dt);
         let limit = r.body().pace()[0] * r.body().controls.tuning.speed_scale;
         let mut guide = Guide::new(&ground, target, limit);
@@ -436,6 +473,7 @@ impl<'a> Search<'a> {
         let belt = ground.index(target).is_some_and(|i| action(world, items, i) == 60);
         let mut search = Self {
             restless: belt || r.runs_on(),
+            portal: ground.index(target).filter(|&i| ground.portal[i]),
             world,
             items,
             r,
@@ -453,7 +491,8 @@ impl<'a> Search<'a> {
             nearest: (f32::INFINITY, 0),
         };
         let state = search.r.move_state();
-        let past = Past { in_portal: search.centre().is_some_and(|i| search.ground.portal[i]), ..Past::default() };
+        let portal = search.centre().filter(|&i| search.ground.portal[i]).map(|i| i as u32);
+        let past = Past { portal, ..past };
         search.add(state, 0., u32::MAX, Keys::default(), past, 0);
         search
     }
@@ -476,13 +515,19 @@ impl<'a> Search<'a> {
         );
         self.guide.cost[tile * self.guide.levels + up.min(self.guide.levels - 1)]
     }
-    fn place(&self, s: &MoveState, detail: usize) -> u64 {
+    /// A number for the place that a state belongs to. Two places practically never share one.
+    fn place(&self, s: &MoveState, hits: u8, detail: usize) -> u64 {
         let d = &DETAILS[detail];
-        let bin = |v: f32, size: f32, bits: u32| (((v / size).round() as i64) & ((1 << bits) - 1)) as u64;
-        let x = bin(s.position[0], if s.grounded { d.place * 0.5 } else { d.place }, 12);
-        let y = bin(s.position[1], d.place, 11);
-        let [vx, vy] = [bin(s.velocity[0], d.speed[0], 7), bin(s.velocity[1], d.speed[1], 8)];
-        (detail as u64) << 62 | x << 50 | y << 39 | vx << 32 | vy << 24 | u64::from(s.mode())
+        let bin = |v: f32, size: f32| (v / size).round() as i32;
+        let x = bin(s.position[0], if s.grounded { d.place * 0.5 } else { d.place });
+        let y = bin(s.position[1], d.place);
+        let [vx, vy] = [bin(s.velocity[0], d.speed[0]) as i16, bin(s.velocity[1], d.speed[1]) as i16];
+        let pair = |a: u32, b: u32| u64::from(a) << 32 | u64::from(b);
+        let mut mixed = Mixed::default();
+        mixed.write_u64(pair(x as u32, y as u32));
+        mixed.write_u64(pair(vx as u16 as u32, vy as u16 as u32));
+        mixed.write_u64(pair(u32::from(hits) << 8 | detail as u32, s.mode()));
+        mixed.finish()
     }
     /// Keeps a state that `self.r` has just reached, unless its place is known already.
     fn add(&mut self, state: MoveState, time: f32, parent: u32, keys: Keys, past: Past, detail: usize) -> Option<u32> {
@@ -492,28 +537,41 @@ impl<'a> Search<'a> {
         }
         let id = self.nodes.len() as u32;
         // A gap that only fine moves get through leads to places that coarse ones can take on from.
-        if !self.queue(id, &state, time, left, 0..detail + 1) {
+        let hits = past.recent(state.clock_ms);
+        if !self.queue(id, &state, hits, time, left, 0..detail + 1) {
             return None;
         }
         self.nodes.push(Node { state, time, parent, keys, looked: 0, past });
         let tile = self.ground.index(key(state.position, self.size())).unwrap_or(0);
-        self.roam.push(Reverse((self.visits[tile], left.to_bits(), id)));
+        let visits = self.visits[tile] + ROAM_HIT * u32::from(hits);
+        self.roam.push(Reverse((visits, left.to_bits(), id)));
         self.visits[tile] += 1;
         Some(id)
     }
     /// Lines a state up for the coarsest of `details` that does not know its place yet.
-    fn queue(&mut self, id: u32, state: &MoveState, time: f32, left: f32, details: std::ops::Range<usize>) -> bool {
+    fn queue(
+        &mut self,
+        id: u32,
+        state: &MoveState,
+        hits: u8,
+        time: f32,
+        left: f32,
+        details: std::ops::Range<usize>,
+    ) -> bool {
         for detail in details {
-            let place = self.place(state, detail);
-            let known = self.seen.entry(place).or_insert(f32::INFINITY);
-            if time + SOONER <= *known || *known == f32::INFINITY {
-                *known = time;
+            if !self.is_known(state, hits, time, detail) {
+                self.seen.insert(self.place(state, hits, detail), time);
                 let total = time + DETAILS[detail].hurry * left;
                 self.open[detail].push(Reverse((total.to_bits(), id)));
                 return true;
             }
         }
         false
+    }
+    /// Whether the avatar gets there about as soon with no more hits than these.
+    fn is_known(&self, state: &MoveState, hits: u8, time: f32, detail: usize) -> bool {
+        let seen = |hits| self.seen.get(&self.place(state, hits, detail));
+        (0..=hits).filter_map(seen).any(|known| time + SOONER > *known)
     }
     /// The tile that the middle of the avatar is in.
     fn centre(&self) -> Option<usize> {
@@ -534,7 +592,7 @@ impl<'a> Search<'a> {
             (id, turn)
         };
         let node = &mut self.nodes[id as usize];
-        let (state, time) = (node.state, node.time);
+        let (state, time, hits) = (node.state, node.time, node.past.recent(node.state.clock_ms));
         let first = node.looked & 1 << detail == 0;
         node.looked |= 1 << detail;
         let left = self.remaining(&state);
@@ -545,7 +603,7 @@ impl<'a> Search<'a> {
             }
         }
         if turn != ROAM {
-            self.queue(id, &state, time, left, detail + 1..DETAILS.len());
+            self.queue(id, &state, hits, time, left, detail + 1..DETAILS.len());
         }
         if !first {
             return Ok(None);
@@ -567,7 +625,20 @@ impl<'a> Search<'a> {
         let holds = state.holding() && (useful || !state.grounded && state.velocity[1] < 0.);
         let presses = self.r.can_jump(self.world) || useful && !state.holding();
         let span = if state.grounded { DETAILS[detail].ground } else { DETAILS[detail].air };
-        let updates = (span / self.dt).round().max(1.) as u8;
+        let updates = (span / self.dt).round().max(1.) as u16;
+        let past = self.nodes[id as usize].past;
+        if detail == 0 && state.grounded && past.recent(state.clock_ms) > 0 {
+            // The server forgets the hits if the avatar waits.
+            let wait = (past.hit_at + HEALS - state.clock_ms) as f32 / 1000. + 2. * self.dt;
+            let mut rested = *state;
+            rested.velocity = [0.; 2];
+            if !self.is_known(&rested, 0, time + wait, detail) {
+                let keys = Keys { updates: ((wait / self.dt).ceil() as u16).min(LONGEST), ..Keys::default() };
+                if let Some(found) = self.try_out(id, state, time, keys, detail) {
+                    return Some(found);
+                }
+            }
+        }
         for side in [-1, 0, 1] {
             for jump in [Some(false), holds.then_some(true)].into_iter().flatten() {
                 let keys = Keys { side, jump, updates, ..Keys::default() };
@@ -577,7 +648,7 @@ impl<'a> Search<'a> {
             }
             if presses {
                 let lift = state.jump_held;
-                let keys = Keys { side, jump: true, press: true, lift, updates: updates + u8::from(lift) };
+                let keys = Keys { side, jump: true, press: true, lift, updates: updates + u16::from(lift) };
                 if let Some(found) = self.try_out(id, state, time, keys, detail) {
                     return Some(found);
                 }
@@ -591,30 +662,43 @@ impl<'a> Search<'a> {
         let mut before = *from;
         let mut past = self.nodes[id as usize].past;
         let mut done = 0;
-        for input in keys.inputs() {
+        let mut inputs = keys.inputs();
+        let held = Input { jump_pressed: false, ..inputs.clone().last().unwrap_or_default() };
+        let here = self.place(from, past.recent(from.clock_ms), detail);
+        let mut stuck = keys.press;
+        loop {
+            // A slow start needs more time to get anywhere.
+            let slow =
+                |s: &Self| !stuck && done < LONGEST && here == s.place(&before, past.recent(before.clock_ms), detail);
+            let Some(input) = inputs.next().or_else(|| slow(self).then_some(held)) else { break };
             self.spent[detail] += 1;
+            let earlier = past;
             let outcome = self.r.step(input, self.world, self.items, self.dt);
             let now = self.r.move_state();
-            let hit = outcome == Outcome::Hurt && past.hit(now.clock_ms);
+            let hit = outcome == Outcome::Hurt && past.hit(now.clock_ms, self.r.absorbs());
             let centre = self.centre();
-            let is = |of: &[bool]| centre.is_some_and(|i| of[i]);
-            past.in_portal &= is(&self.ground.portal);
-            let gone = is(&self.ground.portal) && !past.in_portal && self.tile() != self.target;
-            if outcome == Outcome::Dead || past.hits > MOST_HITS || gone {
+            if outcome == Outcome::Dead || past.hits > MOST_HITS || self.taken(&mut past) {
                 return None;
             }
             // The last place before an edge is where the longest jumps start.
             if before.grounded && !now.grounded && !keys.press && done > 0 {
-                self.add(before, cost, id, Keys { updates: done, ..keys }, past, detail);
+                self.add(before, cost, id, Keys { updates: done, ..keys }, earlier, detail);
             }
             done += 1;
-            cost += self.dt * if is(&self.ground.deadline) { DEADLINE_COST } else { 1. };
+            let deadly = centre.is_some_and(|i| self.ground.deadline[i]);
+            cost += self.dt * if deadly { DEADLINE_COST } else { 1. };
             if hit {
                 cost += HURT_COST;
+            }
+            if self.portal.is_some() && centre == self.portal {
+                let keys = Keys { updates: done, ..keys };
+                self.nodes.push(Node { state: now, time: cost, parent: id, keys, looked: 0, past });
+                return Some(self.nodes.len() as u32 - 1);
             }
             if now.grounded != before.grounded && !(keys.press && !now.grounded) || hit {
                 break;
             }
+            stuck |= now.stuck_since(&before);
             before = now;
         }
         let now = self.r.move_state();
@@ -627,19 +711,34 @@ impl<'a> Search<'a> {
         }
         self.come_to_rest(node, cost).filter(|_| self.tile() == self.target)
     }
+    /// Whether a portal on the way takes the avatar somewhere else now.
+    fn taken(&self, past: &mut Past) -> bool {
+        let portal = self.centre().filter(|&i| self.ground.portal[i]);
+        past.portal = past.portal.filter(|&start| portal == Some(start as usize));
+        portal.is_some() && portal != self.portal && past.portal.is_none()
+    }
     fn tile(&self) -> [i32; 2] {
         key(self.r.body().position, self.size())
     }
     /// Lets go of the keys. Returns the state in which the avatar stands still, if it does so
     /// soon and unharmed.
     fn come_to_rest(&mut self, node: u32, time: f32) -> Option<u32> {
+        let mut past = self.nodes[node as usize].past;
         for updates in 0..60 {
             let state = self.r.move_state();
+            if self.taken(&mut past) {
+                return None;
+            }
             if state.resting() {
                 let deadline = self.centre().is_some_and(|i| self.ground.deadline[i]);
                 if deadline && self.tile() != self.target {
                     return None;
                 }
+                // With anti-knockback the avatar can stand on what burns it.
+                if self.r.step(Input::default(), self.world, self.items, self.dt) != Outcome::Fine {
+                    return None;
+                }
+                self.r.go_back(&state);
                 let keys = Keys { updates, ..Keys::default() };
                 self.nodes.push(Node { state, time, parent: node, keys, looked: 0, past: Past::default() });
                 return Some(self.nodes.len() as u32 - 1);
@@ -666,12 +765,17 @@ impl<'a> Search<'a> {
             self.r.step(input, self.world, self.items, self.dt);
             places.push(self.r.body().position);
         }
-        Plan { dt: self.dt, inputs, places, arrives: self.tile() == self.target }
+        Plan {
+            dt: self.dt,
+            inputs,
+            places,
+            arrives: self.tile() == self.target || self.portal.is_some_and(|i| self.centre() == Some(i)),
+        }
     }
 }
 
 /// Seconds that a plan may take, and how many places it may keep in memory.
-const PATIENCE: Duration = Duration::from_secs(15);
+const PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 15 });
 const MOST_PLACES: usize = if cfg!(target_os = "ios") { 400_000 } else { 1_500_000 };
 
 /// Finds the way from where `r` is to `target`, or as near to it as possible.
@@ -681,10 +785,11 @@ fn find(
     items: &ItemDatabase,
     target: [i32; 2],
     dt: f32,
+    past: Past,
     watch: &Watch,
 ) -> Result<Plan, String> {
     let started = Instant::now();
-    let mut search = Search::new(r, world, items, target, dt);
+    let mut search = Search::new(r, world, items, target, dt, past);
     let patience = if search.cut_off { PATIENCE / 5 } else { PATIENCE };
     let resting = search.nodes[0].state.resting();
     if resting && search.tile() == target {
@@ -732,10 +837,10 @@ struct Planning {
 }
 
 impl Planning {
-    fn start(r: Rehearsal, world: &World, items: &Arc<ItemDatabase>, target: [i32; 2], dt: f32) -> Self {
+    fn start(r: Rehearsal, world: &World, items: &Arc<ItemDatabase>, target: [i32; 2], dt: f32, past: Past) -> Self {
         let watch = Arc::new(Watch::default());
         let (world, items, seen) = (world.clone(), items.clone(), watch.clone());
-        let work = std::thread::spawn(move || find(r, &world, &items, target, dt, &seen));
+        let work = std::thread::spawn(move || find(r, &world, &items, target, dt, past, &seen));
         Self { watch: Watching(watch), work }
     }
 }
@@ -750,8 +855,11 @@ impl Drop for Watching {
 /// Seconds ahead that a plan is tried out again while it is carried out, and how often.
 const AHEAD: f32 = 1.5;
 const CHECK_EVERY: f32 = 0.2;
-/// Plans for one route before giving up.
+/// Plans in a row without getting anywhere, and plans for one route, before giving up.
 const MOST_PLANS: u32 = 6;
+const MOST_PLANS_EVER: u32 = 60;
+/// Seconds to wait for a dead or frozen avatar.
+const MOST_HELD: f32 = 30.;
 
 /// What a route wants from the avatar in this frame.
 #[derive(Debug)]
@@ -770,14 +878,25 @@ pub struct Walk {
     plan: Plan,
     /// Updates of the plan that have been run.
     at: usize,
+    /// Where the plan starts, and the avatar's `placements` then.
+    from: [f32; 2],
+    placements: u32,
     /// Time that has passed but was not run, in seconds.
     owed: f32,
     checked: f32,
     plans: u32,
+    plans_ever: u32,
     /// The avatar was dead or frozen, so it can be anywhere now.
     away: bool,
+    held: f32,
     /// It stands still where the next plan starts.
     still: bool,
+    /// The hits taken on the way and what `Player::hurt_flash` last was.
+    past: Past,
+    flash: f32,
+    /// The walk is to end at the next safe place, and the plan does not say so yet.
+    ending: bool,
+    shorten: bool,
 }
 
 /// The update length to plan with: what the display shows, or a few frames of a fast one.
@@ -793,12 +912,26 @@ impl Walk {
             planning: None,
             plan: Plan::default(),
             at: 0,
+            from: [0.; 2],
+            placements: 0,
             owed: 0.,
             checked: 0.,
             plans: 0,
+            plans_ever: 0,
             away: true,
+            held: 0.,
             still: false,
+            past: Past::default(),
+            flash: 0.,
+            ending: false,
+            shorten: false,
         }
+    }
+    /// Ends the walk at the next place where the avatar can stop safely.
+    pub fn end_soon(&mut self) {
+        (self.ending, self.shorten) = (true, true);
+        self.planning = None;
+        self.checked = CHECK_EVERY;
     }
     /// Places looked at so far, while a plan is being made.
     pub fn looked(&self) -> Option<usize> {
@@ -817,17 +950,28 @@ impl Walk {
         let idle = || Stride::Run(Script { dt: dt.clamp(0., 0.1), inputs: vec![Input::default()] });
         // One that cannot stand still is stopped until the plan for this very place is ready.
         let wait = |still: bool| if still { idle() } else { Stride::Run(Script::default()) };
-        if player.dead || player.frozen || player.freeze_state != 0 {
-            // A portal takes the avatar away as soon as it touches it.
-            if !player.dead && !self.away && key(player.position, player.size) == self.target {
-                return Stride::Arrived;
-            }
+        if player.hurt_flash > self.flash {
+            let absorbed = player.controls.contact.hurt == HurtResponse::Absorb;
+            self.past.hit(player.move_state().clock_ms, absorbed);
+        }
+        self.flash = player.hurt_flash;
+        let frozen = player.frozen || player.freeze_state != 0;
+        let moved = player.placements() != self.placements;
+        // A portal takes the avatar away as soon as it touches it.
+        let last = self.at.checked_sub(1).map_or(self.from, |i| self.plan.places[i]);
+        let centre = [0, 1].map(|i| ((last[i] + player.size[i] * 0.5) / TILE).floor() as i32);
+        let taken = !player.dead && !self.away && (frozen || moved) && centre == self.target;
+        if taken && Ground::is_portal(world, items, self.target) {
+            return Stride::Arrived;
+        }
+        if player.dead || frozen && !player.controls.surfaces.ignore_freeze {
             self.planning = None;
             self.away = true;
-            return idle();
+            self.held += dt;
+            return if self.held > MOST_HELD { Stride::Failed("You cannot move; giving up.".into()) } else { idle() };
         }
-        if self.away || !self.on_course(player) {
-            self.away = false;
+        self.held = 0.;
+        if self.away || moved || last != player.position {
             return self.start(player, world, items, frame, 0).map_or_else(Stride::Failed, |()| wait(false));
         }
         if let Some(planning) = self.planning.take_if(|p| p.work.is_finished()) {
@@ -836,7 +980,7 @@ impl Walk {
                     self.plan.arrives = next.arrives;
                     self.plan.inputs.extend(next.inputs);
                     self.plan.places.extend(next.places);
-                    self.checked = AHEAD;
+                    self.checked = CHECK_EVERY;
                 }
                 Ok(Err(error)) => return Stride::Failed(error),
                 Err(_) => return Stride::Failed("Planning failed.".into()),
@@ -852,7 +996,10 @@ impl Walk {
         self.checked += dt;
         if self.checked >= CHECK_EVERY && self.planning.is_none() {
             self.checked = 0.;
-            if let Some(good) = self.breaks(player, world, items) {
+            let (good, all) = self.holding(player, world, items);
+            if std::mem::take(&mut self.shorten) {
+                self.settle(player, world, items, frame, good);
+            } else if !all {
                 return self.start(player, world, items, frame, good).map_or_else(Stride::Failed, |()| wait(false));
             }
         }
@@ -865,13 +1012,9 @@ impl Walk {
         self.at = end;
         Stride::Run(Script { dt: self.plan.dt, inputs })
     }
-    /// Whether the avatar is where the plan has it.
-    fn on_course(&self, player: &Player) -> bool {
-        self.at == 0 || self.plan.places[self.at - 1] == player.position
-    }
     /// Tries the next moves out again: a tile may have changed since they were planned. Returns
-    /// how many of them still work if not all do.
-    fn breaks(&self, player: &Player, world: &World, items: &ItemDatabase) -> Option<usize> {
+    /// how many of them still work, and whether all do.
+    fn holding(&self, player: &Player, world: &World, items: &ItemDatabase) -> (usize, bool) {
         let mut r = Rehearsal::new(player, world);
         let end = self.plan.inputs.len().min(self.at + (AHEAD / self.plan.dt) as usize);
         let holds = |i: &usize| {
@@ -879,7 +1022,7 @@ impl Walk {
                 && r.body().position == self.plan.places[*i]
         };
         let good = (self.at..end).take_while(holds).count();
-        (self.at + good < end).then_some(good)
+        (good, self.at + good == end)
     }
     /// Lets the avatar come to rest and plans the way from there. The next `good` updates of
     /// the old plan still work: it may have to finish a jump first.
@@ -891,11 +1034,22 @@ impl Walk {
         frame: f32,
         good: usize,
     ) -> Result<(), String> {
+        let set_back = std::mem::take(&mut self.away) || player.placements() != self.placements;
         // A good stretch without trouble makes up for earlier plans.
-        self.plans = if self.at as f32 * self.plan.dt > 3. { 1 } else { self.plans + 1 };
-        if self.plans > MOST_PLANS {
+        let progress = self.at as f32 * self.plan.dt > 3. && !set_back;
+        self.plans = if progress { 1 } else { self.plans + 1 };
+        self.plans_ever += 1;
+        if self.plans > MOST_PLANS || self.plans_ever > MOST_PLANS_EVER {
             return Err("Lost the route; giving up.".into());
         }
+        let r = self.settle(player, world, items, frame, good);
+        if !self.ending {
+            self.planning = Some(Planning::start(r, world, items, self.target, self.plan.dt, self.past));
+        }
+        Ok(())
+    }
+    /// Replaces the plan with one that only brings the avatar to rest unharmed, if possible.
+    fn settle(&mut self, player: &Player, world: &World, items: &ItemDatabase, frame: f32, good: usize) -> Rehearsal {
         let mut r = Rehearsal::new(player, world);
         let old = std::mem::take(&mut self.plan);
         let dt = if good > 0 { old.dt } else { update_length(frame) };
@@ -905,42 +1059,75 @@ impl Walk {
             r.step(input, world, items, dt);
             states.push(r.move_state());
         }
-        let ways = [(false, false), (true, false), (false, true)].map(|(left, right)| Input {
-            left,
-            right,
-            ..Input::default()
+        // Where to let go of the keys: as late as possible, or at once if the walk is to end,
+        // but in the air only if there is no landing to wait for.
+        let mut turns: Vec<usize> = (0..states.len()).filter(|&i| states[i].grounded).collect();
+        if !self.ending {
+            turns.reverse();
+        }
+        if !states[0].grounded {
+            turns.push(0);
+        }
+        let ways = [(false, false), (true, false), (false, true)];
+        let ways = ways.map(|(left, right)| Input { left, right, ..Input::default() });
+        let (mut inputs, mut doubtful) = (None, None);
+        'turns: for i in turns {
+            for &keys in if states[i].grounded { &ways[..1] } else { &ways[..] } {
+                r.go_back(&states[i]);
+                let Ok(rest) = stop(&mut r, world, items, dt, keys) else { continue };
+                let whole = [&kept[..i], &rest[..]].concat();
+                if bad_place(&r, world, items, self.target) {
+                    doubtful.get_or_insert(whole);
+                } else {
+                    inputs = Some(whole);
+                    break 'turns;
+                }
+            }
+        }
+        let inputs = inputs.or(doubtful).unwrap_or_else(|| {
+            // Harm cannot be avoided any more.
+            r.go_back(&states[0]);
+            let (Ok(inputs) | Err(inputs)) = stop(&mut r, world, items, dt, Input::default());
+            inputs
         });
-        let landing =
-            states.iter().enumerate().rev().filter(|(i, state)| *i == 0 || state.grounded).find_map(|(i, state)| {
-                let ways = if state.grounded { &ways[..1] } else { &ways[..] };
-                ways.iter().find_map(|&keys| {
-                    r.go_back(state);
-                    stop(&mut r, world, items, dt, keys).ok().map(|inputs| (i, inputs))
-                })
-            });
-        let (kept, inputs) = landing.map_or_else(
-            || {
-                // Harm cannot be avoided any more.
-                r.go_back(&states[0]);
-                let (Ok(inputs) | Err(inputs)) = stop(&mut r, world, items, dt, Input::default());
-                (Vec::new(), inputs)
-            },
-            |(i, inputs)| (kept[..i].to_vec(), inputs),
-        );
-        self.plan = Plan { dt, inputs: [kept, inputs].concat(), ..Plan::default() };
+        self.plan = Plan { dt, inputs, ..Plan::default() };
+        (self.from, self.placements) = (player.position, player.placements());
+        (self.at, self.owed, self.checked) = (0, 0., 0.);
         r.go_back(&states[0]);
+        let mut hurt = self.past;
         for &input in &self.plan.inputs {
-            r.step(input, world, items, dt);
+            if r.step(input, world, items, dt) == Outcome::Hurt {
+                hurt.hit(r.move_state().clock_ms, r.absorbs());
+            }
             self.plan.places.push(r.body().position);
         }
         let end = r.move_state();
-        r.step(Input::default(), world, items, dt);
-        self.still = end.velocity == [0.; 2] && r.body().position == end.position;
+        self.still = end.calm()
+            && (0..3).all(|_| {
+                r.step(Input::default(), world, items, dt) == Outcome::Fine && r.body().position == end.position
+            });
         r.go_back(&end);
-        (self.at, self.owed, self.checked) = (0, 0., 0.);
-        self.planning = Some(Planning::start(r, world, items, self.target, dt));
-        Ok(())
+        // One that was hit again and again takes a rest before it goes on.
+        let healed = hurt.hit_at + HEALS;
+        while self.still && !self.ending && hurt.hits > 1 && r.move_state().clock_ms <= healed {
+            r.step(Input::default(), world, items, dt);
+            self.plan.inputs.push(Input::default());
+            self.plan.places.push(r.body().position);
+        }
+        r
     }
+}
+
+/// Whether the avatar had better not stop where it is: that kills it in time, or a portal takes
+/// it away.
+fn bad_place(r: &Rehearsal, world: &World, items: &ItemDatabase, target: [i32; 2]) -> bool {
+    let [x, y] = r.body().center_point().map(|v| (v / TILE).floor() as i32);
+    if x < 0 || y < 0 || x >= world.width as i32 || y >= world.height as i32 {
+        return false;
+    }
+    let kills =
+        r.body().controls.contact.lethal && crate::hazards::kills_in_time(world, (y * world.width as i32 + x) as usize);
+    kills || [x, y] != target && Ground::is_portal(world, items, [x, y])
 }
 
 /// The keys that bring the avatar to rest: `keys` until it lands, then none. `Err` if it gets
@@ -958,7 +1145,7 @@ fn stop(
     let mut patience = 1.;
     while patience > 0. && inputs.len() as f32 * dt < 5. {
         let state = r.move_state();
-        if state.resting() && state.velocity == [0.; 2] {
+        if state.calm() {
             break;
         }
         let input = if state.grounded { Input::default() } else { keys };

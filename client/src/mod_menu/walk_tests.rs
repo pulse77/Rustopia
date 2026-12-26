@@ -110,6 +110,11 @@ impl Scene {
     }
 }
 
+/// What a position from the server does.
+fn send_back(player: &mut Player, to: [f32; 2]) {
+    player.correct_for_profile(to, crate::protocol::ProtocolVersion::Modern562).unwrap();
+}
+
 /// Stairs, a tunnel, a wall as high as a jump and a gap that needs a run-up.
 const COURSE: [&str; 9] = [
     "..............................",
@@ -199,12 +204,103 @@ fn harm_is_avoided_if_possible_and_death_always() {
     let fire = ["########", "S..f...G", "########"];
     assert!(matches!(draw(&fire).walk().end, Stride::Closest));
     let mut calm = draw(&fire);
-    calm.player.controls.contact.hurt = crate::avatar::controls::HurtResponse::Ignore;
+    calm.player.controls.contact.hurt = HurtResponse::Ignore;
     assert!(!calm.arrives().hurt);
     let spikes = ["########", "S..X...G", "########"];
     let mut scene = draw(&spikes);
     assert!(matches!(scene.walk().end, Stride::Closest));
     assert!(!scene.player.dead);
+}
+
+#[test]
+fn one_tile_of_lava_in_an_open_floor_is_jumped_over() {
+    for lava in 2..10 {
+        let floor: String = (0..12).map(|x| if x == lava { 'L' } else { '#' }).collect();
+        let outing = draw(&["............", "............", "............", "S..........G", &floor]).arrives();
+        assert!(!outing.hurt, "lava at {lava}");
+    }
+}
+
+#[test]
+fn a_rest_between_two_fields_of_lava_heals() {
+    // Each takes about four hits, more than the server allows without a pause.
+    let floor = ["###", &"L".repeat(15), "##", &"L".repeat(15), "###"].concat();
+    let air = ".".repeat(floor.len());
+    let start = format!("S{}G", ".".repeat(floor.len() - 2));
+    let outing = draw(&[&air, &air, &air, &start, &floor]).arrives();
+    assert!(outing.hurt && outing.seconds > 6., "{} s", outing.seconds);
+}
+
+#[test]
+fn slow_starts_on_ice_get_somewhere() {
+    // The spikes leave no room to hop.
+    draw(&["XXXXXXXXXX", "S........G", "IIIIIIIII#"]).arrives();
+}
+
+#[test]
+fn a_walk_that_gets_no_further_stops_before_a_portal() {
+    // Nothing leads over the portal, and the only floor before it is a single tile.
+    let mut scene = draw(&["........####", "........####", "........####", "S.......P..G", "###XXXX#####"]);
+    let mut furthest = 0.;
+    let outing = scene.walk_with(&[1. / 60.], |_, _, player| furthest = player.center_point()[0].max(furthest));
+    assert!(matches!(outing.end, Stride::Closest), "{:?}", outing.end);
+    assert_eq!(outing.tile, [7, 3]);
+    assert!(furthest < 8. * TILE, "{furthest}");
+}
+
+#[test]
+fn a_portal_next_to_the_one_it_came_out_of_is_avoided() {
+    let mut scene = draw(&["......", "......", "......", ".S...G", "######"]);
+    scene.world.tiles[3 * 6 + 1].foreground = letter('P');
+    scene.world.tiles[3 * 6 + 2].foreground = letter('P');
+    let mut entered = false;
+    let outing = scene.walk_with(&[1. / 60.], |_, _, player| {
+        entered |= player.center_point().map(|v| (v / TILE).floor() as i32) == [2, 3];
+    });
+    assert!(matches!(outing.end, Stride::Arrived) && !entered, "{:?}", outing.end);
+}
+
+#[test]
+fn a_portal_on_a_platform_is_entered_from_below() {
+    let mut scene = draw(&["#####", "#.P.#", "#.=.#", "#...#", "S....", "#####"]);
+    scene.goal = [2, 1];
+    let outing = scene.walk();
+    assert!(matches!(outing.end, Stride::Arrived), "{:?} at {:?}", outing.end, outing.tile);
+}
+
+#[test]
+fn a_spring_below_water_is_no_dead_end() {
+    // The water carries on what the mushroom starts.
+    let mut rows = vec!["......", "......", "...###", "......", "......", "......"];
+    rows.extend(["~~~~~~"; 6]);
+    rows.extend(["......", "S.M...", "######"]);
+    let mut scene = draw(&rows);
+    scene.goal = [4, 1];
+    let r = Rehearsal::new(&scene.player, &scene.world);
+    let search = Search::new(r, &scene.world, &scene.items, scene.goal, 1. / 60., Past::default());
+    assert!(!search.cut_off);
+    scene.arrives();
+}
+
+#[test]
+fn places_in_a_large_world_are_told_apart() {
+    let row = ".".repeat(200);
+    let scene = draw(&[&format!("S{}G", &row[2..]), &"#".repeat(200)]);
+    let r = Rehearsal::new(&scene.player, &scene.world);
+    let search = Search::new(r, &scene.world, &scene.items, scene.goal, 1. / 60., Past::default());
+    let (near, mut far) = (scene.player.move_state(), scene.player.move_state());
+    far.position[0] += 4096.;
+    for detail in 0..DETAILS.len() {
+        assert_ne!(search.place(&near, 0, detail), search.place(&far, 0, detail));
+        assert_ne!(search.place(&near, 0, detail), search.place(&near, 1, detail));
+    }
+}
+
+#[test]
+fn a_click_on_a_platform_leads_onto_it() {
+    let scene = draw(&["....", "....", ".==.", "....", "S...", "####"]);
+    assert_eq!(goal(&scene.world, &scene.items, &scene.player, [1, 2]), Some([1, 1]));
+    assert_eq!(goal(&scene.world, &scene.items, &scene.player, [1, 3]), Some([1, 4]));
 }
 
 #[test]
@@ -234,7 +330,7 @@ fn a_walk_goes_on_after_the_world_or_the_server_interferes() {
         }
         if player.position[0] > 260. && !sent_back {
             sent_back = true;
-            player.correct([70., 98.]).unwrap();
+            send_back(player, [70., 98.]);
         }
     });
     assert!(matches!(outing.end, Stride::Arrived), "{:?}", outing.end);
@@ -268,6 +364,106 @@ fn a_portal_that_is_the_target_ends_the_walk() {
         }
     });
     assert!(matches!(outing.end, Stride::Arrived) && scene.player.freeze_state == 1);
+}
+
+#[test]
+fn a_server_that_answers_at_once_still_ends_a_walk_into_a_portal() {
+    let mut scene = draw(&["......", "S..G..", "######"]);
+    scene.world.tiles[6 + 3].foreground = letter('P');
+    let outing = scene.walk_with(&[1. / 60.], |_, _, player| {
+        // The other side is reached before the next frame.
+        if player.center_point()[0] >= 96. {
+            send_back(player, [6., 34.]);
+        }
+    });
+    assert!(matches!(outing.end, Stride::Arrived));
+    assert_eq!(outing.tile, [0, 1], "it does not walk back");
+}
+
+#[test]
+fn a_walk_that_is_always_sent_back_gives_up() {
+    let long = ["S".to_string() + &".".repeat(38) + "G", "#".repeat(40)];
+    let mut scene = draw(&[&".".repeat(40), &long[0], &long[1]]);
+    let mut times = 0;
+    let outing = scene.walk_with(&[1. / 60.], |_, _, player| {
+        // More than three seconds away.
+        if player.position[0] > 1000. {
+            times += 1;
+            send_back(player, [6., 34.]);
+        }
+    });
+    assert!(matches!(outing.end, Stride::Failed(_)), "{:?}", outing.end);
+    assert_eq!(times, MOST_PLANS);
+}
+
+#[test]
+fn hits_that_are_only_reported_count_too() {
+    // A corridor over lava: with anti-knockback the avatar could run through it, but the server
+    // would kill it after five reports.
+    let bed = |length: usize| {
+        ["#".repeat(length), format!("S{}G", ".".repeat(length - 2)), format!("#{}#", "L".repeat(length - 2))]
+    };
+    let walk = |length: usize, hurt: HurtResponse| {
+        let rows = bed(length);
+        let mut scene = draw(&rows.each_ref().map(|row| row.as_str()));
+        scene.player.controls.contact.hurt = hurt;
+        scene.walk().end
+    };
+    assert!(matches!(walk(40, HurtResponse::Ignore), Stride::Arrived));
+    // Hopping between the burns, four of them are enough for this one.
+    assert!(matches!(walk(30, HurtResponse::Absorb), Stride::Arrived));
+    // It does not go as far as it can and burn there: the start is the last safe place.
+    let end = walk(40, HurtResponse::Absorb);
+    assert!(matches!(end, Stride::Failed(_)), "{end:?}");
+}
+
+#[test]
+fn hits_are_counted_like_the_packets_that_report_them() {
+    let mut past = Past::default();
+    // Touching something twice within one packet is two reports, a third time is not more.
+    assert!(past.hit(1000, false) && past.hit(1050, false) && !past.hit(1150, false));
+    assert_eq!((past.hits, past.hit_at), (2, 1200));
+    assert!(past.hit(1210, false) && past.hits == 3);
+    assert!(past.hit(4500, false) && past.hits == 1, "three quiet seconds heal");
+    let mut absorbed = Past::default();
+    assert!(absorbed.hit(1000, true) && !absorbed.hit(1399, true) && absorbed.hit(1400, true));
+}
+
+#[test]
+fn a_walk_that_is_called_off_finishes_its_jump() {
+    let mut scene = draw(&["............", "............", "............", "S..........G", "###XXXX#####"]);
+    let mut walk = Walk::new(scene.goal);
+    let end = (0..5000).find_map(|_| {
+        if walk.looked().is_some() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        if !scene.player.grounded && scene.player.position[0] > 110. && !walk.ending {
+            walk.end_soon();
+        }
+        match walk.stride(&scene.player, &scene.world, &scene.items, 1. / 60., 1. / 60.) {
+            Stride::Run(script) => scene.player.script = Some(script),
+            end => return Some(end),
+        }
+        scene.player.step(Input::default(), &scene.world, &scene.items, 1. / 60., Duration::ZERO).unwrap();
+        None
+    });
+    let x = key(scene.player.position, scene.player.size)[0];
+    assert!(matches!(end, Some(Stride::Closest)) && !scene.player.dead && scene.player.grounded);
+    assert!((7..11).contains(&x), "it stops behind the spikes, at {x}");
+}
+
+#[test]
+fn a_frozen_avatar_waits_unless_that_is_turned_off() {
+    let mut scene = draw(&["......", "S....G", "######"]);
+    let outing = scene.walk_with(&[1. / 60.], |frame, _, player| {
+        player.freeze_state = u8::from((5..90).contains(&frame));
+    });
+    assert!(matches!(outing.end, Stride::Arrived) && outing.seconds > 1.5);
+    let mut free = draw(&["......", "S....G", "######"]);
+    free.player.controls.surfaces.ignore_freeze = true;
+    free.player.freeze_state = 1;
+    let outing = free.walk();
+    assert!(matches!(outing.end, Stride::Arrived) && outing.seconds < 1.5, "{:?}", outing.end);
 }
 
 #[test]
@@ -422,25 +618,116 @@ fn every_place_that_random_keys_reach_has_a_route() {
     });
     reached.retain(|&t| standing_place(&world, &items, &r, t).is_some());
     let targets: Vec<_> = reached.iter().copied().step_by(5).collect();
-    let (next, slowest) = (AtomicUsize::new(0), std::sync::Mutex::new(Duration::ZERO));
+    let (next, slowest) = (AtomicUsize::new(0), std::sync::Mutex::new((Duration::ZERO, 0, 0)));
     let missed = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|scope| {
-        for _ in 0..12 {
+        for _ in 0..6 {
             scope.spawn(|| {
                 while let Some(&target) = targets.get(next.fetch_add(1, Relaxed)) {
-                    let started = Instant::now();
+                    let (started, watch) = (Instant::now(), Watch::default());
                     let r = Rehearsal::new(&player, &world);
-                    let plan = find(r, &world, &items, target, 1. / 60., &Watch::default());
+                    let plan = find(r, &world, &items, target, 1. / 60., Past::default(), &watch);
                     if !plan.is_ok_and(|plan| plan.arrives) {
                         missed.lock().unwrap().push(target);
                     }
                     let mut slowest = slowest.lock().unwrap();
-                    *slowest = started.elapsed().max(*slowest);
+                    let looked = watch.looked.load(Relaxed);
+                    *slowest = (started.elapsed().max(slowest.0), looked.max(slowest.1), slowest.2 + looked);
                 }
             });
         }
     });
-    let slowest = slowest.into_inner().unwrap();
+    let (slowest, most, all) = slowest.into_inner().unwrap();
     println!("{} places reached, {} planned for, the slowest in {slowest:?}", reached.len(), targets.len());
+    println!("{most} places looked at for one plan at most, {all} for all");
     assert_eq!(missed.into_inner().unwrap(), Vec::<[i32; 2]>::new());
+}
+
+/// The server moves the fires every eight seconds: some go out, others spread to a neighbour.
+fn move_fires(world: &mut World, random: &mut impl FnMut(usize) -> usize) {
+    use crate::tile_visuals::{FIRE, WATER};
+    let mut fires: Vec<usize> = (0..world.tiles.len()).filter(|&i| world.tiles[i].flags & FIRE != 0).collect();
+    for _ in 0..random(10.min(fires.len() / 5).max(1)) + 1 {
+        let Some(&at) = fires.get(random(fires.len().max(1))) else { return };
+        if random(7) == 0 {
+            world.tiles[at].flags &= !FIRE;
+            fires.retain(|&i| i != at);
+        } else if fires.len() < 200 {
+            let width = world.width as usize;
+            let next = [at.wrapping_sub(1), at + 1, at + width, at.wrapping_sub(width)][random(4)];
+            let burns = |t: &crate::world::Tile| (t.foreground | t.background) != 0 && t.flags & (FIRE | WATER) == 0;
+            if world.tiles.get(next).is_some_and(burns) && !matches!(world.tiles[next].foreground, 6 | 8) {
+                world.tiles[next].flags |= FIRE;
+                fires.push(next);
+            }
+        }
+    }
+}
+
+/// Walks through a real world while its fires move, without god mode. The server kills an
+/// avatar that reports five hits without three quiet seconds in between. `FIRES` is the number
+/// of updates between two moves of the fires, 480 on the server.
+#[test]
+#[ignore = "needs WORLD_DUMP, ITEMS_DAT and FROM"]
+fn walks_survive_moving_fires() {
+    let (world, items, mut player) = dump();
+    let (items, r) = (Arc::new(items), Rehearsal::new(&player, &world));
+    let pause: usize = std::env::var("FIRES").map_or(480, |n| n.parse().unwrap());
+    player.position = standing_place(&world, &items, &r, pair("FROM")).unwrap();
+    for _ in 0..60 {
+        player.step(Input::default(), &world, &items, 1. / 60., Duration::ZERO).unwrap();
+    }
+    let reached = mash_keys(&world, &items, &player, 5, 15.);
+    let mut targets: Vec<_> =
+        reached.into_keys().filter(|&t| standing_place(&world, &items, &r, t).is_some()).collect();
+    targets.sort_unstable();
+    let targets: Vec<_> = targets.iter().copied().step_by(targets.len().div_ceil(60)).collect();
+    let (next, lines) = (AtomicUsize::new(0), std::sync::Mutex::new(Vec::new()));
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                loop {
+                    let number = next.fetch_add(1, Relaxed);
+                    let Some(&target) = targets.get(number) else { break };
+                    let (mut world, mut player, mut walk) = (world.clone(), player.clone(), Walk::new(target));
+                    let mut seed = number as u64 * 7919 + 1;
+                    let mut random = |below: usize| {
+                        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+                        (seed >> 33) as usize % below
+                    };
+                    let (mut pool, mut hits, mut last_hit, mut hurt, mut flash) = (0, 0, -10., false, 0.);
+                    let end = (0..60 * 300).find_map(|frame| {
+                        let now = frame as f32 / 60.;
+                        if frame % pause == pause - 1 {
+                            move_fires(&mut world, &mut random);
+                        }
+                        if walk.looked().is_some() {
+                            std::thread::sleep(Duration::from_millis(4));
+                        }
+                        match walk.stride(&player, &world, &items, 1. / 60., 1. / 60.) {
+                            Stride::Run(script) => player.script = Some(script),
+                            end => return Some(format!("{end:?}")),
+                        }
+                        player.step(Input::default(), &world, &items, 1. / 60., Duration::ZERO).unwrap();
+                        hurt |= player.hurt_flash > flash;
+                        flash = player.hurt_flash;
+                        if hurt && frame % 12 == 0 {
+                            pool = if now - last_hit > 3. { 1 } else { pool + 1 };
+                            (hits, last_hit, hurt) = (hits + 1, now, false);
+                        }
+                        (player.dead || pool >= 5).then(|| format!("Dead at {:?}", key(player.position, player.size)))
+                    });
+                    let end = end.unwrap_or_else(|| "for ever".into());
+                    lines.lock().unwrap().push((target, end, hits, walk.plans_ever));
+                }
+            });
+        }
+    });
+    let lines = lines.into_inner().unwrap();
+    let hits: u32 = lines.iter().map(|l| l.2).sum();
+    let plans: u32 = lines.iter().map(|l| l.3).sum();
+    println!("{} walks, {hits} hits, {plans} plans", lines.len());
+    let bad: Vec<_> = lines.iter().filter(|l| l.1 != "Arrived").collect();
+    bad.iter().for_each(|l| println!("{l:?}"));
+    assert!(!lines.iter().any(|l| l.1.starts_with("Dead") || l.1 == "for ever"));
 }

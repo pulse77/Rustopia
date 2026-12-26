@@ -3,10 +3,12 @@
 """Turn a world saved with the mod menu's "Dump world" into a world of the private server.
 
 Usage: python3 scripts/server/import-world.py DUMP.json DATA_FOLDER [--name NAME] [--items items.dat]
+       [--keep-fire]
 
 DATA_FOLDER is the server's --data folder. The dump holds only items, flags and dropped
 objects, so signs and doors come out blank, containers empty, trees grown, and the lock
-belongs to user 1, whom the server never gives to a player. The written tile extras follow
+belongs to user 1, whom the server never gives to a player. Fire is left out, because the
+server would spread it, unless --keep-fire is given. The written tile extras follow
 server/src/gameplay.hpp and modern_special.hpp; the file follows server/src/world_store.hpp.
 """
 import argparse
@@ -23,7 +25,7 @@ WIDTH, HEIGHT = 100, 60
 TILES = WIDTH * HEIGHT
 FIRST_ID = 200000  # WorldRegistry::next_id
 NOBODY = 1         # Players get FIRST_ID and up, the mock accounts 100001 to 100004.
-HAS_EXTRA, HAS_PARENT, PUBLIC = 0x1, 0x2, 0x80
+HAS_EXTRA, HAS_PARENT, PUBLIC, FIRE = 0x1, 0x2, 0x80, 0x1000
 NAME_KEY = b"PBG892FXX982ABC*"
 
 
@@ -150,7 +152,7 @@ def empty_extra(item, action, owner):
     return EMPTY.get(action)
 
 
-def convert(dump, items, name=None, owner=NOBODY):
+def convert(dump, items, name=None, owner=NOBODY, keep_fire=False):
     """Returns the world's name, its file and a list of remarks."""
     name = (name or dump["name"]).upper()
     if not re.fullmatch(r"[A-Z0-9]{1,24}", name) or name == "TEST":
@@ -173,7 +175,7 @@ def convert(dump, items, name=None, owner=NOBODY):
         if flags & HAS_EXTRA and not wanted:
             remarks.append(f"{where}: {info['name']} has an extra of an unknown kind, left out")
         # The dump does not say which area lock a tile belongs to.
-        flags &= ~(HAS_EXTRA | HAS_PARENT)
+        flags &= ~(HAS_EXTRA | HAS_PARENT | (0 if keep_fire else FIRE))
         if action == SEED:
             trees.append(u16(index) + u32(info["grow_seconds"], info["grow_seconds"]) + b"\3\1")
         elif item == 6 or (item, info["name"]) in providers:
@@ -219,9 +221,25 @@ def convert(dump, items, name=None, owner=NOBODY):
     return name, body + u32(checksum), remarks
 
 
+def in_use(lock):
+    """Whether a running server holds the folder; on Windows it keeps the file from being opened."""
+    try:
+        with open(lock, "rb") as file:
+            if os.name != "nt":
+                import fcntl
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return False
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
 def write(folder, name, data):
     """Adds the world to a data folder without touching what is already there."""
     folder.mkdir(parents=True, exist_ok=True)
+    if in_use(folder / "server.lock"):
+        raise OSError("a server is using this folder and could overwrite the world: stop it first")
     path, sequence = folder / f"world-{name}.gtw", folder / "next-id"
     if path.exists():
         raise FileExistsError(f"{path} exists already; nothing written")
@@ -241,9 +259,11 @@ def main():
     cli.add_argument("data", type=Path, help="the server's data folder")
     cli.add_argument("--name", help="world name, by default the one in the dump")
     cli.add_argument("--items", type=Path, default=default_items(), help="items.dat, by default the installed game's")
+    cli.add_argument("--keep-fire", action="store_true", help="burning tiles go on burning")
     args = cli.parse_args()
     try:
-        name, data, remarks = convert(json.loads(args.dump.read_text(encoding="utf-8")), load_items(args.items), args.name)
+        dump = json.loads(args.dump.read_text(encoding="utf-8"))
+        name, data, remarks = convert(dump, load_items(args.items), args.name, keep_fire=args.keep_fire)
         path = write(args.data, name, data)
     except (OSError, ValueError, KeyError) as error:
         sys.exit(f"import-world: {error}")
