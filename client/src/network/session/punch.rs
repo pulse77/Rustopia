@@ -191,8 +191,9 @@ impl Session {
                 .any(|p| (0..2).all(|i| (p.position[i]..=p.position[i] + p.size[i]).contains(&point[i])))
         };
         if item.action == 0 && empty && hand != REACHES_EMPTY_TILES && !on_someone() {
-            self.reload();
-            return Ok(Some(false));
+            // Recorded on 5.63: it swings, turns and reports the punch in its movement packet.
+            self.swing_at(tile);
+            return Ok(Some(true));
         }
         Ok(None)
     }

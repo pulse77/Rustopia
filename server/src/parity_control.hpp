@@ -109,6 +109,17 @@ inline void tile(const std::vector<std::string>& a) {
     if(flags) { auto& t=g.fixture_tiles[index]; t.flags=flags; t.extra=extra; }
     side::publish(index);
 }
+// A lock of a user who is not here. The server refuses edits by everyone else.
+inline void lock(const std::vector<std::string>& a) {
+    const size_t index=whole(a[2],59,"Y")*100+whole(a[1],99,"X");
+    const auto id=item(a[3],"ITEM");
+    if(room().game.item_actions[id]!=3) fail("this item is not a lock");
+    const auto owner=whole(a[4],999999999,"OWNER");
+    if(!owner) fail("OWNER must not be 0");
+    forget_tile(index);
+    room().game.set_lock(index,id,int32_t(owner));
+    side::publish(index);
+}
 // Gives a placed door or portal an ID and, optionally, the ID of the door it leads to.
 inline void door(const std::vector<std::string>& a) {
     const auto index=unsigned(whole(a[2],59,"Y")*100+whole(a[1],99,"X"));
@@ -155,10 +166,11 @@ inline void command(const std::string& line,bool& chosen) {
     const auto& op=a[0];
     auto words=[&](size_t low,size_t high) { if(a.size()<low+1 || a.size()>high+1) fail("wrong number of values for "+op); };
     if(op=="world") { words(1,1); open_world(a[1]); chosen=true; return; }
-    if(op!="clear" && op!="tile" && op!="door" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
+    if(op!="clear" && op!="tile" && op!="lock" && op!="door" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
     if(!chosen) fail("start with a world line");
     if(op=="clear") { words(0,0); clear(); }
     else if(op=="tile") { words(5,6); tile(a); }
+    else if(op=="lock") { words(4,4); lock(a); }
     else if(op=="door") { words(3,4); door(a); }
     else if(op=="weather") { words(1,1); room().game.current_weather=uint16_t(whole(a[1],255,"weather")); families::send_weather(); }
     else if(op=="pos") { words(2,2); const float x=pixel(a[1],3200-20,"X"), y=pixel(a[2],1920-30,"Y"); move_players(x,y); }

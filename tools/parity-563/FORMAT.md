@@ -60,6 +60,7 @@ One JSON object per client and scenario.
 | `hurt` | knocked back until landing |
 | `jelly`, `jelly_pull` | bounce on jelly and its strength |
 | `freeze` | 0 free, 1 frozen (waiting for a door), 2 dead |
+| `reload` | seconds until the next punch; jumps to 0.2 when a punch starts |
 
 A packed file (`docs/evidence/parity-563`) may name the action and collision type of its items as
 `"items": {"ID": [action, collision]}`. Otherwise the replay test reads the installed catalog and
@@ -86,6 +87,7 @@ reply is `{"ok":true}` or `{"ok":false,"line":N,"error":"..."}`; nothing after a
 | `world NAME` | World for the following lines. Created from the blank scene if missing. |
 | `clear` | Reset to the blank scene: 100x60, ground (item 2) from row 25 down, main door at tile 50,24, no other tiles, drops, locks or weather |
 | `tile X Y FG BG FLAGS [EXTRAHEX]` | Set one tile |
+| `lock X Y ITEM OWNER` | Place a lock that belongs to user ID OWNER. A World Lock (242) closes the whole world to everyone else |
 | `door X Y ID [TARGET]` | Name the door or portal on this tile, and let it lead to the door named TARGET |
 | `weather ID` | Current weather |
 | `pos X Y` | Move every player in the world to a pixel position and end any freeze |

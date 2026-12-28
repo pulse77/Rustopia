@@ -53,14 +53,14 @@ function touchTile(x, y) {
 
 const COLUMNS = ['x', 'y', 'vx', 'vy', 'rx', 'ry', 'ground', 'facing_left',
                  'extra', 's0', 's1', 'gravity', 'accel', 'cap', 'swim', 'wet',
-                 'slick', 'sticky', 'hurt', 'held', 'jelly', 'jelly_pull', 'freeze'];
+                 'slick', 'sticky', 'hurt', 'held', 'jelly', 'jelly_pull', 'freeze', 'reload'];
 function sample(a) {
     return [f32(a, 8), f32(a, 12), enc(a, 0xec), enc(a, 0xfc), f32(a, 0x64), f32(a, 0x68),
             a.add(0xe0).readU8(), a.add(0x61).readU8(), a.add(0x208).readU8(),
             a.add(0x190).readU32(), a.add(0x194).readU32(),
             enc(a, 0x1d4), enc(a, 0x1e4), enc(a, 0x1f4), f32(a, 0x204), a.add(0x1a9).readU8(),
             a.add(0xe1).readU8(), a.add(0xe2).readU8(), a.add(0x139).readU8(), a.add(0x138).readU8(),
-            a.add(0x3708).readU8(), f32(a, 0x370c), a.add(0x140).readU32()];
+            a.add(0x3708).readU8(), f32(a, 0x370c), a.add(0x140).readU32(), enc(a, 0x84)];
 }
 
 let run = null;

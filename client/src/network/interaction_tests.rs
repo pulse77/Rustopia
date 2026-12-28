@@ -321,7 +321,10 @@ fn a_fist_on_an_empty_tile_is_sent_only_when_it_touches_a_player() {
     let size = local.size;
     let tile = [3, 3];
     // Nobody stands at the touch point: the punch animates but nothing is sent.
-    assert!(!s.edit_tile_at(tile, [3. * 32. + 1., 3. * 32. + 1.]).unwrap());
+    s.avatars.local_mut().unwrap().facing_left = true;
+    assert!(s.edit_tile_at(tile, [3. * 32. + 1., 3. * 32. + 1.]).unwrap());
+    let player = s.avatars.local().unwrap();
+    assert!(player.pose.interaction.is_some() && !player.facing_left, "it still swings and turns");
     assert!(s.take_outgoing().is_none());
     // Move the local avatar onto that tile: its collision rect now holds the point.
     let id = s.avatars.local_id.unwrap();
@@ -2236,4 +2239,21 @@ fn a_fist_charged_with_the_punch_key_follows_the_avatar_and_strikes_on_release()
     assert_eq!(sent, expected);
     assert!(!s.punch_held(false).unwrap());
     assert!(s.take_outgoing().is_none());
+}
+
+/// tools/parity-563/scenarios/locked.py, recorded on 5.63: in a stranger's world the original swings and sends every
+/// request; the server refuses it.
+#[test]
+fn a_strangers_world_lock_stops_no_request() {
+    for (id, foreground) in [(18, 2), (18, 0), (2, 0)] {
+        let mut s = protected_session(1, vec![]);
+        s.profile = crate::protocol::ProtocolVersion::Modern562;
+        s.inventory.select(id);
+        let world = s.world.as_mut().unwrap();
+        assert!(!world.can_edit(26, Some(77)).unwrap());
+        world.tiles[26].foreground = foreground;
+        assert!(s.edit_tile([2, 3]).unwrap(), "item {id} on {foreground}");
+        assert_eq!(s.take_outgoing().is_some(), foreground != 0 || id != 18, "item {id} on {foreground}");
+        assert!(s.avatars.local().unwrap().pose.interaction.is_some(), "item {id} on {foreground}");
+    }
 }

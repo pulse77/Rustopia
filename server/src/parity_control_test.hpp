@@ -35,6 +35,9 @@ static void parity_control_test() {
         g.item_actions[12]=2;
         check(pc::run(pick+"tile 12 20 12 0 0\ndoor 12 20 A B")==ok && room().specials.at(2012).id=="A"
             && room().specials.at(2012).target==":B","door gets an ID and a destination");
+        g.item_actions[242]=3; t.out.clear();
+        check(pc::run(pick+"lock 45 24 242 777777777")==ok && !g.can_edit(2055,int32_t(a.user_id())) && g.can_edit(2055,777777777) && t.updates(5).size()==2,"lock closes the world");
+        check(pc::run(pick+"lock 45 24 2 7")!=ok && pc::run(pick+"lock 45 24 242 0")!=ok && pc::run(pick+"clear")==ok && g.can_edit(2055,int32_t(a.user_id())),"lock line needs a lock; clear opens the world");
         check(pc::run(pick+"door 13 20 A B")!=ok && pc::run(pick+"tile 12 20 0 0 0")==ok && !room().specials.count(2012),"door line needs a door");
         check(pc::run(pick+"tile 10 20 0 0 0")==ok && !g.foreground[2010] && !g.fixture_tiles.count(2010),"tile is emptied");
 

@@ -97,6 +97,12 @@ not that the live server behaves the same.
   vx are not judged there. 136 more are skipped: dead, frozen, or a value was not recorded.
 - **Building:** `scenarios/build.py`. Packets match. Two differences are fixed: movement packets lost to
   ENet's throttle, and the facing flag of tile change packets.
+- **Locked world:** `scenarios/locked.py`, 8 scenarios in a world locked by someone else: punching a
+  block, background, the lock and air, placing, wrenching a sign and the lock, cactus knockback. Packets
+  match, and screenshots show the same refusal bubbles. One difference, fixed, and not about the lock:
+  punching an empty tile did nothing visible in our client; the original swings, turns and reports the
+  punch in its movement packet, without a tile request. The lock was placed while both were inside; the
+  sound and block hit effect were not compared.
 - **Not tested yet:** equipment and its effect on footing, climbing, boards, weather that changes
   physics, Ice Crust, doors with a password or to another world, locked doors, respawning after death,
   other frame rates, how each client shows the other player, camera and visuals.
