@@ -43,7 +43,10 @@ static void parity_control_test() {
         check(pc::run(pick+"wear 592\njumps 5")==ok && !a.clothing[6] && !a.inventory.quantity(156) && a.jump_mods==5 && t.updates(45).size()==4,"a new outfit and jump powers");
         check(pc::run(pick+"wear 156 156")!=ok && pc::run(pick+"wear 2")!=ok && pc::run(pick+"jumps 8")!=ok,"wear needs clothing for different body parts");
         check(pc::run(pick+"clear")==ok && !a.clothing[3] && !a.jump_mods && !a.inventory.quantity(592),"clear undresses");
-        clothing_slots=slots;
+        clothing_slots=slots; t.out.clear();
+        check(pc::run(pick+"puppet 100 200")==ok && t.sent("OnSpawn") && t.sent("netID|900000") && !t.sent("OnRemove"),"a puppet appears");
+        check(pc::run(pick+"clear")==ok && t.sent("OnRemove"),"clear removes the puppet");
+        t.out.clear(); check(pc::run(pick+"clear")==ok && !t.sent("OnRemove"),"no puppet is left");
         g.item_actions[242]=3; t.out.clear();
         check(pc::run(pick+"lock 45 24 242 777777777")==ok && !g.can_edit(2055,int32_t(a.user_id())) && g.can_edit(2055,777777777) && t.updates(5).size()==2,"lock closes the world");
         check(pc::run(pick+"lock 45 24 2 7")!=ok && pc::run(pick+"lock 45 24 242 0")!=ok && pc::run(pick+"clear")==ok && g.can_edit(2055,int32_t(a.user_id())),"lock line needs a lock; clear opens the world");

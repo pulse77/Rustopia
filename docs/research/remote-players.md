@@ -22,6 +22,12 @@ updates and closes correction and callback lifetime gaps.
   rewrite, preventing reused IDs from inheriting stale corrections/appearance changes.
 - Malformed `OnSpawn` callback argument types now fail explicitly.
 
+## Compared with 5.63 (2026-12-28)
+
+See "The other player" in `tools/parity-563/README.md` for the recordings, results and gaps.
+`AvatarRenderData::maxSpeedX` stays 400 for other players; `UpdateOnIce` (5.63 1403e7010) is the
+sliding pose, shown while movement flag 0x20000 is set.
+
 ## Windows provenance and limits
 
 Ghidra confirmed the authoritative target `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`

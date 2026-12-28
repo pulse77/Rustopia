@@ -78,7 +78,26 @@ inline void jumps(unsigned flags) {
         side::each_player([&](ENetPeer* other,Session&) { character_state::send(other,s); });
     });
 }
+// A second player that exists only on the screens of those who are here now. `raw` moves it.
+constexpr uint32_t puppet_id=900000;
+inline std::set<std::string> puppets;
+inline void remove_puppet() {
+    if(!puppets.erase(travel::world())) return;
+    side::each_player([&](ENetPeer* peer,Session&) {
+        call(peer,{V::str("OnRemove"),V::str("netID|"+std::to_string(puppet_id)+"\n")});
+    });
+}
+inline void puppet(float x,float y) {
+    remove_puppet();
+    puppets.insert(travel::world());
+    side::each_player([&](ENetPeer* peer,Session&) {
+        call(peer,{V::str("OnSpawn"),V::str("spawn|avatar\nnetID|"+std::to_string(puppet_id)+"\nuserID|"+std::to_string(puppet_id)
+            +"\nname|Puppet\ncountry|us\nposXY|"+std::to_string(x)+"|"+std::to_string(y)
+            +"\ntype|remote\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\n")});
+    });
+}
 inline void clear() {
+    remove_puppet();
     wear({});
     auto& g=room().game;
     const auto& name=travel::world();
@@ -195,7 +214,7 @@ inline void command(const std::string& line,bool& chosen) {
     const auto& op=a[0];
     auto words=[&](size_t low,size_t high) { if(a.size()<low+1 || a.size()>high+1) fail("wrong number of values for "+op); };
     if(op=="world") { words(1,1); open_world(a[1]); chosen=true; return; }
-    if(op!="clear" && op!="tile" && op!="wear" && op!="jumps" && op!="lock" && op!="door" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
+    if(op!="clear" && op!="tile" && op!="wear" && op!="jumps" && op!="puppet" && op!="lock" && op!="door" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
     if(!chosen) fail("start with a world line");
     if(op=="clear") { words(0,0); clear(); }
     else if(op=="tile") { words(5,6); tile(a); }
@@ -206,6 +225,7 @@ inline void command(const std::string& line,bool& chosen) {
         wear(items);
     }
     else if(op=="jumps") { words(1,1); jumps(whole(a[1],7,"FLAGS")); }
+    else if(op=="puppet") { words(2,2); const float x=pixel(a[1],3200-20,"X"), y=pixel(a[2],1920-30,"Y"); puppet(x,y); }
     else if(op=="lock") { words(4,4); lock(a); }
     else if(op=="door") { words(3,4); door(a); }
     else if(op=="weather") { words(1,1); room().game.current_weather=uint16_t(whole(a[1],255,"weather")); families::send_weather(); }

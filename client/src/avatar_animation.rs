@@ -50,6 +50,8 @@ pub struct PlayerAnimation {
     pub medium: Medium,
     /// An open parasol is in the hand.
     pub hand_open: bool,
+    /// The avatar slides on ice or was thrown by a bumper.
+    pub sliding: bool,
     /// Native render-relative +12b4/+12bc, not sprite-frame counters.
     pub bob: [f32; 2],
     /// Native render-relative +12c4/+12c8, degrees.
@@ -241,7 +243,16 @@ impl PlayerAnimation {
         let delta = [target[0] - shoulder[0], target[1] - shoulder[1]];
         let distance = delta[0].hypot(delta[1]);
         // Downward arm atlas rotated clockwise to the shoulder-to-target vector.
-        let angle = (delta[1].atan2(delta[0]).to_degrees() - 90.).rem_euclid(360.);
+        let angle = delta[1].atan2(delta[0]).to_degrees() - 90.;
+        // UpdateBuild keeps 0..360. AnimateDefaultPunch keeps -180..180, so that the arm slows
+        // down for its last 20 degrees on the way back.
+        let angle = if action.build {
+            angle.rem_euclid(360.)
+        } else if angle < -180. {
+            angle + 360.
+        } else {
+            angle
+        };
         self.angles[0] = angle;
         let mut emitted = Vec::new();
         if action.build {
@@ -342,6 +353,10 @@ impl PlayerAnimation {
             self.idle(grounded, vx, vy, dt);
             return;
         }
+        if self.sliding {
+            self.slide(vx, dt);
+            return;
+        }
         // +135c follows the speed cap: 250 dry and 125 in water in the live traces.
         self.approach_bob(vx.abs() * dt * 20.0 / self.medium.limit);
         self.body_frame = 0;
@@ -352,6 +367,22 @@ impl PlayerAnimation {
                 target += 360.0;
             }
             approach_angle(angle, target, dt * 900.0);
+        }
+    }
+
+    /// UpdateOnIce (5.63 1403e7010): the feet come together and the arms whirl.
+    fn slide(&mut self, vx: f32, dt: f32) {
+        self.targets = [0.; 2];
+        self.approach_bob(dt * 30.);
+        self.body_frame = 2;
+        let turn = (vx.abs() * 800. / self.medium.limit + 400.) * dt;
+        self.angles[0] += turn;
+        while self.angles[0] >= 360. {
+            self.angles[0] -= 360.;
+        }
+        self.angles[1] -= turn;
+        while self.angles[1] < 0. {
+            self.angles[1] += 360.;
         }
     }
 

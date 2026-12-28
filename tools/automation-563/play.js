@@ -63,6 +63,33 @@ function sample(a) {
             a.add(0x3708).readU8(), f32(a, 0x370c), a.add(0x140).readU32(), enc(a, 0x84), a.add(0x1b0).readU32(), a.add(0x1b8).readU32()];
 }
 
+// The first other player. Pose values are AvatarRenderData fields (avatar +0x368); `packet_*` and `from_*`
+// are the newest packet and the state before it in its AvatarPacketReceiver (+0x128).
+const OTHER = ['clock', 'x', 'y', 'vx', 'vy', 'rx', 'ry', 'ground', 'facing_left', 'slick', 'hand', 'back', 'double',
+               'reload', 'action', 'timer', 'arm1', 'arm2', 'foot1', 'foot2', 'face', 'phase', 'scale_x', 'scale_y',
+               'target_x', 'target_y', 'packet_at', 'received_at', 'packet_x', 'packet_y', 'packet_vx', 'packet_vy',
+               'packet_item', 'packet_tile_x', 'packet_tile_y', 'from_x', 'from_y',
+               'elapsed', 'view_left', 'view_top', 'view_right', 'view_bottom'];
+let view = null;                                                         // CL_Rectf
+function other() {
+    const manager = new NativeFunction(at(0x5334d0), P, [])(), head = manager.add(0x18).readPointer();
+    for (let n = head.readPointer(); !n.equals(head); n = n.readPointer()) {
+        const a = n.add(16).readPointer();
+        if (a.add(0x4c).readU8() || a.add(0x128).readPointer().isNull()) continue;
+        view = view || Memory.alloc(16);
+        new NativeFunction(at(0x44f980), P, [P, P])(new NativeFunction(at(0x44f930), P, [])(), view);
+        const d = a.add(0x368 + 0x58), r = a.add(0x128).readPointer();
+        return [app().add(CLOCK).readU32(), f32(a, 8), f32(a, 12), enc(a, 0xec), enc(a, 0xfc), f32(a, 0x64), f32(a, 0x68),
+                a.add(0xe0).readU8(), a.add(0x61).readU8(), a.add(0xe1).readU8(), a.add(0xe8).readU8(), a.add(0xe9).readU8(),
+                a.add(0xea).readU8(), enc(a, 0x84), d.add(0x25c8).readU8(), f32(d, 0x2620), f32(d, 0x2648), f32(d, 0x264c),
+                f32(d, 0x2638), f32(d, 0x2640), d.add(0x2654).readU8(), d.add(0x2655).readU8(), f32(d, 0x2624), f32(d, 0x2628),
+                f32(d, 0x2684), f32(d, 0x2688), r.add(0xb8).readU32(), r.add(0xc0).readU32(), f32(r, 0x28), f32(r, 0x2c),
+                f32(r, 0x30), f32(r, 0x34), r.add(0x24).readS32(), r.add(0x3c).readS32(), r.add(0x40).readS32(),
+                f32(r, 0x98), f32(r, 0x9c), f32(d, 0x26b0), ...[0, 4, 8, 12].map(o => f32(view, o))];
+    }
+    return null;
+}
+
 let run = null;
 function applyInputs() {
     for (; run.next < run.inputs.length && run.inputs[run.next][0] === run.rows.length; run.next++) {
@@ -93,6 +120,7 @@ function onSwap() {
             if (passed === 0) { run.idle++; return; }
             if (passed !== dt) run.missed++;
             run.rows.push([dt, run.keys.left, run.keys.right, run.keys.jump, run.pressed, ...sample(a)]);
+            run.others.push(other());
             run.pressed = 0;
             if (run.rows.length >= run.updates) return finish();
         } else {
@@ -117,7 +145,7 @@ Object.assign(rpc.exports, {
         const a = needAvatar();
         if (dialogOpen()) throw Error('a dialog is open, so the game ignores keys');
         for (const name in found) delete found[name];
-        run = { avatar: a, inputs, updates, next: 0, rows: [], keys: { left: 0, right: 0, jump: 0 }, pressed: 0,
+        run = { avatar: a, inputs, updates, next: 0, rows: [], others: [], keys: { left: 0, right: 0, jump: 0 }, pressed: 0,
                 clock: app().add(CLOCK).readU32(), idle: 0, missed: 0, started: false, done: false };
         return { started: true };
     }),
@@ -127,6 +155,7 @@ Object.assign(rpc.exports, {
         if (run.error) return { done: true, error: run.error };
         return { done: true, trace: { format: 1, client: 'native-5.63',
             columns: ['dt', 'left', 'right', 'jump', 'pressed', ...COLUMNS], start: run.start, rows: run.rows,
+            ...(run.others.some(Boolean) ? { other: { columns: OTHER, rows: run.others } } : {}),
             meta: { frames_without_update: run.idle, frames_with_missed_updates: run.missed } } };
     },
     player: () => onFrame(() => {

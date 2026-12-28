@@ -11,14 +11,14 @@ use std::collections::BTreeSet;
 const BLANK_ITEMS: [(usize, [u8; 2]); 3] = [(0, [17, 0]), (2, [17, 1]), (6, [13, 0])];
 
 /// The blank scene with the scenario's server control lines.
-fn world_for(scene: &[Value], columns: &[&str], items: &ItemDatabase) -> World {
+pub(crate) fn world_for(scene: &[Value], columns: &[&str], items: &ItemDatabase) -> World {
     let mut world = blank_world();
     world.tiles[24 * 100 + 50].foreground = 6;
     let commands = scene.iter().filter_map(|line| {
         let text = line.as_str().unwrap();
         match text.split(' ').next().unwrap() {
             // Only the server knows where a door leads.
-            "pos" | "give" | "door" | "wear" | "jumps" => None,
+            "pos" | "give" | "door" | "wear" | "jumps" | "puppet" => None,
             // Character state is read from the trace's own columns.
             "raw" if columns.contains(&"s0") => None,
             "weather" => Some(Value::from(text.replacen("weather", "cur", 1))),
@@ -47,7 +47,7 @@ fn world_for(scene: &[Value], columns: &[&str], items: &ItemDatabase) -> World {
 /// What the controller reads about the items in the worlds. A file may name them as
 /// `"items": {"ID": [action, collision, body part, traction, climbing]}`, where the last three
 /// default to 0; the installed catalog knows the rest.
-fn items_for(file: &Value) -> ItemDatabase {
+pub(crate) fn items_for(file: &Value) -> ItemDatabase {
     let traces = file["traces"].as_object().unwrap().values();
     let lines = traces.flat_map(|trace| trace["scene"].as_array().unwrap()).map(|line| line.as_str().unwrap());
     let used = lines.flat_map(|line| match line.split(' ').collect::<Vec<_>>()[..] {

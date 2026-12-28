@@ -107,8 +107,16 @@ not that the live server behaves the same.
   punching an empty tile did nothing visible in our client; the original swings, turns and reports the
   punch in its movement packet, without a tile request. The lock was placed while both were inside; the
   sound and block hit effect were not compared.
+- **The other player:** `scenarios/others.py`, 14 scenarios, 2,988 frames. A puppet replays movement
+  packets of the original; the Rust test `another_player_looks_as_in_563` compares position, speed,
+  facing, action, face, arms and feet. Position, speed and facing matched. Fixed: the legs moved too
+  fast (the original divides by 400 for other players, not by their speed limit). Fixed afterwards,
+  **not compared again yet**: the sliding pose after a bumper or on ice was missing (also added for the
+  own avatar, from the decompiled code only), swimming began one frame early, and the arm came back too
+  fast after a punch. Known and left: our poses run on the averaged game clock, the original's on the
+  plain frame time. Not covered: doors, charged punches, sounds.
 - **Not tested yet:** weather that changes physics, Ice Crust, doors with a password or to another world, locked doors, respawning after death,
-  how each client shows the other player, camera and visuals.
+  camera and visuals.
 - **Future work:** other frame rates (30, 120 and more). Left for a faster computer.
 
 In a packet comparison a jump, bounce or arrival may still show up as one different movement packet:

@@ -67,6 +67,14 @@ A packed file (`docs/evidence/parity-563`) may name the action and collision typ
 `"items": {"ID": [action, collision]}`. Otherwise the replay test reads the installed catalog and
 prints the entry to add. Packing again keeps it.
 
+## Another player
+
+A scenario with `packets` (60-byte movement packets as hex, with their milliseconds) plays them on the
+puppet while the original client watches. Its trace then has `other`: `columns` and `rows`, one row per
+frame. Packed, these become `docs/evidence/parity-563/others/players.json`: per trace `scene`, `pos`,
+`packets`, `columns` and `rows`. `elapsed` is the frame time that the pose used, `view_*` the camera
+area, `received_at` the arrival of the newest packet.
+
 ## Running a scenario on a client
 
 Both clients expose the same pair of calls:
@@ -90,6 +98,7 @@ reply is `{"ok":true}` or `{"ok":false,"line":N,"error":"..."}`; nothing after a
 | `tile X Y FG BG FLAGS [EXTRAHEX]` | Set one tile |
 | `wear [ITEM ...]` | Dress every player in exactly these items, with the powers they give. Ends jump powers |
 | `jumps FLAGS` | Jump powers: 1 charged jump, 2 double-tap dash, 4 drop jump. Add them up |
+| `puppet X Y` | Show a second player, net ID 900000, that `raw` movement packets can move. `clear` removes it |
 | `lock X Y ITEM OWNER` | Place a lock that belongs to user ID OWNER. A World Lock (242) closes the whole world to everyone else |
 | `door X Y ID [TARGET]` | Name the door or portal on this tile, and let it lead to the door named TARGET |
 | `weather ID` | Current weather |

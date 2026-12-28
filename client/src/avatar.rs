@@ -717,6 +717,9 @@ impl Player {
         [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1]]
     }
     /// Windows 14024b4bc / 1400b7ca4. Measured cases: swim-animation/native-splash.json.
+    fn over_water(&self, world: &World) -> bool {
+        swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0)
+    }
     fn cross_water(&mut self, wet: bool, dt: f32) {
         self.splash_quiet -= dt;
         if std::mem::replace(&mut self.in_water, wet) == wet {
@@ -1203,6 +1206,7 @@ impl Player {
         }
         self.bumped = false;
         self.update_punch_power(dt);
+        let wet;
         if !self.local {
             if let Some((start, end, at)) = self.remote {
                 // 5.63 AvatarPacketReceiver::OnUpdate 0x1404f2220 and 0x1404f1c80: lerp
@@ -1229,6 +1233,9 @@ impl Player {
                     self.velocity = end.velocity;
                     crate::state_looks::show_remote_hang(self, end.flags);
                 }
+                // ProcessTileWeAreOverLocalOrNot looks for water before the avatar moves.
+                wet = self.over_water(world);
+                self.cross_water(wet, dt);
                 // 0x140516196: on screen, the avatar follows through the pixel mover
                 // (ghosts move freely); off screen it jumps by the offset.
                 let offset = [target[0] - self.position[0], target[1] - self.position[1]];
@@ -1240,10 +1247,14 @@ impl Player {
                     self.position[1] += offset[1];
                 }
                 self.grounded = end.flags & 0x20 != 0;
+                self.footing.slick = end.flags & 0x20000 != 0;
                 // Dances turn the avatar between packets.
                 if self.pose.facing.is_none() {
                     self.facing_left = end.flags & 0x10 != 0;
                 }
+            } else {
+                wet = self.over_water(world);
+                self.cross_water(wet, dt);
             }
         } else {
             // 5.63 NetAvatar::OnUpdate 140514940 gates on the freeze state (+0x140): state 1
@@ -1634,9 +1645,9 @@ impl Player {
             }
             return Ok(());
         }
-        let wet = swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
-        self.cross_water(wet, dt);
-        self.pose.medium = crate::avatar_animation::Medium { wet, limit: if wet { 125. } else { 250. } };
+        // AvatarRenderData::maxSpeedX starts at 400 and only ProcessAcceleration, which runs for
+        // the local avatar alone, changes it (5.43 140b83024). Seen in 5.63 (parity-563/others).
+        self.pose.medium = crate::avatar_animation::Medium { wet, limit: 400. };
         self.animate(self.grounded && self.velocity[1] >= 0., dt);
         Ok(())
     }
@@ -1805,6 +1816,7 @@ impl Player {
             self.effects.set_active(0);
         }
         self.pose.hand_open = self.effects.hand_active();
+        self.pose.sliding = self.footing.slick;
         let before = (self.pose.body_frame, self.pose.angles);
         let dance = crate::clothing::area_items::before(self, dt);
         self.pose.update(grounded, vx, vy, dt);
@@ -2294,7 +2306,7 @@ impl Player {
 mod native_replay;
 #[cfg(test)]
 #[path = "parity_563_replay.rs"]
-mod parity_563_replay;
+pub(crate) mod parity_563_replay;
 #[cfg(test)]
 #[path = "knockback_replay.rs"]
 mod knockback_replay;

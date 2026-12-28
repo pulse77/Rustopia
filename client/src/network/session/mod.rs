@@ -64,6 +64,8 @@ mod modern_tests;
 #[cfg(test)]
 mod player_tests;
 #[cfg(test)]
+mod other_players_563_tests;
+#[cfg(test)]
 mod reconnect_tests;
 #[cfg(test)]
 mod server_calls_tests;

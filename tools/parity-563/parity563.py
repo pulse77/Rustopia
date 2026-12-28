@@ -120,9 +120,21 @@ class Traffic:
         return joined[-1]
 
 
-def play(driver, inputs, updates):
-    """Run one script and return its trace."""
+
+
+def puppeteer(control, world, packets):
+    """Send [milliseconds, hex] movement packets of the second player on time."""
+    start = time.monotonic()
+    for at, packet in packets:
+        time.sleep(max(0, start + at / 1000 - time.monotonic()))
+        control(f"world {world}", "raw " + packet)
+
+
+def play(driver, inputs, updates, during=None):
+    """Run one script and return its trace. `during` runs once the script has started."""
     driver.script(inputs, updates)
+    if during:
+        during()
     # 50 ms per update is a third of the normal frame rate.
     result = drivers.wait(lambda: (r := driver.result()).get("done") and r, 10 + updates * 0.05, "script")
     if "trace" not in result:  # It left the world or lost the connection.
@@ -176,9 +188,12 @@ def run_client(driver, control, scenarios, out, traffic=None):
             try:
                 settle(driver, pos, lambda: control(f"world {driver.world}", f"pos {pos[0]} {pos[1]}"))
                 before = traffic and traffic.end()
-                trace = play(driver, inputs, updates)
+                packets = scenario.get("packets")
+                trace = play(driver, inputs, updates, packets and (lambda: puppeteer(control, driver.world, packets)))
                 trace["scenario"] = name
                 trace["meta"] = dict(trace.get("meta") or {}, scene=scenario["scene"], pos=pos, inputs=inputs)
+                if packets:
+                    trace["meta"]["packets"] = [packet for _, packet in packets]
                 if getattr(driver, "sha256", None):
                     trace["meta"]["exe_sha256"] = driver.sha256
                 if traffic:
@@ -236,6 +251,9 @@ def pack(folder, target):
             raise ValueError(f"{path.name} comes from {trace.get('client')}, not from the native client")
         body = dict(scene=trace["meta"]["scene"], pos=trace["meta"]["pos"],
                     **{k: trace[k] for k in ("columns", "start", "rows")})
+        if "other" in trace:  # How another player is shown, for its own replay test.
+            body = dict(scene=trace["meta"]["scene"], pos=trace["meta"]["pos"], packets=trace["meta"]["packets"],
+                        **trace["other"])
         lines.append(json.dumps(trace["scenario"]) + ":" + json.dumps(body, separators=(",", ":")))
     if not lines:
         raise ValueError(f"no traces in {folder}")
