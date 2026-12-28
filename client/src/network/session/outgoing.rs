@@ -47,10 +47,12 @@ impl OutgoingQueue {
     }
 }
 
-/// A tile change request (packet 3) by `player`, who faces left when the tile is on that side.
+/// A tile change request (packet 3) by `player`. Its flag 0x10 is where the avatar faces now
+/// (+0x61 in 5.63 RequestTileChange 140568fa0), not where the tile is: a punch turns the avatar
+/// before its request, building after it.
 pub(super) fn tile_request(player: &crate::avatar::Player, item: u16, tile: [i32; 2]) -> Vec<u8> {
     let mut packet = interaction::request(3, item.into(), player.position, tile);
-    if tile_center(tile)[0] < player.position[0] + player.size[0] * 0.5 {
+    if player.facing_left {
         packet[16] |= 0x10;
     }
     packet

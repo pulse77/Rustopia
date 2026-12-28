@@ -1705,7 +1705,10 @@ fn captured_special_item_requests_do_not_predict_successful_placement() {
         world.width = 100;
         world.height = 60;
         world.tiles.resize(6000, world.tiles[0].clone());
-        s.avatars.actors.get_mut(&1).unwrap().position = position;
+        let player = s.avatars.actors.get_mut(&1).unwrap();
+        player.position = position;
+        // The captured avatar already faced the side it built on.
+        player.facing_left = id == 1404;
         s.inventory.add(id, 200, s.items.as_ref().unwrap()).unwrap();
         s.inventory.select(id);
         let revision = s.scene_revision;
@@ -1889,6 +1892,29 @@ fn session_inventory_changes_drive_quick_slots() {
     assert_eq!(s.inventory.quick_events, [QuickSlotEvent::Removed(2)]);
     hud.sync_quick_slots(&mut s.inventory, s.items.as_deref());
     assert_eq!(hud.quick, [None, Some(4), None, None]);
+}
+
+// Measured on the original 5.63 client (tools/parity-563/scenarios/build.py, "turn").
+#[test]
+fn a_punch_turns_the_avatar_before_its_request_and_building_after_it() {
+    let mut s = session();
+    let player = s.avatars.local_mut().unwrap();
+    player.position = [2. * 32. + 6., 32.];
+    player.facing_left = false;
+    let world = s.world.as_mut().unwrap();
+    let row = world.width as usize;
+    world.tiles[row + 1].foreground = 2;
+    s.inventory.select(18);
+    assert!(s.edit_tile([1, 1]).unwrap());
+    assert_eq!(s.take_outgoing().unwrap()[16] & 0x10, 0x10);
+    s.clock += Duration::from_secs(1);
+    s.world.as_mut().unwrap().tiles[row + 3].foreground = 0;
+    s.inventory.add(2, 200, s.items.as_ref().unwrap()).unwrap();
+    s.inventory.select(2);
+    assert!(s.edit_tile([3, 1]).unwrap());
+    let request = s.take_outgoing().unwrap();
+    assert_eq!((request[24], request[16] & 0x10), (2, 0x10), "still facing left");
+    assert!(!s.avatars.local().unwrap().facing_left);
 }
 
 // 5.43 HandleTouchAtWorldCoordinates 140bdcab0 / LevelTouchComponent::OnTouchEnd 140bdf230.

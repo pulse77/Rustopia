@@ -150,7 +150,7 @@ impl Session {
         point: [f32; 2],
     ) -> Result<Option<bool>, String> {
         let player = self.avatars.local().ok_or("no local avatar")?;
-        let (hand, position) = (player.clothing[5], player.position);
+        let hand = player.clothing[5];
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let block = &world.tiles[interaction::index(world, tile)?];
         let empty = block.foreground == 0 && block.background == 0;
@@ -159,7 +159,8 @@ impl Session {
             let sends = hand == PUNCHES_WITHOUT_FUEL;
             if sends && !empty {
                 self.replies.sent(self.clock);
-                self.outgoing.push_back(interaction::request(3, FIST.into(), position, tile));
+                let player = self.avatars.local().ok_or("no local avatar")?;
+                self.outgoing.push_back(tile_request(player, FIST, tile));
             }
             return Ok(Some(sends));
         }

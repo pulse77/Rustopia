@@ -162,8 +162,8 @@ impl Session {
             if let Some(sent) = self.punch_before_tile(item, tile, point)? {
                 return Ok(sent);
             }
-            self.send_edit(id, item, tile)?;
             self.swing_at(tile);
+            self.send_edit(id, item, tile)?;
         } else {
             let Some(creates) = self.place(id, item, tile)? else { return Ok(false) };
             self.send_edit(id, item, tile)?;

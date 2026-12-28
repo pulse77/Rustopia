@@ -74,7 +74,11 @@ pub struct Connection {
     delayed_in: std::collections::VecDeque<(std::time::Duration, Vec<u8>)>,
     delayed_out: std::collections::VecDeque<(std::time::Duration, session::OutboundPacket)>,
     rng: u64,
+    last_service: Option<std::time::Duration>,
 }
+/// How often the game services the network: once per frame, at most 60 times a second.
+const SERVICE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(15);
+
 impl Connection {
     pub fn connect(
         endpoint: SocketAddr,
@@ -159,6 +163,7 @@ impl Connection {
             delayed_in: Default::default(),
             delayed_out: Default::default(),
             rng: 0x9e37_79b9_7f4a_7c15,
+            last_service: Some(std::time::Duration::ZERO),
         })
     }
     /// The game server this connection currently talks to.
@@ -181,16 +186,16 @@ impl Connection {
     /// Queues an application packet for the server as is.
     pub fn send_raw(&mut self, bytes: Vec<u8>, reliable: bool) {
         self.session.queue_raw(bytes, reliable);
-        if let Err(error) = self.flush_outgoing() {
+        if let Err(error) = self.queue_outgoing() {
             self.session.fail(error);
         }
     }
-    /// Queues several application packets and flushes them together.
+    /// Queues several application packets that leave together.
     pub fn send_raw_many(&mut self, packets: impl IntoIterator<Item = Vec<u8>>, reliable: bool) {
         for bytes in packets {
             self.session.queue_raw(bytes, reliable);
         }
-        if let Err(error) = self.flush_outgoing() {
+        if let Err(error) = self.queue_outgoing() {
             self.session.fail(error);
         }
     }
@@ -231,6 +236,7 @@ impl Connection {
         self.host = host;
         self.peer = peer;
         self.endpoint = endpoint;
+        self.last_service = Some(self.start.elapsed());
         self.delayed_in.clear();
         self.delayed_out.clear();
         self.media_job = None;
@@ -255,6 +261,16 @@ impl Connection {
         }
     }
     fn poll_inner(&mut self) -> Result<(), String> {
+        // ENet judges the link for five seconds by its first round trip. Opening a connection
+        // makes a slow frame, and the next few then run a few milliseconds apart. Measured
+        // there on a near server, the round trip is so short that every later one looks like
+        // congestion, and ENet drops movement packets.
+        let now = self.start.elapsed();
+        let joining = matches!(self.session.state, State::Connecting | State::AwaitHello | State::AwaitAcceptance);
+        if joining && self.last_service.is_some_and(|last| now < last + SERVICE_INTERVAL) {
+            return Ok(());
+        }
+        self.last_service = Some(now);
         // Bound event work per frame so a noisy peer cannot starve title input/rendering.
         for _ in 0..64 {
             let now = self.start.elapsed();
@@ -277,6 +293,8 @@ impl Connection {
                             .max(self.delayed_in.back().map_or(now, |d| d.0));
                         self.delayed_in.push_back((due, packet.data().to_vec()));
                     }
+                    // ProcessPacket queues its replies at once: the next service call sends them.
+                    self.queue_outgoing()?;
                     if self.session.has_redirect()
                         || matches!(self.session.state, State::Failed(_) | State::Disconnected)
                     {
@@ -362,7 +380,7 @@ impl Connection {
             self.media_report = Some(report);
             self.media_job = None;
         }
-        self.flush_outgoing()?;
+        self.queue_outgoing()?;
         // `logoff` and `Disconnect()` call enet_peer_disconnect after the queued
         // packets; the DISCONNECT event then decides whether to reconnect.
         if std::mem::take(&mut self.session.disconnect_requested) {
@@ -370,11 +388,15 @@ impl Connection {
             self.host.flush();
         }
         if let Some(endpoint) = self.session.take_redirect() {
+            self.host.flush();
             self.replace_transport(endpoint)?;
         }
         Ok(())
     }
-    fn flush_outgoing(&mut self) -> Result<(), String> {
+    /// Hands the session's packets to ENet. As in the game (5.43 ENetClient.c around the
+    /// enet_host_service loop; 5.63 140d452c0), the next service call sends them. Only
+    /// connecting and leaving flush.
+    fn queue_outgoing(&mut self) -> Result<(), String> {
         let now = self.start.elapsed();
         while let Some(outgoing) = self.session.take_outgoing_packet() {
             if let Some(log) = &mut self.traffic {
@@ -396,7 +418,6 @@ impl Connection {
             let (_, outgoing) = self.delayed_out.pop_front().unwrap();
             self.send(outgoing)?;
         }
-        self.host.flush();
         Ok(())
     }
     fn send(&mut self, outgoing: session::OutboundPacket) -> Result<(), String> {
@@ -434,13 +455,15 @@ impl Connection {
             self.session.fail(error);
             return;
         }
-        if let Err(error) = self.flush_outgoing() {
+        if let Err(error) = self.queue_outgoing() {
             self.session.fail(error);
         }
     }
 }
 impl Drop for Connection {
     fn drop(&mut self) {
+        // disconnect_now discards what is still queued, such as the quit packet.
+        self.host.flush();
         self.host.peer_mut(self.peer).disconnect_now(0);
     }
 }
