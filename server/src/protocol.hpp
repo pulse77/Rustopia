@@ -67,8 +67,8 @@ struct Variant {
     static Variant sint(int32_t n) { return {9,{},uint32_t(n)}; }
 };
 inline Bytes variants(const std::vector<Variant>& v) {
-    // Proton VariantList in this build has six slots, including the callback name.
-    if(v.empty() || v.size()>6) throw std::runtime_error("variant list requires 1..6 entries");
+    // 5.63 VariantList has seven slots, including the callback name (OnSendToServer uses all).
+    if(v.empty() || v.size()>7) throw std::runtime_error("variant list requires 1..7 entries");
     Writer w(65536); w.u8(uint8_t(v.size()));
     for(size_t i=0;i<v.size();++i) {
         w.u8(uint8_t(i)); w.u8(v[i].tag);
@@ -82,7 +82,7 @@ inline Bytes variants(const std::vector<Variant>& v) {
 }
 inline std::vector<Variant> parse_variants(const unsigned char* p, size_t n) {
     Reader r(p,n); auto count=r.u8();
-    if(!count || count>6) throw std::runtime_error("invalid variant count");
+    if(!count || count>7) throw std::runtime_error("invalid variant count");
     std::vector<Variant> v(count); unsigned seen=0;
     for(unsigned i=0;i<count;++i) {
         auto index=r.u8(), tag=r.u8();

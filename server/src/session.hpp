@@ -544,13 +544,26 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             +" client_protocol="+printable(field(f,"protocol")));
         // Token-only login omits game_version on the revised client.
         const auto version=field(f,"game_version");
-        if(field(f,"protocol")!="228" || (version!="5.63" && !(f.count("ltoken") && version.empty()))) {
+        const bool known_version=version=="5.63" || (f.count("ltoken") && version.empty());
+        // The original 5.63 Windows client says protocol 230. Its web token comes from the
+        // local mock page and names no account, so it is always a guest here.
+        const bool native=field(f,"protocol")=="230" && known_version;
+        if(native && f.count("ltoken")) {
+            // lmode must stay below 2: ConnectOnLogonAccepted (5.63 0x140b04aa0) loads items.dat
+            // only then, and a freshly started client crashes on its first tile without it.
+            call(peer,{wire::Variant::str("OnSendToServer"),wire::Variant::sint(options.port),
+                wire::Variant::sint(0),wire::Variant::sint(1),wire::Variant::str("127.0.0.1||-1"),
+                wire::Variant::sint(1),wire::Variant::str("Guest")});
+            transition(peer,s,Phase::blocked,"native token login redirected");
+            return;
+        }
+        if(!native && (field(f,"protocol")!="228" || !known_version)) {
             say(peer,"Select the 5.63 private client profile (protocol 228).");
             send_text(peer,3,"action|logon_fail\n");
             transition(peer,s,Phase::blocked,"unsupported protocol"); return;
         }
-        const auto requested_id=field(f,"tankIDName");
-        const auto password=field(f,"tankIDPass");
+        const auto requested_id=native?std::string():field(f,"tankIDName");
+        const auto password=native?std::string():field(f,"tankIDPass");
         const bool token_login=f.count("ltoken")!=0;
         std::string mock_account, mock_code, mock_message;
         if(token_login && !mock_auth_validate(field(f,"ltoken"), mock_account, mock_code, mock_message)) {
@@ -592,7 +605,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             s.name=s.grow_id=identity.name;
             consumable_effects::apply_rename(s);
         } else if(account) set_grow_id(peer,s,*account);
-        else s.name=safe_name(field(f,"requestedName"));
+        else s.name=safe_name(field(f,"requestedName")); // empty (native) becomes Guest
         if(!side::login_allowed(peer,s)) {
             send_text(peer,3,"action|logon_fail\n");
             transition(peer,s,Phase::blocked,"banned"); return;

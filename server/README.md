@@ -192,7 +192,9 @@ A static pass against the 5.43 decompile, checked against the 5.63 dump audits, 
 | Trade | `trade_lock`, `trade_check_price` and ordered partner rows on `trade_accept` |
 | Application ping (updates 22 and 21) | Request every five seconds in a world, reply hash checked |
 
-Still unverified or missing: a native client run against this server, production discovery and web login, `OnSendToServer` redirects and transfer login (this server is one process and never redirects), exact server response timing, and whether the historical server's damage, drop rates and rewards still hold in 5.63. Those rules come from an older server and cannot be checked against the 5.63 client.
+The native 5.63 client logged in and joined `TEST` on this server on 2026-12-28. Its token login is answered with one `OnSendToServer` redirect back to the same port (`lmode=1`), then a transfer login. See section 9 of `docs/research/login-flow/5.63-runtime-login-override.md`.
+
+Still unverified or missing: native-client gameplay beyond joining and moving, production discovery and web login, serving updated files to the native client, exact server response timing, and whether the historical server's damage, drop rates and rewards still hold in 5.63. Those rules come from an older server and cannot be checked against the 5.63 client.
 
 ## Architecture and limits
 

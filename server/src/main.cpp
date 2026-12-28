@@ -121,6 +121,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 #include "dialogs_test.hpp"
 #include "families_test.hpp"
 #include "tiles_machines_test.hpp"
+#include "native_login_test.hpp"
 
 static std::string capture_context(const Session& s) {
     const auto inventory = s.inventory.serialize();
@@ -335,7 +336,7 @@ int main(int argc, char** argv) {
     if(options.self_test) {
         run_test("transport",transport_test); run_test("world store",world_store_test); run_test("player store",player_store_test);
         run_test("side systems",side_self_test); run_test("server",self_test); run_test("dialogs",dialogs_test);
-        run_test("families",families_test); run_test("tiles and machines",tiles_machines_test);
+        run_test("families",families_test); run_test("tiles and machines",tiles_machines_test); run_test("native login",native_login_test);
         std::cout<<(failed_checks?"FAIL: ":"PASS: ")<<failed_checks<<" failed self-test checks"<<std::endl;
         return failed_checks?1:0;
     }

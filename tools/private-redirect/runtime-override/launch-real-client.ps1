@@ -6,11 +6,9 @@ file, the Windows certificate store, or any system-wide environment variable: th
 WebView2 certificate-bypass flag is set only on this one child process's environment
 block.
 
-This DOES launch your real, installed game. It still makes one real, read-only HTTPS
-request to the live growtopia1.com discovery endpoint before the override takes effect
-(the same request the client always makes on an ordinary launch) — nothing is sent to it
-beyond the normal version/protocol/platform fields. Everything after that (the game-server
-connection and the login page) is redirected locally.
+This DOES launch your real, installed game. With `server=` set, the client builds its own
+discovery reply and does not contact the live growtopia1.com discovery endpoint. The
+game-server connection and the login page are redirected locally.
 
 Back up %LOCALAPPDATA%\Growtopia\save.dat yourself first if you care about it: a normal
 login through this script writes to the real game's real save file, same as any other

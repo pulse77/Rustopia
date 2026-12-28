@@ -36,22 +36,23 @@ Override `-GrowtopiaExe` if it's not at the default `%LOCALAPPDATA%\Growtopia\Gr
 ## What I verified vs. what I didn't
 
 - Verified (see the research doc §2–3): the client's own decompiled code applies these
-  three argv fields after discovery, regardless of what `server_data.php` returned; the
+  three argv fields last, and `server=` makes it skip the live discovery request; the
   Chromium cert-bypass flag combination works against a disposable local HTTPS listener
   with headless Edge; the mock page's dashboard→validate redirect chain produces exactly
   the bare JSON as `document.body`'s content, confirmed with headless Edge
   (`--dump-dom`).
 - **Verified against the real installed 5.63 client on 2026-12-28.** The mock page supplies
-  the synthetic token, the client sends `ltoken|...`, and the private server now speaks the
-  5.63 E-Net client prefix, `OnSendToServer` `lmode=2` transfer login, and the `Hrdxs...`
-  acceptance callback. The client reaches the world-selection UI; see section 8 of
+  the synthetic token, the client sends `ltoken|...`, and the server replies with
+  `OnSendToServer` (`lmode=1`), then accepts the transfer login. The client joined the `TEST`
+  world on the tracked server in `server/`; see section 9 of
   `docs/research/login-flow/5.63-runtime-login-override.md`.
+  - Do not send `lmode=2` on this first redirect. The client then skips loading `items.dat` and
+    crashes when it joins a world.
   - A normal real login still writes the real game save/cache (as any launch does), so back
     up `%LOCALAPPDATA%\Growtopia\save.dat` first if the contents matter to you.
-  - The launcher still makes one read-only discovery request to `growtopia1.com`.
-  - Known gaps: world joining/rendering and v28 world maps are separate work; a direct
-    `lmode<=1` login runs the native item/media check and would need the media downloader
-    served over HTTPS or all media hash-matching locally.
+  - Known gap: the client checks its installed files against `items.dat` and fetches any
+    mismatch over HTTPS, which the server cannot serve yet. If it waits at "Logging on", close
+    the game and look for "We'll need to update N files" in `%LOCALAPPDATA%\Growtopia\log.txt`.
   - Whether `--ignore-certificate-errors-spki-list` accepts a pin whose certificate's SAN
     does not match the hostname/IP was not isolated; `generate-test-cert.ps1` gives the
     leaf an IP SAN for `127.0.0.1` to stay on the tested path.

@@ -161,7 +161,7 @@ static int self_test() {
         for(size_t n=0;n<golden.size();++n) rejects([&]{wire::parse_variants(golden.data(),n);});
         auto bad=golden; bad[8]=0; rejects([&]{wire::parse_variants(bad.data(),bad.size());});
         rejects([]{wire::Writer w(3); w.u32(0);});
-        rejects([]{wire::variants(std::vector<wire::Variant>(7,wire::Variant::str("x")));});
+        rejects([]{wire::variants(std::vector<wire::Variant>(8,wire::Variant::str("x")));});
         rejects([]{wire::variants({wire::Variant::str(std::string(65537,'x'))});});
         auto packet=wire::update(1,golden);
         check(packet.size()==74 && packet[0]==4 && packet[4]==1
