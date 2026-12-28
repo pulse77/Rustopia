@@ -130,8 +130,9 @@ def play(driver, inputs, updates):
     return result["trace"]
 
 
-def settle(driver, pos):
-    """Wait until the avatar stands still at pos."""
+def settle(driver, pos, place=lambda: None):
+    """Wait until the avatar stands still at pos. `place` puts it there again: the server takes it
+    back if a movement packet from before the teleport arrives late."""
     deadline = time.monotonic() + SETTLE_SECONDS
     time.sleep(APPLY_SECONDS)
     while True:
@@ -148,6 +149,9 @@ def settle(driver, pos):
         still = all(s[:2] == states[0][:2] and abs(s[2]) < 0.1 and abs(s[3]) < 0.1 for s in states)
         if still and all(abs(a - b) < 0.5 for a, b in zip(states[0], pos)):
             return
+        if still:
+            place()
+            time.sleep(APPLY_SECONDS)
         if time.monotonic() > deadline:
             raise ScenarioError(f"not at rest at {pos}; last x, y, vx, vy: {states[-1]}")
 
@@ -170,7 +174,7 @@ def run_client(driver, control, scenarios, out, traffic=None):
             pos, inputs, updates = scenario["pos"], scenario["inputs"], scenario["updates"]
             control(f"world {driver.world}", "clear", *scenario["scene"], f"pos {pos[0]} {pos[1]}")
             try:
-                settle(driver, pos)
+                settle(driver, pos, lambda: control(f"world {driver.world}", f"pos {pos[0]} {pos[1]}"))
                 before = traffic and traffic.end()
                 trace = play(driver, inputs, updates)
                 trace["scenario"] = name

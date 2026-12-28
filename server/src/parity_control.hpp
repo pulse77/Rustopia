@@ -50,7 +50,36 @@ inline void forget_tile(size_t index) {
     challenge_timer::timers[name].erase(i); families::storage[name].erase(i); families::cameras[name].erase(i);
     cooking::meta[name].erase(i);
 }
+// Everybody wears exactly these items. They leave the inventory with the next outfit.
+inline void wear(const std::vector<uint16_t>& items) {
+    uint16_t outfit[9]={};
+    for(auto id:items) {
+        const auto slot=id<clothing_slots.size()?clothing_slots[id]:255;
+        if(room().game.item_actions[id]!=20 || slot>=9) fail("item "+std::to_string(id)+" is not clothing");
+        if(outfit[slot]) fail("two items for the same body part");
+        outfit[slot]=id;
+    }
+    side::each_player([&](ENetPeer* peer,Session& s) {
+        if(std::equal(std::begin(outfit),std::end(outfit),std::begin(s.clothing)) && !s.jump_mods && !s.character_flags) return;
+        for(auto& id:s.clothing) if(id) { s.inventory.remove(id,1); id=0; }
+        for(size_t i=0;i<9;++i) if(outfit[i]) {
+            if(!s.inventory.add(outfit[i],1)) fail("the inventory of "+s.name+" is full");
+            s.clothing[i]=outfit[i];
+        }
+        s.jump_mods=0; s.character_flags=0;
+        side::send_inventory(peer,s);
+        side::each_player([&](ENetPeer* other,Session&) { social::appearance(other,s); });
+    });
+}
+// The three jump powers of packet 45: 1 charged jump, 2 double-tap dash, 4 drop jump.
+inline void jumps(unsigned flags) {
+    side::each_player([&](ENetPeer*,Session& s) {
+        s.jump_mods=uint8_t(flags);
+        side::each_player([&](ENetPeer* other,Session&) { character_state::send(other,s); });
+    });
+}
 inline void clear() {
+    wear({});
     auto& g=room().game;
     const auto& name=travel::world();
     const auto now=gameplay::World::clock_ms();
@@ -166,10 +195,17 @@ inline void command(const std::string& line,bool& chosen) {
     const auto& op=a[0];
     auto words=[&](size_t low,size_t high) { if(a.size()<low+1 || a.size()>high+1) fail("wrong number of values for "+op); };
     if(op=="world") { words(1,1); open_world(a[1]); chosen=true; return; }
-    if(op!="clear" && op!="tile" && op!="lock" && op!="door" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
+    if(op!="clear" && op!="tile" && op!="wear" && op!="jumps" && op!="lock" && op!="door" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
     if(!chosen) fail("start with a world line");
     if(op=="clear") { words(0,0); clear(); }
     else if(op=="tile") { words(5,6); tile(a); }
+    else if(op=="wear") {
+        words(0,9);
+        std::vector<uint16_t> items;
+        for(size_t i=1;i<a.size();++i) items.push_back(item(a[i],"ITEM"));
+        wear(items);
+    }
+    else if(op=="jumps") { words(1,1); jumps(whole(a[1],7,"FLAGS")); }
     else if(op=="lock") { words(4,4); lock(a); }
     else if(op=="door") { words(3,4); door(a); }
     else if(op=="weather") { words(1,1); room().game.current_weather=uint16_t(whole(a[1],255,"weather")); families::send_weather(); }

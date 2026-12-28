@@ -61,6 +61,7 @@ One JSON object per client and scenario.
 | `jelly`, `jelly_pull` | bounce on jelly and its strength |
 | `freeze` | 0 free, 1 frozen (waiting for a door), 2 dead |
 | `reload` | seconds until the next punch; jumps to 0.2 when a punch starts |
+| `powers`, `drop` | raw bytes `+0x1b0..3` (charged jump, dash) and `+0x1b8..b` (drop jump, ready, fast fall) |
 
 A packed file (`docs/evidence/parity-563`) may name the action and collision type of its items as
 `"items": {"ID": [action, collision]}`. Otherwise the replay test reads the installed catalog and
@@ -85,8 +86,10 @@ reply is `{"ok":true}` or `{"ok":false,"line":N,"error":"..."}`; nothing after a
 | Line | Effect |
 |---|---|
 | `world NAME` | World for the following lines. Created from the blank scene if missing. |
-| `clear` | Reset to the blank scene: 100x60, ground (item 2) from row 25 down, main door at tile 50,24, no other tiles, drops, locks or weather |
+| `clear` | Reset to the blank scene: 100x60, ground (item 2) from row 25 down, main door at tile 50,24, no other tiles, drops, locks or weather, no clothing |
 | `tile X Y FG BG FLAGS [EXTRAHEX]` | Set one tile |
+| `wear [ITEM ...]` | Dress every player in exactly these items, with the powers they give. Ends jump powers |
+| `jumps FLAGS` | Jump powers: 1 charged jump, 2 double-tap dash, 4 drop jump. Add them up |
 | `lock X Y ITEM OWNER` | Place a lock that belongs to user ID OWNER. A World Lock (242) closes the whole world to everyone else |
 | `door X Y ID [TARGET]` | Name the door or portal on this tile, and let it lead to the door named TARGET |
 | `weather ID` | Current weather |

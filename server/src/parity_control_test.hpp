@@ -35,6 +35,15 @@ static void parity_control_test() {
         g.item_actions[12]=2;
         check(pc::run(pick+"tile 12 20 12 0 0\ndoor 12 20 A B")==ok && room().specials.at(2012).id=="A"
             && room().specials.at(2012).target==":B","door gets an ID and a destination");
+        const auto slots=clothing_slots;
+        if(g.item_actions.size()<593) g.item_actions.resize(593);
+        if(clothing_slots.size()<593) clothing_slots.resize(593,255);
+        g.item_actions[156]=g.item_actions[592]=20; clothing_slots[156]=6; clothing_slots[592]=3; t.out.clear();
+        check(pc::run(pick+"wear 156 592")==ok && a.clothing[6]==156 && b.clothing[3]==592 && a.inventory.quantity(156)==1 && t.sent("OnSetClothing"),"wear dresses everybody");
+        check(pc::run(pick+"wear 592\njumps 5")==ok && !a.clothing[6] && !a.inventory.quantity(156) && a.jump_mods==5 && t.updates(45).size()==4,"a new outfit and jump powers");
+        check(pc::run(pick+"wear 156 156")!=ok && pc::run(pick+"wear 2")!=ok && pc::run(pick+"jumps 8")!=ok,"wear needs clothing for different body parts");
+        check(pc::run(pick+"clear")==ok && !a.clothing[3] && !a.jump_mods && !a.inventory.quantity(592),"clear undresses");
+        clothing_slots=slots;
         g.item_actions[242]=3; t.out.clear();
         check(pc::run(pick+"lock 45 24 242 777777777")==ok && !g.can_edit(2055,int32_t(a.user_id())) && g.can_edit(2055,777777777) && t.updates(5).size()==2,"lock closes the world");
         check(pc::run(pick+"lock 45 24 2 7")!=ok && pc::run(pick+"lock 45 24 242 0")!=ok && pc::run(pick+"clear")==ok && g.can_edit(2055,int32_t(a.user_id())),"lock line needs a lock; clear opens the world");

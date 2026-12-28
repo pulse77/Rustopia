@@ -92,7 +92,11 @@ not that the live server behaves the same.
 - **Doors:** `scenarios/doors.py`, 15 scenarios: door and portal travel, gates, entrances, VIP entrance,
   Evil Eye, checkpoint. One difference, fixed: after any position reset from the server our client sent
   its state at once; the original waits for its next 200 ms slot.
-- The replay test matches all 12,284 updates of these four files. In 24 of them the speed is exactly at
+- **Equipment:** `scenarios/equipment.py`, 44 scenarios: double and high jump, speed items, gliders,
+  slippery and grippy items, snowshoes, climbing gear, boards, floaties, slippers that run by themselves,
+  boots on lava and cactus, charged jump, dash and drop jump. No difference. The replay test fails in 25
+  of them if the clothing is taken off. The others get their effect from values that the server sends.
+- The replay test matches all 21,224 updates of these five files. In 38 of them the speed is exactly at
   its limit and the original's own rounding decides whether one update of friction applies, so x and
   vx are not judged there. 136 more are skipped: dead, frozen, or a value was not recorded.
 - **Building:** `scenarios/build.py`. Packets match. Two differences are fixed: movement packets lost to
@@ -103,9 +107,9 @@ not that the live server behaves the same.
   punching an empty tile did nothing visible in our client; the original swings, turns and reports the
   punch in its movement packet, without a tile request. The lock was placed while both were inside; the
   sound and block hit effect were not compared.
-- **Not tested yet:** equipment and its effect on footing, climbing, boards, weather that changes
-  physics, Ice Crust, doors with a password or to another world, locked doors, respawning after death,
-  other frame rates, how each client shows the other player, camera and visuals.
+- **Not tested yet:** weather that changes physics, Ice Crust, doors with a password or to another world, locked doors, respawning after death,
+  how each client shows the other player, camera and visuals.
+- **Future work:** other frame rates (30, 120 and more). Left for a faster computer.
 
 In a packet comparison a jump, bounce or arrival may still show up as one different movement packet:
 the 200 ms slot falls on another moment of it. Compare the rest of the sequence before calling it a bug.

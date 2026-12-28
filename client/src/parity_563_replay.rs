@@ -18,7 +18,7 @@ fn world_for(scene: &[Value], columns: &[&str], items: &ItemDatabase) -> World {
         let text = line.as_str().unwrap();
         match text.split(' ').next().unwrap() {
             // Only the server knows where a door leads.
-            "pos" | "give" | "door" => None,
+            "pos" | "give" | "door" | "wear" | "jumps" => None,
             // Character state is read from the trace's own columns.
             "raw" if columns.contains(&"s0") => None,
             "weather" => Some(Value::from(text.replacen("weather", "cur", 1))),
@@ -45,14 +45,20 @@ fn world_for(scene: &[Value], columns: &[&str], items: &ItemDatabase) -> World {
 }
 
 /// What the controller reads about the items in the worlds. A file may name them as
-/// `"items": {"ID": [action, collision]}`; the installed catalog knows the rest.
+/// `"items": {"ID": [action, collision, body part, traction, climbing]}`, where the last three
+/// default to 0; the installed catalog knows the rest.
 fn items_for(file: &Value) -> ItemDatabase {
     let traces = file["traces"].as_object().unwrap().values();
     let lines = traces.flat_map(|trace| trace["scene"].as_array().unwrap()).map(|line| line.as_str().unwrap());
-    let used = lines.filter(|line| line.starts_with("tile ")).map(|line| line.split(' ').nth(3).unwrap());
-    let mut known: BTreeMap<usize, [u8; 2]> = BLANK_ITEMS.into();
+    let used = lines.flat_map(|line| match line.split(' ').collect::<Vec<_>>()[..] {
+        ["tile", _, _, id, ..] => vec![id],
+        ["wear", ref worn @ ..] => worn.to_vec(),
+        _ => vec![],
+    });
+    let mut known: BTreeMap<usize, [u8; 5]> =
+        BLANK_ITEMS.map(|(id, [action, collision])| (id, [action, collision, 0, 0, 0])).into();
     for (id, v) in file["items"].as_object().into_iter().flatten() {
-        known.insert(id.parse().unwrap(), [0, 1].map(|i| v[i].as_u64().unwrap() as u8));
+        known.insert(id.parse().unwrap(), [0, 1, 2, 3, 4].map(|i| v[i].as_u64().unwrap_or(0) as u8));
     }
     let missing: BTreeSet<usize> =
         used.map(|id| id.parse::<usize>().unwrap()).filter(|id| !known.contains_key(id)).collect();
@@ -66,14 +72,19 @@ fn items_for(file: &Value) -> ItemDatabase {
         let bytes = std::fs::read(folder.join("Growtopia/cache/items.dat"));
         let bytes = bytes.unwrap_or_else(|_| panic!("no metadata for items {missing:?}: add them to the file"));
         let items = ItemDatabase::parse_offline(&bytes).unwrap();
-        let entry = |id: &usize| format!("\"{id}\":[{},{}]", items.records[*id].action, items.records[*id].collision_type);
+        let entry = |id: &usize| {
+            let i = &items.records[*id];
+            let worn = format!(",{},{},{}", i.clothing_type, i.traction, u8::from(i.climbing));
+            format!("\"{id}\":[{},{}{}]", i.action, i.collision_type, if i.action == 20 { &worn } else { "" })
+        };
         let entries: Vec<_> = missing.iter().map(entry).collect();
         eprintln!("taken from the installed catalog: \"items\":{{{}}}", entries.join(","));
         items
     };
-    for (id, [action, collision]) in known {
+    for (id, [action, collision, part, traction, climbing]) in known {
         let item = &mut items.records[id];
         (item.id, item.action, item.collision_type) = (id as u32, action, collision);
+        (item.clothing_type, item.traction, item.climbing) = (part, traction, climbing != 0);
     }
     items
 }
@@ -111,6 +122,17 @@ fn controller_matches_every_recorded_563_update() {
                 row[index].as_f64().map(|v| v as f32)
             };
             let (_, _, mut p) = super::tests::scene();
+            for line in trace["scene"].as_array().unwrap() {
+                match line.as_str().unwrap().split(' ').collect::<Vec<_>>()[..] {
+                    ["wear", ref worn @ ..] => {
+                        for id in worn.iter().map(|id| id.parse::<usize>().unwrap()) {
+                            p.clothing[usize::from(items.records[id].clothing_type)] = id as u16;
+                        }
+                    }
+                    ["jumps", flags] => p.apply_jump_flags(flags.parse().unwrap()),
+                    _ => {}
+                }
+            }
             // `start` leaves out the five input columns.
             let mut before = (&trace["start"], 5);
             for (i, row) in trace["rows"].as_array().unwrap().iter().enumerate() {
@@ -179,7 +201,8 @@ fn controller_matches_every_recorded_563_update() {
                 // of friction (or the other way round).
                 let slowing = 1.2 * dt;
                 let at_cap = |v: f32, cap: f32| (v.abs() - cap).abs() < 0.01 || (v.abs() - cap + slowing).abs() < 0.01;
-                let noisy = left != right
+                let runs = p.clothing[4] == super::AUTORUN_FACE || p.clothing[3] == super::AUTORUN_FEET;
+                let noisy = (left != right || runs)
                     && [1., SLINGSHOT_SCALE].iter().any(|scale| {
                         let cap = b("cap").unwrap_or(250.) * scale;
                         (vx.abs() - cap).abs() < 0.01
