@@ -16,6 +16,28 @@ EXPECTED_NAMES = {
 EXPECTED_EXE_SHA256 = "a1cfae9542e76f3da536eaddd664a693f937c673b6129c74fd46bd75032d66b2"
 EXPECTED_SNAPSHOT_SHA256 = "54b5b6272c731fa28fb85d3f4d64256ee5e68d7817a74d2b4843bf1407571b9a"
 EXPECTED_IMAGE_SIZE = 59916288
+EXPECTED_ANTI_DEBUG = {
+    "peb_being_debugged_cleared",
+    "peb_nt_global_flag_cleared",
+    "is_debugger_present_hook",
+    "check_remote_debugger_present_hook",
+    "nt_query_information_process_hook",
+    "nt_set_information_thread_hook",
+    "nt_query_system_information_hook",
+    "dbg_ui_remote_breakin_restored",
+}
+EXPECTED_ANTI_DEBUG_HOOKS = {
+    ("kernel32.dll", "IsDebuggerPresent"),
+    ("kernel32.dll", "CheckRemoteDebuggerPresent"),
+    ("kernelbase.dll", "IsDebuggerPresent"),
+    ("kernelbase.dll", "CheckRemoteDebuggerPresent"),
+    ("ntdll.dll", "NtQueryInformationProcess"),
+    ("ntdll.dll", "NtSetInformationThread"),
+    ("ntdll.dll", "NtQuerySystemInformation"),
+}
+EXPECTED_ANTI_DEBUG_RESTORES = {
+    ("ntdll.dll", "DbgUiRemoteBreakin"),
+}
 
 
 def verify(profile_path, snapshot_path, logger_path):
@@ -39,6 +61,20 @@ def verify(profile_path, snapshot_path, logger_path):
     assert image_base == 0x140000000, "Unexpected image base"
     assert int.from_bytes(snapshot[optional + 56:optional + 60], "little") == EXPECTED_IMAGE_SIZE, "PE image size changed"
     logger = logger_path.read_text(encoding="utf-8")
+    anti_debug = profile.get("anti_debug", [])
+    assert set(anti_debug) == EXPECTED_ANTI_DEBUG, "Anti-debug bypass list changed"
+    for name in anti_debug:
+        assert name in logger, f"logger.cpp lacks anti-debug pass string {name}"
+    anti_debug_hooks = profile.get("anti_debug_hooks", [])
+    hook_pairs = {(entry["module"].lower(), entry["export"]) for entry in anti_debug_hooks}
+    assert hook_pairs == EXPECTED_ANTI_DEBUG_HOOKS, "Anti-debug hook list changed"
+    for module, export in sorted(hook_pairs):
+        assert export in logger, f"logger.cpp lacks anti-debug export {export}"
+    anti_debug_restores = profile.get("anti_debug_restores", [])
+    restore_pairs = {(entry["module"].lower(), entry["export"]) for entry in anti_debug_restores}
+    assert restore_pairs == EXPECTED_ANTI_DEBUG_RESTORES, "Anti-debug restore list changed"
+    for module, export in sorted(restore_pairs):
+        assert export in logger, f"logger.cpp lacks anti-debug restore export {export}"
     checked = []
     checked_hooks = []
     destroy = profile["packet_destroy"]
@@ -85,6 +121,13 @@ def verify(profile_path, snapshot_path, logger_path):
         "packet_destroy": {"rva": destroy["rva"], "prefix_hex": destroy["prefix_hex"]},
         "hooks": checked_hooks,
         "patches": checked,
+        "anti_debug": sorted(anti_debug),
+        "anti_debug_hooks": [
+            {"module": module, "export": export} for module, export in sorted(hook_pairs)
+        ],
+        "anti_debug_restores": [
+            {"module": module, "export": export} for module, export in sorted(restore_pairs)
+        ],
     }
 
 

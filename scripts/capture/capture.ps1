@@ -151,7 +151,8 @@ try {
         if ($export -eq [IntPtr]::Zero) { throw 'Observer control export missing.' }
         $remoteExport = [IntPtr]($resident[0].baseAddress.ToInt64()+$export.ToInt64()-$localDll.ToInt64())
         # Own a short, reversible protection transition from this verified
-        # external process. MinHook skips its denied redundant call on RWX pages.
+        # external process. Both MinHook and the patch writer skip their denied
+        # redundant in-process protection call on already-RWX pages.
         $transitions = New-Object 'Collections.Generic.List[object]'
         $controlPending = $false
         try {
@@ -160,6 +161,27 @@ try {
                 [uint32]$oldProtection = 0
                 if (![Gt562Native]::VirtualProtectEx($process,$address,[UIntPtr]::new([uint64]5),0x40,[ref]$oldProtection)) {
                     throw ('External protection change failed: '+$hook.name+'; error='+[Runtime.InteropServices.Marshal]::GetLastWin32Error())
+                }
+                $transitions.Add(@{address=$address;protection=$oldProtection})
+            }
+            $antiTargets = @()
+            if ($profile.PSObject.Properties.Name -contains 'anti_debug_hooks') {
+                $antiTargets += @($profile.anti_debug_hooks)
+            }
+            if ($profile.PSObject.Properties.Name -contains 'anti_debug_restores') {
+                $antiTargets += @($profile.anti_debug_restores)
+            }
+            foreach ($antiHook in $antiTargets) {
+                $localModule = [Gt562Native]::GetModuleHandleW([string]$antiHook.module)
+                if ($localModule -eq [IntPtr]::Zero) { throw ('Local module missing for anti-debug target: '+$antiHook.module) }
+                $localProc = [Gt562Native]::GetProcAddress($localModule,[string]$antiHook.export)
+                if ($localProc -eq [IntPtr]::Zero) { throw ('Local export missing for anti-debug target: '+$antiHook.module+'!'+$antiHook.export) }
+                $targetModule = @($modules | Where-Object { $_.name -ieq [string]$antiHook.module })
+                if ($targetModule.Count -ne 1) { throw ('Target module ambiguous for anti-debug target: '+$antiHook.module) }
+                $address = [IntPtr]($targetModule[0].baseAddress.ToInt64()+$localProc.ToInt64()-$localModule.ToInt64())
+                [uint32]$oldProtection = 0
+                if (![Gt562Native]::VirtualProtectEx($process,$address,[UIntPtr]::new([uint64]5),0x40,[ref]$oldProtection)) {
+                    throw ('External protection change failed: anti-debug '+$antiHook.module+'!'+$antiHook.export+'; error='+[Runtime.InteropServices.Marshal]::GetLastWin32Error())
                 }
                 $transitions.Add(@{address=$address;protection=$oldProtection})
             }

@@ -15,11 +15,29 @@
 #include <map>
 #include <mutex>
 #include <sstream>
+#include <string>
 #include <thread>
 #include <vector>
 
 namespace {
 constexpr std::uint64_t MaxPacket=64ULL*1024*1024, MaxQueue=128ULL*1024*1024;
+using IsDebuggerPresentFn=BOOL (WINAPI*)();
+using CheckRemoteDebuggerPresentFn=BOOL (WINAPI*)(HANDLE,PBOOL);
+using NtQueryInformationProcessFn=LONG (NTAPI*)(HANDLE,ULONG,PVOID,ULONG,PULONG);
+using NtSetInformationThreadFn=LONG (NTAPI*)(HANDLE,ULONG,PVOID,ULONG);
+using NtQuerySystemInformationFn=LONG (NTAPI*)(ULONG,PVOID,ULONG,PULONG);
+constexpr std::size_t MaxAntiTargets=7;
+const char* const anti_debug_passes[]={
+    "peb_being_debugged_cleared",
+    "peb_nt_global_flag_cleared",
+    "is_debugger_present_hook",
+    "check_remote_debugger_present_hook",
+    "nt_query_information_process_hook",
+    "nt_set_information_thread_hook",
+    "nt_query_system_information_hook",
+    "dbg_ui_remote_breakin_restored",
+};
+constexpr std::size_t anti_debug_pass_count=sizeof(anti_debug_passes)/sizeof(anti_debug_passes[0]);
 struct Record {
     const char* kind="packet";
     const char* direction="rx";
@@ -53,6 +71,22 @@ struct State {
     Check562 check=nullptr;
     Destroy562 destroy=nullptr;
     bool ever_started=false;
+    void* anti_targets[MaxAntiTargets]{};
+    void* anti_originals[MaxAntiTargets]{};
+    std::size_t anti_target_count=0;
+    bool anti_hooks_created=false;
+    std::atomic<bool> anti_debug_stop{false};
+    std::thread anti_debug_watcher;
+    bool peb_original_valid=false;
+    std::uint8_t original_being_debugged=0;
+    std::uint32_t original_nt_global_flag=0;
+    void* peb_address=nullptr;
+    bool skip_integrity_patches=false;
+    bool skip_anti_debug=false;
+    bool skip_packet_hooks=false;
+    bool dbg_remote_breakin_saved=false;
+    std::uint8_t dbg_remote_breakin_saved_bytes[5]{};
+    void* dbg_remote_breakin_address=nullptr;
 };
 // Remains allocated until process exit. The DLL is not unloaded after stop.
 State* state=nullptr;
@@ -63,6 +97,277 @@ bool read_self(const void* source,void* destination,std::size_t size) {
     return size==0 || (source && ReadProcessMemory(GetCurrentProcess(),source,destination,size,&got) && got==size);
 }
 template<class T> T get(const std::uint8_t* bytes,unsigned offset) { T x{}; std::memcpy(&x,bytes+offset,sizeof(x)); return x; }
+const char* failed_anti_debug_name=nullptr;
+bool locate_peb() {
+    if(state->peb_address) return true;
+    HMODULE ntdll=GetModuleHandleW(L"ntdll.dll");
+    auto query=ntdll?reinterpret_cast<NtQueryInformationProcessFn>(GetProcAddress(ntdll,"NtQueryInformationProcess")):nullptr;
+    if(!query) return false;
+    struct ProcessBasicInformation {
+        void* reserved1;
+        void* peb_base_address;
+        void* reserved2[2];
+        void* unique_process_id;
+        void* reserved3;
+    } information{};
+    ULONG returned=0;
+    const LONG status=query(GetCurrentProcess(),0,&information,sizeof(information),&returned);
+    if(status!=0 || !information.peb_base_address) return false;
+    state->peb_address=information.peb_base_address;
+    return true;
+}
+std::uint8_t* current_peb() {
+    if(!state->peb_address) return nullptr;
+    return reinterpret_cast<std::uint8_t*>(state->peb_address);
+}
+bool sync_peb_flags(bool save_original) {
+    auto* peb=current_peb();
+    if(!peb) {
+        failed_anti_debug_name="peb_pointer";
+        return false;
+    }
+    auto* being=reinterpret_cast<volatile std::uint8_t*>(peb+2);
+    auto* global=reinterpret_cast<volatile std::uint32_t*>(peb+0xbc);
+    if(save_original && !state->peb_original_valid) {
+        state->original_being_debugged=*being;
+        state->original_nt_global_flag=*global;
+        state->peb_original_valid=true;
+    }
+    // PEB.BeingDebugged is set when a debugger attaches. Clear the mirror
+    // ourselves so direct GS:[0x60] reads cannot observe the debugger.
+    if(*being!=0) *being=0;
+    const std::uint32_t debug_heap_flags=0x10u|0x20u|0x40u;
+    if((*global & debug_heap_flags)!=0) *global=static_cast<std::uint32_t>(*global & ~debug_heap_flags);
+    return true;
+}
+void restore_peb_flags() {
+    if(!state->peb_original_valid) return;
+    auto* peb=current_peb();
+    if(!peb) return;
+    *reinterpret_cast<volatile std::uint8_t*>(peb+2)=state->original_being_debugged;
+    *reinterpret_cast<volatile std::uint32_t*>(peb+0xbc)=state->original_nt_global_flag;
+    state->peb_original_valid=false;
+}
+BOOL WINAPI detour_is_debugger_present() { return FALSE; }
+BOOL WINAPI detour_check_remote_debugger_present(HANDLE,PBOOL present) {
+    if(present) *present=FALSE;
+    return TRUE;
+}
+LONG NTAPI detour_nt_query_information_process(HANDLE process,ULONG info_class,PVOID info,ULONG length,PULONG return_length) {
+    if(info) {
+        if(info_class==0x07 && length>=sizeof(HANDLE)) {
+            *reinterpret_cast<HANDLE*>(info)=nullptr;
+            if(return_length) *return_length=sizeof(HANDLE);
+            sync_peb_flags(false);
+            return 0;
+        }
+        if(info_class==0x1e && length>=sizeof(HANDLE)) {
+            *reinterpret_cast<HANDLE*>(info)=nullptr;
+            if(return_length) *return_length=sizeof(HANDLE);
+            return static_cast<LONG>(0xC0000353u); // STATUS_PORT_NOT_SET
+        }
+        if(info_class==0x1f && length>=sizeof(ULONG)) {
+            *reinterpret_cast<ULONG*>(info)=1; // NoDebugInherit set: not debugged
+            if(return_length) *return_length=sizeof(ULONG);
+            return 0;
+        }
+    }
+    auto original=reinterpret_cast<NtQueryInformationProcessFn>(state->anti_originals[2]);
+    return original?original(process,info_class,info,length,return_length):static_cast<LONG>(0xC0000002u);
+}
+LONG NTAPI detour_nt_set_information_thread(HANDLE thread,ULONG info_class,PVOID info,ULONG length) {
+    if(info_class==0x11) return 0; // ThreadHideFromDebugger: pretend success, do not hide
+    auto original=reinterpret_cast<NtSetInformationThreadFn>(state->anti_originals[3]);
+    return original?original(thread,info_class,info,length):static_cast<LONG>(0xC0000002u);
+}
+LONG NTAPI detour_nt_query_system_information(ULONG info_class,PVOID info,ULONG length,PULONG return_length) {
+    if(info_class==0x23 && info && length>=2) { // SystemKernelDebuggerInformation
+        auto* bytes=reinterpret_cast<std::uint8_t*>(info);
+        bytes[0]=0; // KernelDebuggerEnabled
+        bytes[1]=1; // KernelDebuggerNotPresent
+        if(return_length) *return_length=2;
+        return 0;
+    }
+    auto original=reinterpret_cast<NtQuerySystemInformationFn>(state->anti_originals[4]);
+    return original?original(info_class,info,length,return_length):static_cast<LONG>(0xC0000002u);
+}
+bool add_anti_hook(void* target,void* detour) {
+    if(!target) return false;
+    for(std::size_t i=0;i<state->anti_target_count;i++) if(state->anti_targets[i]==target) return true;
+    if(state->anti_target_count>=MaxAntiTargets) return false;
+    const auto index=state->anti_target_count;
+    if(MH_CreateHook(target,detour,&state->anti_originals[index])!=MH_OK) return false;
+    state->anti_targets[index]=target;
+    state->anti_target_count++;
+    return true;
+}
+void remove_anti_hooks() {
+    for(std::size_t i=0;i<state->anti_target_count;i++) {
+        if(state->anti_targets[i]) MH_RemoveHook(state->anti_targets[i]);
+        state->anti_targets[i]=nullptr;
+        state->anti_originals[i]=nullptr;
+    }
+    state->anti_target_count=0;
+    state->anti_hooks_created=false;
+}
+bool install_anti_debug_hooks() {
+    failed_anti_debug_name=nullptr;
+    HMODULE kernel32=GetModuleHandleW(L"kernel32.dll");
+    HMODULE kernelbase=GetModuleHandleW(L"kernelbase.dll");
+    HMODULE ntdll=GetModuleHandleW(L"ntdll.dll");
+    if(!kernel32 || !ntdll) { failed_anti_debug_name="module_lookup"; return false; }
+    auto hook=[&](void* target,void* detour,const char* name)->bool {
+        if(!add_anti_hook(target,detour)) { failed_anti_debug_name=name; return false; }
+        return true;
+    };
+    auto* is_debugger=GetProcAddress(kernel32,"IsDebuggerPresent");
+    if(!hook(reinterpret_cast<void*>(is_debugger),reinterpret_cast<void*>(detour_is_debugger_present),"is_debugger_present")) return false;
+    auto* check_remote=GetProcAddress(kernel32,"CheckRemoteDebuggerPresent");
+    if(!hook(reinterpret_cast<void*>(check_remote),reinterpret_cast<void*>(detour_check_remote_debugger_present),"check_remote_debugger_present")) return false;
+    auto* nt_query_process=GetProcAddress(ntdll,"NtQueryInformationProcess");
+    if(!hook(reinterpret_cast<void*>(nt_query_process),reinterpret_cast<void*>(detour_nt_query_information_process),"nt_query_information_process")) return false;
+    auto* nt_set_thread=GetProcAddress(ntdll,"NtSetInformationThread");
+    if(!hook(reinterpret_cast<void*>(nt_set_thread),reinterpret_cast<void*>(detour_nt_set_information_thread),"nt_set_information_thread")) return false;
+    auto* nt_query_system=GetProcAddress(ntdll,"NtQuerySystemInformation");
+    if(!hook(reinterpret_cast<void*>(nt_query_system),reinterpret_cast<void*>(detour_nt_query_system_information),"nt_query_system_information")) return false;
+    if(kernelbase) {
+        auto* kb_is=GetProcAddress(kernelbase,"IsDebuggerPresent");
+        if(kb_is && reinterpret_cast<void*>(kb_is)!=reinterpret_cast<void*>(is_debugger)) {
+            if(!hook(reinterpret_cast<void*>(kb_is),reinterpret_cast<void*>(detour_is_debugger_present),"is_debugger_present_kernelbase")) return false;
+        }
+        auto* kb_check=GetProcAddress(kernelbase,"CheckRemoteDebuggerPresent");
+        if(kb_check && reinterpret_cast<void*>(kb_check)!=reinterpret_cast<void*>(check_remote)) {
+            if(!hook(reinterpret_cast<void*>(kb_check),reinterpret_cast<void*>(detour_check_remote_debugger_present),"check_remote_debugger_present_kernelbase")) return false;
+        }
+    }
+    state->anti_hooks_created=true;
+    return true;
+}
+void anti_debug_failure(const char* operation) {
+    std::ofstream diagnostic(state->directory/L"anti-debug-error.json",std::ios::binary);
+    diagnostic<<"{\"operation\":\""<<operation<<"\",\"target\":\""
+      <<(failed_anti_debug_name?failed_anti_debug_name:"unknown")<<"\"}\n";
+}
+void anti_debug_watcher_main() {
+    while(!state->anti_debug_stop.load(std::memory_order_acquire)) {
+        sync_peb_flags(false);
+        Sleep(5);
+    }
+}
+bool read_disk_ntdll_bytes(std::uintptr_t rva,void* destination,std::size_t size) {
+    wchar_t directory[MAX_PATH]{};
+    if(!GetSystemDirectoryW(directory,MAX_PATH)) return false;
+    std::wstring path(directory); path+=L"\\ntdll.dll";
+    HANDLE file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);
+    if(file==INVALID_HANDLE_VALUE) return false;
+    HANDLE mapping=CreateFileMappingW(file,nullptr,PAGE_READONLY,0,0,nullptr);
+    if(!mapping) { CloseHandle(file); return false; }
+    const std::uint8_t* view=static_cast<const std::uint8_t*>(MapViewOfFile(mapping,FILE_MAP_READ,0,0,0));
+    bool okay=false;
+    if(view) {
+        auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(view);
+        if(dos->e_magic==IMAGE_DOS_SIGNATURE) {
+            auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(view+dos->e_lfanew);
+            if(nt->Signature==IMAGE_NT_SIGNATURE && nt->OptionalHeader.Magic==IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+                auto* section=reinterpret_cast<const IMAGE_SECTION_HEADER*>(
+                    reinterpret_cast<const std::uint8_t*>(&nt->OptionalHeader)+nt->FileHeader.SizeOfOptionalHeader);
+                for(WORD i=0;i<nt->FileHeader.NumberOfSections;i++,section++) {
+                    if(rva<section->VirtualAddress) continue;
+                    const auto delta=rva-section->VirtualAddress;
+                    if(delta+size<=section->SizeOfRawData) {
+                        std::memcpy(destination,view+section->PointerToRawData+delta,size);
+                        okay=true;
+                    }
+                    break;
+                }
+            }
+        }
+        UnmapViewOfFile(view);
+    }
+    CloseHandle(mapping); CloseHandle(file);
+    return okay;
+}
+bool write_executable_bytes(void* target,const std::uint8_t* bytes,std::size_t size) {
+    auto* address=reinterpret_cast<std::uint8_t*>(target);
+    MEMORY_BASIC_INFORMATION memory{};
+    const bool externalWritable=VirtualQuery(address,&memory,sizeof(memory))==sizeof(memory)
+        && memory.State==MEM_COMMIT && memory.Protect==PAGE_EXECUTE_READWRITE
+        && reinterpret_cast<std::uintptr_t>(address)>=reinterpret_cast<std::uintptr_t>(memory.BaseAddress)
+        && reinterpret_cast<std::uintptr_t>(address)+size
+            <=reinterpret_cast<std::uintptr_t>(memory.BaseAddress)+memory.RegionSize;
+    DWORD old=0; bool changed=false;
+    if(!externalWritable) {
+        if(!VirtualProtect(address,size,PAGE_EXECUTE_READWRITE,&old)) return false;
+        changed=true;
+    }
+    std::memcpy(address,bytes,size);
+    FlushInstructionCache(GetCurrentProcess(),address,size);
+    if(changed) {
+        DWORD ignored=0;
+        if(!VirtualProtect(address,size,old,&ignored)) return false;
+    }
+    std::uint8_t actual[5]{};
+    return size!=5 || (read_self(address,actual,sizeof(actual)) && std::memcmp(actual,bytes,size)==0);
+}
+bool restore_anti_attach_entry() {
+    HMODULE ntdll=GetModuleHandleW(L"ntdll.dll");
+    if(!ntdll) { failed_anti_debug_name="dbg_remote_breakin_module"; return false; }
+    auto* raw_entry=GetProcAddress(ntdll,"DbgUiRemoteBreakin");
+    if(!raw_entry) { failed_anti_debug_name="dbg_remote_breakin_export"; return false; }
+    void* entry=reinterpret_cast<void*>(raw_entry);
+    const auto rva=reinterpret_cast<std::uintptr_t>(entry)-reinterpret_cast<std::uintptr_t>(ntdll);
+    std::uint8_t disk[32]{}, live[32]{};
+    if(!read_disk_ntdll_bytes(rva,disk,sizeof(disk)) || !read_self(entry,live,sizeof(live))) {
+        failed_anti_debug_name="dbg_remote_breakin_read"; return false;
+    }
+    if(std::memcmp(live,disk,sizeof(live))==0) return true;
+    if(std::memcmp(live+5,disk+5,sizeof(live)-5)!=0) {
+        failed_anti_debug_name="dbg_remote_breakin_unexpected"; return false;
+    }
+    std::memcpy(state->dbg_remote_breakin_saved_bytes,live,5);
+    state->dbg_remote_breakin_address=reinterpret_cast<void*>(entry);
+    state->dbg_remote_breakin_saved=true;
+    if(!write_executable_bytes(reinterpret_cast<void*>(entry),disk,5)) {
+        state->dbg_remote_breakin_saved=false; state->dbg_remote_breakin_address=nullptr;
+        failed_anti_debug_name="dbg_remote_breakin_write"; return false;
+    }
+    return true;
+}
+bool restore_saved_anti_attach_entry() {
+    if(!state->dbg_remote_breakin_saved || !state->dbg_remote_breakin_address) return true;
+    if(!write_executable_bytes(state->dbg_remote_breakin_address,state->dbg_remote_breakin_saved_bytes,5)) {
+        failed_anti_debug_name="dbg_remote_breakin_restore"; return false;
+    }
+    state->dbg_remote_breakin_saved=false;
+    state->dbg_remote_breakin_address=nullptr;
+    return true;
+}
+bool stop_anti_debug_runtime();
+bool start_anti_debug_runtime() {
+    failed_anti_debug_name=nullptr;
+    if(!locate_peb()) { failed_anti_debug_name="peb_locate"; anti_debug_failure("apply"); return false; }
+    if(!sync_peb_flags(true)) { failed_anti_debug_name="peb_flags"; anti_debug_failure("apply"); return false; }
+    if(!install_anti_debug_hooks()) { anti_debug_failure("apply"); restore_peb_flags(); return false; }
+    if(!restore_anti_attach_entry()) { anti_debug_failure("apply"); stop_anti_debug_runtime(); return false; }
+    state->anti_debug_stop=false;
+    try { state->anti_debug_watcher=std::thread(anti_debug_watcher_main); }
+    catch(...) {
+        failed_anti_debug_name="watcher_thread";
+        anti_debug_failure("apply");
+        stop_anti_debug_runtime();
+        return false;
+    }
+    return true;
+}
+bool stop_anti_debug_runtime() {
+    state->anti_debug_stop.store(true,std::memory_order_release);
+    if(state->anti_debug_watcher.joinable()) state->anti_debug_watcher.join();
+    const bool anti_attach_restored=restore_saved_anti_attach_entry();
+    restore_peb_flags();
+    if(state->anti_hooks_created) remove_anti_hooks();
+    if(!anti_attach_restored) anti_debug_failure("restore");
+    return anti_attach_restored;
+}
 void peer_info(Record& r,void* peer) {
     r.peer=reinterpret_cast<std::uintptr_t>(peer);
     std::uint8_t fields[0x40]{};
@@ -300,9 +605,15 @@ bool initialize_files(bool fixture) {
       <<",\"qpc_frequency\":"<<frequency.QuadPart<<",\"fixture\":"<<(fixture?"true":"false")
       <<",\"max_packet_bytes\":"<<MaxPacket<<",\"max_queue_bytes\":"<<MaxQueue
       <<",\"suppress_app_integrity_fail\":true,\"local_integrity_patches\":[";
-    if(!fixture) for(std::size_t i=0;i<runtime_patch_count;i++) {
+    if(!fixture && !state->skip_integrity_patches) for(std::size_t i=0;i<runtime_patch_count;i++) {
         if(i) state->metadata<<',';
         state->metadata<<'"'<<runtime_patches[i].name<<'"';
+    }
+    state->metadata<<"]"
+      <<",\"anti_debug_bypasses\":[";
+    if(!fixture && !state->skip_anti_debug) for(std::size_t i=0;i<anti_debug_pass_count;i++) {
+        if(i) state->metadata<<',';
+        state->metadata<<'"'<<anti_debug_passes[i]<<'"';
     }
     state->metadata<<"]"
       <<",\"profile_executable_sha256\":"<<(fixture?"null":"\"a1cfae9542e76f3da536eaddd664a693f937c673b6129c74fd46bd75032d66b2\"")<<"}\n";
@@ -315,6 +626,8 @@ void hook_failure(const char* operation,MH_STATUS status,DWORD windows_error) {
       <<",\"minhook_name\":\""<<MH_StatusToString(status)<<"\",\"windows_last_error\":"<<windows_error<<"}\n";
 }
 const char* failed_patch_name=nullptr;
+const char* failed_patch_stage=nullptr;
+DWORD failed_patch_error=0;
 bool decode_hex(const char* hex,std::vector<std::uint8_t>& out) {
     if(!hex) return false;
     const auto length=std::strlen(hex);
@@ -394,8 +707,9 @@ struct ThreadFreeze {
     ~ThreadFreeze() { unfreeze(); }
 };
 bool transform_patch(std::uintptr_t address,const RuntimePatch& spec,bool restore) {
+    failed_patch_stage=nullptr; failed_patch_error=0;
     std::vector<std::uint8_t> context,original,patched;
-    if(!decode_patch(spec,context,original,patched)) return false;
+    if(!decode_patch(spec,context,original,patched)) { failed_patch_stage="decode"; return false; }
     std::vector<std::uint8_t> patched_context=context;
     std::memcpy(patched_context.data()+spec.write_offset,patched.data(),patched.size());
     const auto& expected=restore?patched_context:context;
@@ -404,27 +718,49 @@ bool transform_patch(std::uintptr_t address,const RuntimePatch& spec,bool restor
     std::vector<std::uint8_t> actual(context.size());
     // Allocate before freezing other threads; nothing below may take the heap lock.
     ThreadFreeze freeze;
-    if(!freeze.freeze()) return false;
-    if(!read_self(reinterpret_cast<void*>(address),actual.data(),actual.size()) || actual!=expected) return false;
+    if(!freeze.freeze()) { failed_patch_stage="freeze"; failed_patch_error=GetLastError(); return false; }
+    if(!read_self(reinterpret_cast<void*>(address),actual.data(),actual.size()) || actual!=expected) {
+        failed_patch_stage="context"; failed_patch_error=GetLastError(); return false;
+    }
     auto* target=reinterpret_cast<std::uint8_t*>(address+spec.write_offset);
-    DWORD old=0;
-    if(!VirtualProtect(target,replacement.size(),PAGE_EXECUTE_READWRITE,&old)) return false;
+    MEMORY_BASIC_INFORMATION memory{};
+    const bool externalWritable=VirtualQuery(target,&memory,sizeof(memory))==sizeof(memory)
+        && memory.State==MEM_COMMIT && memory.Protect==PAGE_EXECUTE_READWRITE
+        && reinterpret_cast<std::uintptr_t>(target)>=reinterpret_cast<std::uintptr_t>(memory.BaseAddress)
+        && reinterpret_cast<std::uintptr_t>(target)+replacement.size()
+            <=reinterpret_cast<std::uintptr_t>(memory.BaseAddress)+memory.RegionSize;
+    DWORD old=0; bool protectionChanged=false;
+    if(!externalWritable) {
+        if(!VirtualProtect(target,replacement.size(),PAGE_EXECUTE_READWRITE,&old)) {
+            failed_patch_stage="protect"; failed_patch_error=GetLastError(); return false;
+        }
+        protectionChanged=true;
+    }
     std::memcpy(target,replacement.data(),replacement.size());
     FlushInstructionCache(GetCurrentProcess(),target,replacement.size());
-    DWORD ignored=0;
-    const bool protection_restored=VirtualProtect(target,replacement.size(),old,&ignored)!=0;
-    return protection_restored && read_self(reinterpret_cast<void*>(address),actual.data(),actual.size())
-        && actual==destination;
+    if(protectionChanged) {
+        DWORD ignored=0;
+        const bool protection_restored=VirtualProtect(target,replacement.size(),old,&ignored)!=0;
+        if(!protection_restored) { failed_patch_stage="restore_protection"; failed_patch_error=GetLastError(); return false; }
+    }
+    if(!read_self(reinterpret_cast<void*>(address),actual.data(),actual.size()) || actual!=destination) {
+        failed_patch_stage="verify"; failed_patch_error=GetLastError(); return false;
+    }
+    return true;
 }
 bool apply_runtime_patches(std::uintptr_t base) {
-    failed_patch_name=nullptr;
+    failed_patch_name=nullptr; failed_patch_stage=nullptr; failed_patch_error=0;
     for(const auto& spec:runtime_patches) {
-        if(!patch_context_matches(spec,base+spec.rva)) { failed_patch_name=spec.name; return false; }
+        if(!patch_context_matches(spec,base+spec.rva)) {
+            failed_patch_name=spec.name; failed_patch_stage="precheck"; failed_patch_error=GetLastError(); return false;
+        }
     }
     std::size_t applied=0;
     for(const auto& spec:runtime_patches) {
         if(!transform_patch(base+spec.rva,spec,false)) {
             failed_patch_name=spec.name;
+            const char* apply_stage=failed_patch_stage;
+            const DWORD apply_error=failed_patch_error;
             bool rollback_ok=true;
             if(transform_patch(base+spec.rva,spec,true)) state->restored_sites++;
             else rollback_ok=false;
@@ -432,6 +768,7 @@ bool apply_runtime_patches(std::uintptr_t base) {
                 if(transform_patch(base+runtime_patches[i-1].rva,runtime_patches[i-1],true)) state->restored_sites++;
                 else rollback_ok=false;
             }
+            failed_patch_stage=apply_stage; failed_patch_error=apply_error;
             if(rollback_ok) { state->patches_active=false; state->patched_sites=0; }
             return false;
         }
@@ -454,40 +791,67 @@ bool restore_runtime_patches(std::uintptr_t base) {
 void patch_failure(const char* operation) {
     std::ofstream diagnostic(state->directory/L"patch-error.json",std::ios::binary);
     diagnostic<<"{\"operation\":\""<<operation<<"\",\"patch\":\""
-      <<(failed_patch_name?failed_patch_name:"unknown")<<"\"}\n";
+      <<(failed_patch_name?failed_patch_name:"unknown")<<"\",\"stage\":\""
+      <<(failed_patch_stage?failed_patch_stage:"unknown")<<"\",\"windows_last_error\":"
+      <<failed_patch_error<<"}\n";
 }
 DWORD start(void* send,void* service,void* check,Destroy562 destroy,bool fixture) {
     if(!state) state=new State;
     std::lock_guard<std::mutex> lock(state->control);
     if(state->ever_started) return 10;
+    {
+        wchar_t flag[8]{};
+        state->skip_integrity_patches=GetEnvironmentVariableW(L"GT562_DISABLE_INTEGRITY_PATCHES",flag,8)>0 && flag[0]==L'1';
+        flag[0]=0;
+        state->skip_anti_debug=GetEnvironmentVariableW(L"GT562_DISABLE_ANTI_DEBUG",flag,8)>0 && flag[0]==L'1';
+        flag[0]=0;
+        state->skip_packet_hooks=GetEnvironmentVariableW(L"GT562_DISABLE_PACKET_HOOKS",flag,8)>0 && flag[0]==L'1';
+    }
     state->targets[0]=send; state->targets[1]=service; state->targets[2]=check;
     state->destroy=destroy;
     if(!initialize_console()) return 25;
     if(!initialize_files(fixture)) return 11;
     console_write("[packet logger started; TX/RX previews, integrity reports suppressed]\r\nCapture: "+state->directory.string()+"\r\n");
     if(MH_Initialize()!=MH_OK) return 12;
-    LPVOID originals[3]{};
-    void* detours[3]={reinterpret_cast<void*>(send_hook),reinterpret_cast<void*>(service_hook),reinterpret_cast<void*>(check_hook)};
-    for(unsigned i=0;i<3;i++) {
-        if(MH_CreateHook(state->targets[i],detours[i],&originals[i])!=MH_OK) { MH_Uninitialize(); return 13+i; }
+    if(!state->skip_packet_hooks) {
+        LPVOID originals[3]{};
+        void* detours[3]={reinterpret_cast<void*>(send_hook),reinterpret_cast<void*>(service_hook),reinterpret_cast<void*>(check_hook)};
+        for(unsigned i=0;i<3;i++) {
+            if(MH_CreateHook(state->targets[i],detours[i],&originals[i])!=MH_OK) { MH_Uninitialize(); return 13+i; }
+        }
+        state->send=reinterpret_cast<Send562>(originals[0]);
+        state->service=reinterpret_cast<Service562>(originals[1]);
+        state->check=reinterpret_cast<Check562>(originals[2]);
     }
-    state->send=reinterpret_cast<Send562>(originals[0]);
-    state->service=reinterpret_cast<Service562>(originals[1]);
-    state->check=reinterpret_cast<Check562>(originals[2]);
     const std::uintptr_t module_base=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-    if(!fixture && !apply_runtime_patches(module_base)) {
+    if(!fixture && !state->skip_integrity_patches && !apply_runtime_patches(module_base)) {
         patch_failure("apply");
         MH_Uninitialize(); return 26;
     }
+    if(!fixture && !state->skip_anti_debug && !start_anti_debug_runtime()) {
+        if(state->patches_active) restore_runtime_patches(module_base);
+        MH_Uninitialize(); return 27;
+    }
     try { state->writer=std::thread(writer_main); }
     catch(...) {
-        if(!fixture && state->patches_active) restore_runtime_patches(module_base);
+        stop_anti_debug_runtime();
+        if(state->patches_active) restore_runtime_patches(module_base);
         MH_Uninitialize(); return 18;
     }
     state->ever_started=true;
-    for(auto target:state->targets) if(MH_QueueEnableHook(target)!=MH_OK) {
+    bool queue_failed=false;
+    if(!state->skip_packet_hooks) {
+        for(auto target:state->targets) if(MH_QueueEnableHook(target)!=MH_OK) { queue_failed=true; break; }
+    }
+    if(!queue_failed && !fixture) {
+        for(std::size_t i=0;i<state->anti_target_count;i++) {
+            if(MH_QueueEnableHook(state->anti_targets[i])!=MH_OK) { queue_failed=true; break; }
+        }
+    }
+    if(queue_failed) {
         state->finish=true; state->ready.notify_one(); state->writer.join();
-        if(!fixture && state->patches_active) restore_runtime_patches(module_base);
+        stop_anti_debug_runtime();
+        if(state->patches_active) restore_runtime_patches(module_base);
         MH_Uninitialize(); return 16;
     }
     state->enabled=true;
@@ -496,7 +860,8 @@ DWORD start(void* send,void* service,void* check,Destroy562 destroy,bool fixture
     if(apply_status!=MH_OK) {
         hook_failure("MH_ApplyQueued(enable)",apply_status,apply_error);
         state->enabled=false; state->finish=true; state->ready.notify_one(); state->writer.join();
-        if(!fixture && state->patches_active) restore_runtime_patches(module_base);
+        stop_anti_debug_runtime();
+        if(state->patches_active) restore_runtime_patches(module_base);
         MH_Uninitialize(); return 17;
     }
     return 0;
@@ -528,10 +893,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI Gt562Stop(void*) {
     if(!state) return 30;
     std::lock_guard<std::mutex> lock(state->control);
     state->enabled=false;
-    for(auto target:state->targets) if(MH_QueueDisableHook(target)!=MH_OK) return 31;
+    bool disable_failed=false;
+    if(!state->skip_packet_hooks) {
+        for(auto target:state->targets) if(MH_QueueDisableHook(target)!=MH_OK) disable_failed=true;
+    }
+    if(state->anti_hooks_created) {
+        for(std::size_t i=0;i<state->anti_target_count;i++) {
+            if(MH_QueueDisableHook(state->anti_targets[i])!=MH_OK) disable_failed=true;
+        }
+    }
+    if(disable_failed) return 31;
     if(MH_ApplyQueued()!=MH_OK) return 32;
     for(unsigned i=0;state->active.load()!=0 && i<5000;i++) Sleep(1);
     if(state->active.load()!=0) return 33; // Keep trampolines resident.
+    const bool anti_debug_restored=stop_anti_debug_runtime();
     bool patches_restored=true;
     if(state->patches_active) {
         patches_restored=restore_runtime_patches(reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)));
@@ -541,6 +916,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI Gt562Stop(void*) {
     if(state->writer.joinable()) state->writer.join();
     // Retain trampolines and DLL until process exit; do not race late entries.
     if(!patches_restored) return 35;
+    if(!anti_debug_restored) return 36;
     return state->write_errors.load()?34:0;
 }
 extern "C" __declspec(dllexport) DWORD WINAPI Gt562FixturePatchTest(void) {

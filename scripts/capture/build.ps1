@@ -26,6 +26,28 @@ $dll=Join-Path $buildFolder 'gt562_logger.dll'
       @{name='veh_debugger_tool_scan_bypass';rva='505d8c';context_hex='83be9002000000754bc786900200000d';write_offset=0;original_hex='83be';patched_hex='eb52'},
       @{name='process_scanner_bypass';rva='9fc130';context_hex='48895c2408488974241048897c241855';write_offset=0;original_hex='48895c';patched_hex='31c0c3'}
     )
+    anti_debug=@(
+      'peb_being_debugged_cleared',
+      'peb_nt_global_flag_cleared',
+      'is_debugger_present_hook',
+      'check_remote_debugger_present_hook',
+      'nt_query_information_process_hook',
+      'nt_set_information_thread_hook',
+      'nt_query_system_information_hook',
+      'dbg_ui_remote_breakin_restored'
+    )
+    anti_debug_hooks=@(
+      @{module='kernel32.dll';export='IsDebuggerPresent'},
+      @{module='kernel32.dll';export='CheckRemoteDebuggerPresent'},
+      @{module='kernelbase.dll';export='IsDebuggerPresent'},
+      @{module='kernelbase.dll';export='CheckRemoteDebuggerPresent'},
+      @{module='ntdll.dll';export='NtQueryInformationProcess'},
+      @{module='ntdll.dll';export='NtSetInformationThread'},
+      @{module='ntdll.dll';export='NtQuerySystemInformation'}
+    )
+    anti_debug_restores=@(
+      @{module='ntdll.dll';export='DbgUiRemoteBreakin'}
+    )
     hooks=@(
       @{name='enet_peer_send';rva='d44cd0';prefix_hex='48895c241055565741544155415641574883ec6083793805498bd8440fb6e248'},
       @{name='enet_host_service';rva='d452c0';prefix_hex='48895c240848896c2418488974242057415641574883ec30458bf0488bfa488b'},
