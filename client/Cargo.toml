@@ -38,6 +38,10 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 
+# Pasting into text fields. iOS has no backend here.
+[target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
+arboard = { version = "3", default-features = false }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_System_SystemInformation"] }
 webview2-com = "0.39.1"

@@ -114,7 +114,7 @@ pub fn auction_page(client: &mut Client, controls: &mut Controls) -> bool {
     if let Some(Action::AuctionPage(click)) = click {
         session.auction_page_click(click);
     }
-    let (page, now) = (&mut session.auction_page, session.clock);
+    let (page, now, ctrl) = (&mut session.auction_page, session.clock, controls.ctrl());
     if controls.escape() {
         page.escape();
     }
@@ -124,9 +124,12 @@ pub fn auction_page(client: &mut Client, controls: &mut Controls) -> bool {
     for event in controls.typed.read().filter(|event| event.state.is_pressed()) {
         match &event.logical_key {
             _ if event.key_code == KeyCode::Backspace => page.erase(now),
-            Key::Character(text) => page.type_text(text, now),
             Key::Space => page.type_text(" ", now),
-            _ => {}
+            _ => {
+                if let Some(text) = crate::clipboard::entered(event, ctrl) {
+                    page.type_text(&text, now);
+                }
+            }
         }
     }
     true
@@ -175,12 +178,14 @@ pub fn storage(client: &mut Client, controls: &mut Controls) -> bool {
     for event in controls.wheel.read() {
         session.storage.wheel(event.y);
     }
+    let ctrl = controls.ctrl();
     for event in controls.typed.read().filter(|event| event.state.is_pressed()) {
+        let text = crate::clipboard::entered(event, ctrl);
         session.storage_event(|storage, owner| {
-            match &event.logical_key {
+            match &text {
                 _ if event.key_code == KeyCode::Backspace => storage.erase(owner),
-                Key::Character(text) => storage.type_text(text, owner),
-                _ => {}
+                Some(text) => storage.type_text(text, owner),
+                None => {}
             }
             Vec::new()
         });
@@ -235,12 +240,13 @@ pub fn auction(client: &mut Client, controls: &mut Controls) -> bool {
     if let Some(click) = click {
         session.auction_click(click);
     }
+    let ctrl = controls.ctrl();
     for event in controls.typed.read().filter(|event| typing && event.state.is_pressed()) {
         let Some(auction::Window::Setup(setup)) = &mut session.auction else { break };
-        match &event.logical_key {
-            _ if event.key_code == KeyCode::Backspace => setup.erase_price(),
-            Key::Character(text) => text.chars().for_each(|c| setup.type_price(c)),
-            _ => {}
+        if event.key_code == KeyCode::Backspace {
+            setup.erase_price();
+        } else if let Some(text) = crate::clipboard::entered(event, ctrl) {
+            text.chars().for_each(|c| setup.type_price(c));
         }
     }
     true

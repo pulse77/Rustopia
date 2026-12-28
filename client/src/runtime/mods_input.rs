@@ -122,8 +122,7 @@ fn text_event(event: &KeyboardInput, ctrl: bool) -> Option<TextEvent> {
         (_, KeyCode::Enter | KeyCode::NumpadEnter) => Some(TextEvent::Enter),
         (_, KeyCode::Escape) => Some(TextEvent::Escape),
         (Key::Space, _) | (_, KeyCode::Space) => Some(TextEvent::Char(" ".into())),
-        (Key::Character(text), _) if !ctrl => Some(TextEvent::Char(text.to_string())),
-        _ => None,
+        _ => crate::clipboard::entered(event, ctrl).map(|text| TextEvent::Char(text.into_owned())),
     }
 }
 

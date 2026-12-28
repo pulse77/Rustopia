@@ -435,9 +435,8 @@ impl ModMenu {
                 match event {
                     TextEvent::Char(s) => {
                         let text = self.fields.entry(field).or_default();
-                        if text.chars().count() < 400 {
-                            text.push_str(s);
-                        }
+                        let room = 400usize.saturating_sub(text.chars().count());
+                        text.extend(s.chars().take(room));
                     }
                     TextEvent::Backspace => {
                         self.fields.entry(field).or_default().pop();

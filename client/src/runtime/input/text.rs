@@ -60,7 +60,11 @@ pub fn chat(client: &mut Client, controls: &mut Controls) {
 }
 
 fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
-    if !event.state.is_pressed() || ctrl {
+    if !event.state.is_pressed() {
+        return;
+    }
+    let pasted = crate::clipboard::pasted(event, ctrl);
+    if ctrl && pasted.is_none() {
         return;
     }
     if event.key_code == KeyCode::Backspace {
@@ -68,7 +72,9 @@ fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
         return;
     }
     // Handle named/physical Space once, even if the event also supplies text.
-    let text = if event.key_code == KeyCode::Space || event.logical_key == Key::Space {
+    let text = if let Some(text) = &pasted {
+        text.as_str()
+    } else if event.key_code == KeyCode::Space || event.logical_key == Key::Space {
         " "
     } else if let Some(text) = &event.text {
         text.as_str()
@@ -95,7 +101,7 @@ pub fn focused_field(client: &mut Client, controls: &mut Controls) {
         client.dirty = true;
     }
     for event in controls.typed.read().filter(|event| event.state.is_pressed()) {
-        client.edit_field(field, &event.logical_key, ctrl);
+        client.edit_field(field, event, ctrl);
         if field == field::WORLD {
             client.world_name_edited(now);
         }
@@ -124,15 +130,16 @@ impl Client {
         }
     }
 
-    fn edit_field(&mut self, field: usize, key: &Key, ctrl: bool) {
+    fn edit_field(&mut self, field: usize, event: &KeyboardInput, ctrl: bool) {
         let (account, selected) = (self.types_account(), self.selected);
         let value = self.field_text(field);
-        match key {
+        match &event.logical_key {
             Key::Backspace | Key::Delete if selected => value.clear(),
             Key::Backspace | Key::Delete => {
                 value.pop();
             }
-            Key::Character(text) if !ctrl => {
+            _ => {
+                let Some(text) = crate::clipboard::entered(event, ctrl) else { return };
                 if selected {
                     value.clear();
                 }
@@ -140,7 +147,6 @@ impl Client {
                 let room = limit.saturating_sub(value.chars().count());
                 value.extend(text.chars().filter(|&c| accepts(c)).take(room));
             }
-            _ => return,
         }
         if let Some(edited) = self.edited_fields.get_mut(field).filter(|_| !account) {
             *edited = true;
@@ -207,6 +213,25 @@ mod tests {
         let mut full = "a".repeat(CHAT_LIMIT);
         edit_chat_text(&mut full, &event, false);
         assert_eq!(full.len(), CHAT_LIMIT);
+    }
+
+    #[test]
+    fn ctrl_v_pastes_into_the_chat_line() {
+        let event = KeyboardInput {
+            key_code: KeyCode::KeyV,
+            logical_key: Key::Character("v".into()),
+            state: ButtonState::Pressed,
+            text: None,
+            repeat: false,
+            window: Entity::PLACEHOLDER,
+        };
+        crate::clipboard::fake::copy("to|you\r\n!");
+        let mut draft = "hi ".to_string();
+        edit_chat_text(&mut draft, &event, true);
+        assert_eq!(draft, "hi toyou!");
+        crate::clipboard::fake::copy(&"b".repeat(CHAT_LIMIT));
+        edit_chat_text(&mut draft, &event, true);
+        assert_eq!(draft.len(), CHAT_LIMIT);
     }
 
     #[test]

@@ -16,6 +16,7 @@ mod control;
 mod mcp;
 mod daily_reward;
 mod darkness;
+mod clipboard;
 mod dialog;
 mod dialog_view;
 #[cfg(test)]

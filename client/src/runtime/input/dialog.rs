@@ -152,13 +152,13 @@ fn type_text(client: &mut Client, controls: &mut Controls) {
             Key::Backspace | Key::Delete => {
                 input.value.pop();
             }
-            Key::Character(text) if !ctrl => {
+            _ => {
+                let Some(text) = crate::clipboard::entered(event, ctrl) else { continue };
                 if selected {
                     input.value.clear();
                 }
-                input.append(text);
+                input.append(&text);
             }
-            _ => continue,
         }
         client.dialog_view.selected = false;
     }
