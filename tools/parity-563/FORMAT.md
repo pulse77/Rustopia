@@ -49,6 +49,22 @@ One JSON object per client and scenario.
   from the position; `vx`, `vy` the velocity in pixels per second.
 - A client may add columns at the end. A value it cannot read is `null`, never a guess.
 
+- The native trace adds these; the replay test starts each update from them:
+
+| Column | Meaning |
+|---|---|
+| `extra`, `held`, `wet` | extra jump available, jump held, in water |
+| `s0`, `s1` | character state masks |
+| `gravity`, `accel`, `cap`, `swim` | movement values from the server |
+| `slick`, `sticky` | standing on ice, on glue |
+| `hurt` | knocked back until landing |
+| `jelly`, `jelly_pull` | bounce on jelly and its strength |
+| `freeze` | 0 free, 1 frozen (waiting for a door), 2 dead |
+
+A packed file (`docs/evidence/parity-563`) may name the action and collision type of its items as
+`"items": {"ID": [action, collision]}`. Otherwise the replay test reads the installed catalog and
+prints the entry to add. Packing again keeps it.
+
 ## Running a scenario on a client
 
 Both clients expose the same pair of calls:
@@ -70,8 +86,9 @@ reply is `{"ok":true}` or `{"ok":false,"line":N,"error":"..."}`; nothing after a
 | `world NAME` | World for the following lines. Created from the blank scene if missing. |
 | `clear` | Reset to the blank scene: 100x60, ground (item 2) from row 25 down, main door at tile 50,24, no other tiles, drops, locks or weather |
 | `tile X Y FG BG FLAGS [EXTRAHEX]` | Set one tile |
+| `door X Y ID [TARGET]` | Name the door or portal on this tile, and let it lead to the door named TARGET |
 | `weather ID` | Current weather |
-| `pos X Y` | Move every player in the world to a pixel position |
+| `pos X Y` | Move every player in the world to a pixel position and end any freeze |
 | `give ITEM AMOUNT` | Give an item to every player in the world |
 | `raw HEX` | Send one packet to every player in the world; net ID `ffffffff` becomes theirs |
 

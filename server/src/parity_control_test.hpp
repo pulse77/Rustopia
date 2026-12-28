@@ -31,6 +31,11 @@ static void parity_control_test() {
         check(tiles.size()==2 && tiles[0].size()==70 && wire::at32(tiles[0].data()+48)==10 && wire::at32(tiles[0].data()+52)==20
             && wire::at32(tiles[0].data()+60)==(456u|14u<<16) && tiles[0][66]==1 && tiles[0][68]==8 && tiles[0][69]==3,"tile packet with flags and extra data");
         check(g.foreground[2010]==456 && g.background[2010]==14 && g.fixture_tiles.at(2010).extra==wire::Bytes({8,3}),"tile is stored");
+        if(g.item_actions.size()<13) g.item_actions.resize(13);
+        g.item_actions[12]=2;
+        check(pc::run(pick+"tile 12 20 12 0 0\ndoor 12 20 A B")==ok && room().specials.at(2012).id=="A"
+            && room().specials.at(2012).target==":B","door gets an ID and a destination");
+        check(pc::run(pick+"door 13 20 A B")!=ok && pc::run(pick+"tile 12 20 0 0 0")==ok && !room().specials.count(2012),"door line needs a door");
         check(pc::run(pick+"tile 10 20 0 0 0")==ok && !g.foreground[2010] && !g.fixture_tiles.count(2010),"tile is emptied");
 
         // weather, pos, give, raw

@@ -78,8 +78,9 @@ All addresses are in the 5.63 dump.
   - It records the direction at `+0xe4` and sets `+0xe3`.
 - **Steering.** In `FUN_140516c90`, while `+0xe3` is set and the input points along `+0xe4`, the
   horizontal speed limit is ×1.5.
-- **End.** `NetControllerLocal::OnUpdate` (`0x140517dc0`) clears `+0xe3` once vertical speed is 0
-  or above. `OnKilled` also clears it.
+- **End.** Landing clears `+0xe3`: the test at `0x140517dc0` is inside the landing pass
+  (`0x1405176f0`), so the limit also holds during the fall. Confirmed on the running 5.63 client
+  (`docs/evidence/parity-563/blocks.json`, `slingshot`). `OnKilled` also clears it.
 
 ## Client status (`client/src/avatar.rs`)
 

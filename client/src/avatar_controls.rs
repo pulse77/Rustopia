@@ -465,9 +465,14 @@ mod tests {
             step(&mut steered, Input { jump: true, right: true, ..Default::default() }, &world, &items, 0.017);
             assert!(steered.velocity[0] > 350. && steered.velocity[0] <= 375., "{:?}", steered.velocity);
         }
-        // Once falling the launch ends and the normal limit returns.
-        for _ in 0..60 {
-            step(&mut steered, Input { right: true, ..Default::default() }, &world, &items, 0.017);
+        // The limit holds through the fall (docs/evidence/parity-563/blocks.json) until landing.
+        let steer = Input { right: true, ..Default::default() };
+        while !steered.grounded {
+            assert!(steered.velocity[0] > 350., "{:?}", steered.velocity);
+            step(&mut steered, steer, &world, &items, 0.017);
+        }
+        for _ in 0..10 {
+            step(&mut steered, steer, &world, &items, 0.017);
         }
         assert!(steered.velocity[0] <= 250., "{:?}", steered.velocity);
         // A mirrored block launches left.

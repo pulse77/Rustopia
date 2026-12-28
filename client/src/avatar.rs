@@ -1388,11 +1388,11 @@ impl Player {
                     self.footing.sticky,
                     center,
                 );
-                // 5.63 NetControllerLocal::OnUpdate 140517dc0 ends the launch once falling.
-                if self.velocity[1] >= 0. {
-                    self.slingshot = None;
-                }
                 if self.grounded {
+                    // The landing pass (5.63 140517dc0) ends a launch, not the fall before it.
+                    if self.velocity[1] >= 0. {
+                        self.slingshot = None;
+                    }
                     // 5.63 140517dc7 (5.43 ProcessFloor :13781): landing keeps the most jumps
                     // since a landing (+0xdc) and clears the count (+0xd0).
                     self.air_jump_record = self.air_jump_record.max(self.air_jump_run);
@@ -2062,7 +2062,12 @@ impl Player {
     pub fn may_send(&self, now: Duration) -> bool {
         now >= self.next_send
     }
-    /// A state that the server must get at once, such as a punch or the answer to a correction.
+    /// Whether the next state goes out before its 200 ms slot, and also while a door is awaited.
+    pub fn skips_send_slot(&self) -> bool {
+        self.pending_flags & 0x800 != 0 || self.idle_force
+    }
+    /// While another player's packets stand in for ours: a state that only we can report, such as
+    /// a punch or the answer to a correction.
     pub fn state_is_urgent(&self) -> bool {
         self.pending_flags & 0x804 != 0
     }
@@ -2124,12 +2129,12 @@ impl Player {
     }
     /// 5.63 AvatarPacketSender::OnUpdate (0x1404f2600). A state waits for the next
     /// 200 ms slot unless its flags hold 0x800 (punch, build, death, respawn) or the
-    /// idle check forced it. An unchanged state is sent once more, reliably, and then
+    /// idle check forced it. A position reset (flag 4) waits like any other state: the native
+    /// client answers OnSetPos 100 to 240 ms later. An unchanged state is sent once more, reliably, and then
     /// not again until it changes or is forced. Only the first state after a position
     /// reset (flag 4) is reliable among changed states.
     fn modern_packet(&mut self, now: Duration) -> Option<Vec<u8>> {
-        let immediate = self.pending_flags & 0x804 != 0 || self.idle_force;
-        if !self.local || (!immediate && now < self.next_send) {
+        if !self.local || (!self.skips_send_slot() && now < self.next_send) {
             return None;
         }
         // GetVisualState 0x14050aea0: facing +0x61, ground contact +0xe0 (with 0x200000 while

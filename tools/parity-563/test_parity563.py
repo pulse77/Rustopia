@@ -123,6 +123,10 @@ class Packets(unittest.TestCase):
         self.assertEqual((p["subtype"], p["pos"], p["vel"]), (3, (5, 6), (7, 8)))
         self.assertIn("flags 0xa20 bytes 0,0,0 value 18 pos (5, 6) vel (7, 8) tile (9, 10)", p["text"])
 
+    def test_unwritten_text_terminator(self):
+        a, b = (compare.decode(dict(raw_hex=(b"\x02\0\0\0action|quit\n" + end).hex())) for end in (b"\0", b"\x12"))
+        self.assertEqual((a["key"], b["key"]), ((2, "action|quit"),) * 2)
+
     def test_noise_is_not_a_difference(self):
         a = [packet(1), packet(2, 21), packet(3), packet(4, 3, value=18, tile=(56, 24)), packet(5, 11, value=7)]
         b = [packet(1, net=9, tail=b"\x5c"), packet(4, 3, value=18, tile=(56, 24)), packet(6, 11, value=8)]

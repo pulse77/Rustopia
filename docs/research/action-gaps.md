@@ -44,7 +44,7 @@ machine look below.
   mirrored. Native pushes without looking; the client stops at walls and the world edge because an avatar
   inside a solid tile cannot move at all (recorded in `inside_*`).
 - **Ghost Block (135).** While standing on it, the client sends a reliable game packet type 46 with item 3728
-  and the tile, at most every 16 ms, as 5.62 does each update. The server decides whether it opens.
+  and the tile. The game does so on every update; ours is limited to 62 a second on faster displays. The server decides whether it opens.
 - **Sliding gear and traction.** Shirt 9078 and feet 10404/14076 make the wearer slide, as do items with
   catalog traction 1; feet 5418 and traction 2 prevent it (`140b06b40`).
 - **Timed hazards.** `hazards.rs`: the three-second family (Laser Grid 1001–1999 ms lethal, the looming

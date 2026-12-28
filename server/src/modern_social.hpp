@@ -18,12 +18,15 @@ static void door_arrival(Session& s,int x,int y,bool teleport) {
     for(auto& [peer,player]:room().players)
         if(peer->state==ENET_PEER_STATE_CONNECTED) send_bytes(peer,packet);
 }
-static bool near_tile(const Session& s,unsigned x,unsigned y) {
-    return !s.respawn_at && x<100 && y<60 && std::abs(s.x+10-(x*32+16))<=48 && std::abs(s.y+15-(y*32+16))<=48;
+static bool near_tile(const Session& s,unsigned x,unsigned y,float moved=0) {
+    return !s.respawn_at && x<100 && y<60 && std::abs(s.x+10-(x*32+16))<=48+moved && std::abs(s.y+15-(y*32+16))<=48+moved;
 }
 #include "modern_special.hpp"
 static void activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
-    if(!near_tile(s,x,y)) return;
+    // The request carries no position, and a moving client reports one only every half second.
+    // Until then it can fall at 400 px/s: a door walked into would never answer.
+    constexpr float unreported=200;
+    if(!near_tile(s,x,y,unreported)) return;
     unsigned index=x+y*100;
     auto item=room().game.foreground[index];
     if((action_of(item)==52 || item==2994 || item==4368) && side_use_door(peer,s,index)) return; // Game Flag / Game Goal (game_battle.hpp)

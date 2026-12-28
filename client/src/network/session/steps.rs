@@ -270,7 +270,7 @@ impl Step<'_> {
     /// decides whether the Ectoplasm Sample opens the block.
     fn ask_ghost_block(&mut self, player: &mut Player) {
         let Some(tile) = player.ghost_block.take().filter(|_| player.ghost_block_at <= self.now) else { return };
-        player.ghost_block_at = self.now + Duration::from_millis(16);
+        player.ghost_block_at = next_ghost_request(player.ghost_block_at, self.now);
         // 5.63 140517a8e: OnFlagMay2019 bit 9 stops the request.
         if self.local_id.is_none_or(|id| self.flags_may_2019(id) & (1 << 9) == 0) {
             self.outgoing.push_back(interaction::request(46, ECTOPLASM_SAMPLE, [0.; 2], tile));
@@ -425,15 +425,52 @@ impl Step<'_> {
 
     fn send_movement(&mut self, player: &mut Player) {
         // A dungeon sends inputs in place of movement packets.
-        if self.in_dungeon || player.local && self.doors.using.holds_movement(player.freeze_state) {
+        if self.in_dungeon {
+            return;
+        }
+        // 5.63 AvatarPacketSender::OnUpdate 0x1404f2600: only 0x800 and the idle resend pass.
+        if player.local && self.doors.using.holds_movement(player.freeze_state) && !player.skips_send_slot() {
             return;
         }
         // The other player's packets stand in for ours, except for what only we did.
-        if self.mirrored.is_some() && player.local && !player.state_is_urgent() {
-            return;
+        if self.mirrored.is_some() && player.local {
+            if !player.state_is_urgent() {
+                return;
+            }
+            player.send_now();
         }
         if let Some(packet) = player.packet_for_profile(self.now, self.profile) {
             self.outgoing.push_movement(packet, player.last_packet_reliable());
         }
+    }
+}
+
+/// 5.63 ProcessFloor 0x1405176f0 asks on every update, and the game runs about 60 a second. A
+/// faster display is held to that rate, but a frame that comes a little early keeps its request.
+fn next_ghost_request(due: Duration, now: Duration) -> Duration {
+    let gap = Duration::from_millis(16);
+    due.max(now.saturating_sub(gap)) + gap
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ghost_block_requests_survive_uneven_frames_but_not_a_fast_display() {
+        let asked = |frames: &[u64]| {
+            let (mut now, mut due, mut count) = (Duration::from_secs(1), Duration::ZERO, 0);
+            for micros in frames.iter().cycle().take(600) {
+                now += Duration::from_micros(*micros);
+                if due <= now {
+                    due = next_ghost_request(due, now);
+                    count += 1;
+                }
+            }
+            count
+        };
+        assert_eq!(asked(&[17_400, 15_900, 16_700]), 600);
+        // 144 Hz for 4.17 s.
+        assert!((255..=265).contains(&asked(&[6_944])));
     }
 }

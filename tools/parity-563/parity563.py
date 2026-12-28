@@ -37,6 +37,8 @@ def server_address(text):
 
 def load_scenarios(path, names=()):
     path = Path(path).resolve()
+    if str(path.parent) not in sys.path:
+        sys.path.append(str(path.parent))    # scenario files share helpers
     spec = importlib.util.spec_from_file_location("parity_scenarios", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -233,8 +235,12 @@ def pack(folder, target):
         lines.append(json.dumps(trace["scenario"]) + ":" + json.dumps(body, separators=(",", ":")))
     if not lines:
         raise ValueError(f"no traces in {folder}")
-    Path(target).parent.mkdir(parents=True, exist_ok=True)
-    Path(target).write_text('{"format":1,"traces":{\n' + ",\n".join(lines) + "\n}}\n", encoding="utf-8", newline="\n")
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Item types are added by hand (FORMAT.md); packing again keeps them.
+    items = json.loads(target.read_text(encoding="utf-8")).get("items") if target.exists() else None
+    head = '{"format":1,' + (f'"items":{json.dumps(items, separators=(",", ":"))},' if items else "")
+    target.write_text(head + '"traces":{\n' + ",\n".join(lines) + "\n}}\n", encoding="utf-8", newline="\n")
     return len(lines)
 
 

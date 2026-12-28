@@ -247,6 +247,21 @@ fn modern_position_reset_marker_and_death_are_reliable() {
     assert!(player.last_packet_reliable());
 }
 
+/// Recorded on 5.63 with door and OnSetPos: the state after a reset keeps the 200 ms rhythm.
+#[test]
+fn a_position_reset_waits_for_the_next_movement_slot() {
+    let (_, _, mut player) = tests::scene();
+    let at = |ms| Duration::from_millis(ms);
+    player.packet_for_profile(at(0), Modern562).unwrap();
+    player.correct_for_profile([1440., 736.], Modern562).unwrap();
+    assert!(player.packet_for_profile(at(20), Modern562).is_none());
+    assert!(player.packet_for_profile(at(199), Modern562).is_none());
+    let state = Movement::read(&player.packet_for_profile(at(200), Modern562).unwrap()[4..]).unwrap();
+    assert_eq!(state.position, [1440., 736.]);
+    assert_ne!(state.flags & 4, 0);
+    assert!(player.last_packet_reliable());
+}
+
 /// The server's own idea of our position follows our packets and its corrections, not local moves.
 #[test]
 fn the_server_position_follows_packets_and_corrections() {

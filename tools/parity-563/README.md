@@ -83,13 +83,26 @@ not that the live server behaves the same.
 
 - **Movement:** `scenarios/basic.py`, 10 scenarios. The replay test matches all 950 native updates
   ([basic.json](../../docs/evidence/parity-563/basic.json)). Movement packets also match.
-- **Building:** `scenarios/build.py`. Tile changes match. Two differences in our client are open:
-  1. In some runs, unreliable movement packets are missing, among them the `0xc20` and `0xa20` ones
-     that show the arm swing to others. Reliable ones always arrive. ENet's unreliable throttle in
-     our transport is a possible cause, not confirmed.
-  2. Facing left, our tile change packet (type 3) has flags `0x10`. The game sends 0.
-- **Not tested yet:** ice, water, springs, wind and other physics blocks, equipment, doors, knockback,
+- **Physics blocks:** `scenarios/blocks.py`, 33 scenarios: ice, slime, mud, hay, snow, glue, ghost block,
+  water, fans, belts, mushroom, awning, jelly, platforms, one-way blocks, slingshot, pole, antigravity.
+  Two differences, fixed: the slingshot's 1.5x speed limit lasts until landing, not until the fall, and
+  standing on a Ghost Block asks the server on every update (ours lost about a fifth of the requests).
+- **Knockback:** `scenarios/knockback.py`, 25 scenarios: lava, cactus, saguaro, acid, toxic waste, fire,
+  steam vents, bumpers, turret and spikes, from the side, above and below. No difference.
+- **Doors:** `scenarios/doors.py`, 15 scenarios: door and portal travel, gates, entrances, VIP entrance,
+  Evil Eye, checkpoint. One difference, fixed: after any position reset from the server our client sent
+  its state at once; the original waits for its next 200 ms slot.
+- The replay test matches all 12,284 updates of these four files. In 24 of them the speed is exactly at
+  its limit and the original's own rounding decides whether one update of friction applies, so x and
+  vx are not judged there. 136 more are skipped: dead, frozen, or a value was not recorded.
+- **Building:** `scenarios/build.py`. Packets match. Two differences are fixed: movement packets lost to
+  ENet's throttle, and the facing flag of tile change packets.
+- **Not tested yet:** equipment and its effect on footing, climbing, boards, weather that changes
+  physics, Ice Crust, doors with a password or to another world, locked doors, respawning after death,
   other frame rates, how each client shows the other player, camera and visuals.
+
+In a packet comparison a jump, bounce or arrival may still show up as one different movement packet:
+the 200 ms slot falls on another moment of it. Compare the rest of the sequence before calling it a bug.
 
 ## Scenarios
 

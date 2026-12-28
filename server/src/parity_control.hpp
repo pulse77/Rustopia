@@ -109,15 +109,23 @@ inline void tile(const std::vector<std::string>& a) {
     if(flags) { auto& t=g.fixture_tiles[index]; t.flags=flags; t.extra=extra; }
     side::publish(index);
 }
+// Gives a placed door or portal an ID and, optionally, the ID of the door it leads to.
+inline void door(const std::vector<std::string>& a) {
+    const auto index=unsigned(whole(a[2],59,"Y")*100+whole(a[1],99,"X"));
+    if(!social::door_item(room().game.foreground[index])) fail("there is no door on this tile");
+    const auto target=a.size()>4?a[4]:std::string();
+    if(!social::valid_code(a[3]) || !social::valid_code(target)) fail("invalid door ID");
+    room().specials[index]={"",a[3],target.empty()?"":":"+target,0,++social::revision};
+    social::write_special(index);
+}
 inline void move_players(float x,float y) {
     side::each_player([&](ENetPeer*,Session& s) {
         s.x=x; s.y=y; s.movement.clear();
         session_rules::reset_motion(s);
         broadcast_target(s.id,{V::str("OnSetPos"),V::vec2(x,y)});
-        if(s.respawn_at) { // a pending respawn would move the player again
-            s.respawn_at=0;
-            broadcast_target(s.id,{V::str("OnSetFreezeState"),V::sint(0)});
-        }
+        s.respawn_at=0; // a pending respawn would move the player again
+        // Dead, or still waiting for an answer from a door of the previous scene.
+        broadcast_target(s.id,{V::str("OnSetFreezeState"),V::sint(0)});
     });
 }
 // Adds up to a full stack of 200, so a script can repeat the same scene.
@@ -147,10 +155,11 @@ inline void command(const std::string& line,bool& chosen) {
     const auto& op=a[0];
     auto words=[&](size_t low,size_t high) { if(a.size()<low+1 || a.size()>high+1) fail("wrong number of values for "+op); };
     if(op=="world") { words(1,1); open_world(a[1]); chosen=true; return; }
-    if(op!="clear" && op!="tile" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
+    if(op!="clear" && op!="tile" && op!="door" && op!="weather" && op!="pos" && op!="give" && op!="raw") fail("unknown command "+op);
     if(!chosen) fail("start with a world line");
     if(op=="clear") { words(0,0); clear(); }
     else if(op=="tile") { words(5,6); tile(a); }
+    else if(op=="door") { words(3,4); door(a); }
     else if(op=="weather") { words(1,1); room().game.current_weather=uint16_t(whole(a[1],255,"weather")); families::send_weather(); }
     else if(op=="pos") { words(2,2); const float x=pixel(a[1],3200-20,"X"), y=pixel(a[2],1920-30,"Y"); move_players(x,y); }
     else if(op=="give") { words(2,2); const auto id=item(a[1],"ITEM"); give(id,whole(a[2],200,"AMOUNT")); }

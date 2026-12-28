@@ -196,7 +196,8 @@ def decode(record):
                       f"pos ({x:g}, {y:g}) vel ({vx:g}, {vy:g}) tile ({tx}, {ty})"
                       + (f" floats {f20:g}, {f44:g}" if f20 or f44 else "") + (f" data {extra}" if extra else ""))
     elif kind in (2, 3):
-        text = raw[4:].rstrip(b"\0").decode("latin-1").strip()
+        # The original leaves the last byte, the terminator, unwritten: it can hold anything.
+        text = raw[4:-1].rstrip(b"\0").decode("latin-1").strip()
         p.update(key=(kind, text), text=f"text {kind} {text!r}")
     else:
         p.update(key=(kind, raw.hex()), text=f"undecoded {raw.hex()}")
