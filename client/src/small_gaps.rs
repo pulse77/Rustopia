@@ -501,10 +501,13 @@ fn button(scene: &Scene, item: u16) -> Option<Rect> {
     let bag = scene.inventory;
     let rest = bag.listed().into_iter().filter(|id| !matches!(id, 18 | 32));
     let place = [18, 32].into_iter().chain(rest).filter(|&id| bag.quantity(id) > 0).position(|id| id == item)?;
-    let row = (place / 9).checked_sub(hud.inventory_page.min(hud.last_inventory_row(bag)))?;
+    let row = (place / 9) as f32 - hud.bag_row.min(hud.last_bag_row(bag));
+    if row < -0.5 {
+        return None; // More than half of it is above the panel's edge.
+    }
     let unit = [view[0] / 1536., view[1] / 1152.];
     let left = 841. * 1.5 - 756. * 1.5 + 14. + 120. * (place % 9) as f32;
-    let top = 662. + hud.inventory_y - 452. + 120. * row as f32;
+    let top = 662. + hud.inventory_y - 452. + 120. * row;
     (top < 1152.).then(|| Rect { x: left * unit[0], y: top * unit[1], w: 120. * unit[0], h: 120. * unit[1] })
 }
 

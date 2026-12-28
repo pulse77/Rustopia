@@ -25,7 +25,7 @@ GAME = Path(os.environ["LOCALAPPDATA"]) / "Growtopia"
 EXE = GAME / "Growtopia.exe"
 EXE_SHA256 = "a1cfae9542e76f3da536eaddd664a693f937c673b6129c74fd46bd75032d66b2"
 BACKUPS = Path(os.environ["LOCALAPPDATA"]) / "GrowtopiaRewrite" / "automation-563"
-AGENTS = (HERE / "agent.js", HERE / "play.js")
+AGENTS = (HERE / "agent.js", HERE / "play.js", HERE / "scroll.js")
 # Certificate of the local mock login page (tools/private-redirect/runtime-override).
 LOGIN_CERT = HERE.parent / "private-redirect" / "runtime-override" / "out" / "mock-login.crt.pem"
 

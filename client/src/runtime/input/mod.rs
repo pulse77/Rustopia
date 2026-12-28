@@ -23,6 +23,9 @@ pub(super) fn input(mut client: ResMut<Client>, mut controls: Controls, mut soun
     if !controls.window.focused || !controls.held() || client.hud.menu_open {
         client.hud.stop_scroll();
     }
+    if !controls.window.focused || client.hud.menu_open {
+        client.hud.bag_drag.release();
+    }
     if !controls.held() {
         client.dialog_pointer_blocked = false;
     }
@@ -58,8 +61,9 @@ pub(super) fn input(mut client: ResMut<Client>, mut controls: Controls, mut soun
         return;
     }
     menus::scroll_page(client, controls);
-    if controls.clicked() {
-        press(client, controls, hit, &mut sounds);
+    let tapped = world::drag_bag(client, controls, hit);
+    if tapped.is_some() || controls.clicked() && !client.hud.bag_drag.held() {
+        press(client, controls, tapped.or(hit), &mut sounds);
     }
     world::drag_panel(client, controls);
     world::touch(client, controls, hover);

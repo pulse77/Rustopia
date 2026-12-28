@@ -64,3 +64,88 @@ fn only_a_confirmed_quit_ends_the_game() {
     click(&mut app, Action::LaunchLink);
     assert!(quitting(&app));
 }
+
+/// The original picks an item when the pointer lets go, unless it moved more than 25 pixels.
+#[test]
+fn a_tap_picks_a_bag_item_and_a_swipe_only_scrolls() {
+    let Some(mut app) = app(Page::World) else { return };
+    let mut canvas = Canvas::new(1024, 768);
+    let slot = render::Rect { x: 200., y: 520., w: 80., h: 80. };
+    canvas.hits.push(Hit { rect: slot, action: Action::SelectItem(2) });
+    app.world_mut().resource_mut::<Frame>().canvas = canvas;
+    let mut gesture = |to: f64| {
+        let world = app.world_mut();
+        world.resource_mut::<Client>().hud.selection_source = None;
+        let mut picked = Vec::new();
+        for (y, down) in [(550., true), (to, true), (to, false)] {
+            let world = app.world_mut();
+            world.query::<&mut Window>().single_mut(world).unwrap().set_physical_cursor_position(Some(DVec2::new(240., y)));
+            let mut mouse = world.resource_mut::<ButtonInput<MouseButton>>();
+            mouse.clear();
+            if down { mouse.press(MouseButton::Left) } else { mouse.release(MouseButton::Left) }
+            app.update();
+            picked.push(app.world().resource::<Client>().hud.selection_source.is_some());
+        }
+        picked
+    };
+    assert_eq!(gesture(560.), [false, false, true]);
+    assert_eq!(gesture(590.), [false; 3]);
+    let mut hud = app.world().resource::<Client>().hud.clone();
+    let bag = crate::inventory::Inventory { capacity: 200, ..Default::default() };
+    // Up to this point the pointer went down, which holds the list at its top.
+    assert!(!hud.advance_bag(&bag, 0.02, 768.));
+    hud.bag_drag.stop();
+    hud.glide_bag(1);
+    for _ in 0..400 {
+        hud.advance_bag(&bag, 0.02, 768.);
+    }
+    assert!((hud.bag_row - 1.).abs() < 0.01, "Next moves one row: {}", hud.bag_row);
+}
+
+/// The wheel and a swipe over the bag, through the systems of a running frame.
+#[test]
+fn the_wheel_and_a_swipe_glide_the_bag_between_rows() {
+    let Some(mut app) = app(Page::World) else { return };
+    app.insert_resource(crate::control::Held::default())
+        .add_systems(Update, crate::runtime::movement::move_players.after(input));
+    #[cfg(feature = "mod-menu")]
+    app.insert_resource(crate::mod_menu::ModMenu::load());
+    // Nobody answers there; the bag needs only the session.
+    let nobody = std::net::SocketAddr::from(([127, 0, 0, 1], 9));
+    let mut connection = crate::network::Connection::connect(nobody, "Bag", None, None).unwrap();
+    connection.session.inventory.capacity = 200;
+    app.world_mut().resource_mut::<Client>().connection = Some(connection);
+    let frame = |app: &mut App, y: f64, wheel: f32, down: bool| {
+        let world = app.world_mut();
+        world.resource_mut::<Time>().advance_by(std::time::Duration::from_millis(17));
+        let (window, mut state) = world.query::<(Entity, &mut Window)>().single_mut(world).unwrap();
+        state.set_physical_cursor_position(Some(DVec2::new(240., y)));
+        let mut mouse = world.resource_mut::<ButtonInput<MouseButton>>();
+        mouse.clear();
+        if down { mouse.press(MouseButton::Left) } else { mouse.release(MouseButton::Left) }
+        if wheel != 0. {
+            let unit = bevy::input::mouse::MouseScrollUnit::Line;
+            world.write_message(MouseWheel { unit, x: 0., y: wheel, window });
+        }
+        app.update();
+        app.world().resource::<Client>().hud.bag_row
+    };
+    // Rows are 80 pixels high in this window. The first frame is worth 8.5 pixels, all of it 100.
+    let first = frame(&mut app, 600., -1., false);
+    assert!((first - 8.5 / 80.).abs() < 0.001, "{first}");
+    let mut last = first;
+    for _ in 0..200 {
+        let row = frame(&mut app, 600., 0., false);
+        assert!(row >= last && row - last < 0.12, "{last} to {row}");
+        last = row;
+    }
+    assert!((last - 1.25).abs() < 0.01, "{last}");
+    frame(&mut app, 600., 0., true);
+    for i in 1..=8 {
+        frame(&mut app, 600. - 5. * f64::from(i), 0., true);
+    }
+    for _ in 0..200 {
+        last = frame(&mut app, 560., 0., false);
+    }
+    assert!((last - 2.).abs() < 0.01, "a swipe of 40 pixels glides 60: {last}");
+}

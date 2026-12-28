@@ -2,7 +2,8 @@
 
 A stdio MCP server that starts the installed 5.63 client with a Frida agent and drives its
 menus and player. How it works: [menus](../../docs/research/5.63-menu-ui.md),
-[player](../../docs/research/5.63-player-control.md). To compare it with the Rust client, use
+[player](../../docs/research/5.63-player-control.md),
+[inventory scrolling](../../docs/research/inventory-scroll-5.63.md) (`scroll.js`, called from scripts only). To compare it with the Rust client, use
 [parity-563](../parity-563/README.md).
 
 Run it with the environment in `tools/automation`:

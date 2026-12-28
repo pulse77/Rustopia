@@ -62,7 +62,7 @@ fn capture_world(stage: &Stage, width: u32, height: u32, path: &str) {
         session.items.as_ref().unwrap(),
         &session.avatars,
         &session.inventory,
-        client.inventory_page,
+        client.hud.bag_row as usize,
     );
     capture.write_png(Path::new(path)).expect("world capture");
 }

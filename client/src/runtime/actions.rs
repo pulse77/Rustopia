@@ -130,7 +130,7 @@ impl Client {
 
             // The world's HUD
             Action::SelectItem(item) => self.select_item(item, now),
-            Action::InventoryPage(rows) => self.scroll_inventory(rows),
+            Action::InventoryPage(rows) => self.hud.glide_bag(rows),
             Action::ToggleInventory | Action::ToggleConsole => self.hud.toggle_panel(action),
             Action::WrenchPlayer(id) => {
                 if let Some(session) = self.session_mut() {

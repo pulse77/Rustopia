@@ -2,7 +2,7 @@
 use super::controls::Controls;
 use crate::access_zoom::ZoomMemory;
 use crate::inventory;
-use crate::render::{Action, Page};
+use crate::render::{Action, Hit, Page};
 use crate::runtime::client::{Client, camera};
 use crate::world_view::WorldRenderer;
 use bevy::prelude::{KeyCode, MouseButton};
@@ -29,11 +29,37 @@ pub fn scroll_hud(client: &mut Client, controls: &mut Controls) -> bool {
     if covered || !client.hud.scroll_pointer(&session.inventory, rows, point, controls.clicked()) {
         return false;
     }
-    client.inventory_page = client.hud.inventory_page;
     client.dialog_pointer_blocked = true;
     client.dirty = true;
     controls.wheel.clear();
     true
+}
+
+/// Drags the bag's rows. They answer when let go, like the original's InventoryComponent::OnTouchEnd
+/// (5.43 140bd98a0), and not after a swipe. Returns the item that was tapped.
+pub fn drag_bag(client: &mut Client, controls: &Controls, hit: Option<Hit>) -> Option<Hit> {
+    let item = hit.filter(|hit| matches!(hit.action, Action::SelectItem(_)));
+    let over = has_input(client, controls)
+        && client.hud.panel_drag.is_none()
+        && controls.hud_pointer().is_some_and(|point| client.hud.over_bag(point))
+        && (hit.is_none() || item.is_some());
+    let y = controls.pointer().map(|[_, y]| y);
+    if let Some(y) = y.filter(|_| controls.clicked() && over) {
+        client.hud.bag_drag.press(y);
+        // A swipe may leave the panel; the world gets nothing of it.
+        client.dialog_pointer_blocked = true;
+    }
+    if !client.hud.bag_drag.held() {
+        return None;
+    }
+    if let Some(y) = y {
+        client.hud.bag_drag.moved(y);
+    }
+    if controls.held() {
+        return None;
+    }
+    let tap = client.hud.bag_drag.release();
+    item.filter(|_| tap && over && controls.mouse.just_released(MouseButton::Left))
 }
 
 /// Tells the session and the HUD what they need each frame.
@@ -64,7 +90,7 @@ pub fn swap_fist(client: &mut Client, controls: &Controls) {
 
 /// The wheel scrolls the list under the pointer, or zooms.
 pub fn wheel(client: &mut Client, controls: &mut Controls) {
-    let (now, width, pointer) = (controls.now(), controls.window.width(), controls.hud_pointer());
+    let (width, pointer) = (controls.window.width(), controls.hud_pointer());
     let history = has_input(client, controls)
         && client.hud.panel_drag.is_none()
         && pointer.is_some_and(|[x, y]| x < HISTORY_WIDTH && y < client.hud.console_bottom());
@@ -76,7 +102,7 @@ pub fn wheel(client: &mut Client, controls: &mut Controls) {
         if history {
             client.hud.scroll_history(client.console.rows.len(), if event.y > 0. { 1 } else { -1 });
         } else if bag {
-            client.action(Action::InventoryPage(if event.y < 0. { 1 } else { -1 }), now);
+            client.hud.bag_drag.wheel(event.y);
         } else if let Some(connection) = &mut client.connection {
             let session = &mut connection.session;
             session.camera_viewport(width, true);

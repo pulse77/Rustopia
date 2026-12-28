@@ -32,11 +32,10 @@ impl Client {
         hud.selected(id, session.items.as_deref());
     }
 
-    pub fn scroll_inventory(&mut self, rows: i32) {
+    /// Moves the gliding bag by one frame.
+    pub fn advance_bag(&mut self, dt: f32, window_height: f32) {
         let Some(connection) = &self.connection else { return };
-        let limit = self.hud.last_inventory_row(&connection.session.inventory);
-        self.inventory_page = self.inventory_page.min(limit).saturating_add_signed(rows as isize).min(limit);
-        self.hud.inventory_page = self.inventory_page;
+        self.dirty |= self.hud.advance_bag(&connection.session.inventory, dt, window_height);
     }
 
     /// Offers the held item, or shows the name of the partner's.

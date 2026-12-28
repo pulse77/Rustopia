@@ -334,6 +334,10 @@ impl Drag {
             self.velocity += Self::WHEEL.copysign(steps);
         }
     }
+    /// Glides over `pixels` and stops there; positive is up, as with the wheel.
+    pub fn glide(&mut self, pixels: f32) {
+        self.velocity += pixels * Self::FRICTION;
+    }
     /// Stops at once, for a page that was replaced or closed.
     pub fn stop(&mut self) {
         *self = Self::default();

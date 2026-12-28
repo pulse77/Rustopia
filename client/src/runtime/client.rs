@@ -101,7 +101,6 @@ pub(super) struct Client {
     pub console: crate::text_wrap::ConsoleRows,
     pub world_renderer: WorldRenderer,
     pub scene_revision: u64,
-    pub inventory_page: usize,
     /// The Options page is open over the world.
     pub world_options: bool,
     /// The zoom last chosen by hand.
@@ -188,7 +187,6 @@ impl Client {
             console: Default::default(),
             world_renderer: Default::default(),
             scene_revision: u64::MAX,
-            inventory_page: 0,
             world_options: false,
             zoom_save: source.float("zoomSave", 0.),
             punch_since: None,

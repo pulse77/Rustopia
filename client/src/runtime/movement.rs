@@ -31,6 +31,7 @@ pub(super) fn move_players(
     if let Some(sound) = client.advance_shop(now, dt, size) {
         sounds.play(client, sound.file(), 1.);
     }
+    client.advance_bag(dt, size[1]);
     if client.parity.running() {
         let scene = client.script_scene();
         client.parity.check_scene(scene);

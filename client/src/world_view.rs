@@ -2082,7 +2082,7 @@ impl WorldRenderer {
         inventory_page: usize,
     ) {
         let hud = crate::world_hud::Hud {
-            inventory_page,
+            bag_row: inventory_page as f32,
             ..Default::default()
         };
         self.draw_with_hud(c, res, world, db, players, inventory, &hud, &[]);

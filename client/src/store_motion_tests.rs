@@ -141,3 +141,35 @@ fn scrolling_stays_on_the_page() {
     drag.update(&mut scroll, -10., 0.02);
     assert_eq!(scroll, 0.);
 }
+
+/// docs/evidence/inventory-scroll: the bag of the running 5.63 game, with real wheel and pointer
+/// messages. A message acts on the update after the one it was sent in.
+#[test]
+fn drag_moves_like_the_recorded_5_63_inventory() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/evidence/inventory-scroll/native-5.63.json");
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let number = |v: &serde_json::Value| v.as_f64().unwrap() as f32;
+    let info = &file["info"];
+    let limit = -number(&info["bounds"][1]);
+    let top = number(&info["pos"][1]);
+    let inside = top..top + number(&info["size"][1]);
+    for (name, run) in file["runs"].as_object().unwrap() {
+        let rows = run["rows"].as_array().unwrap();
+        let (mut drag, mut scroll) = (Drag::default(), -number(&rows[0][1]));
+        for (i, row) in rows.iter().enumerate().skip(1) {
+            for event in run["events"].as_array().unwrap().iter().filter(|e| e[0].as_u64() == Some(i as u64 - 1)) {
+                let y = number(&event[3]);
+                match event[1].as_str().unwrap() {
+                    "wheel" => drag.wheel(y),
+                    "press" => drag.press(y),
+                    "release" => _ = drag.release(),
+                    // The original drops moves outside the panel.
+                    _ if inside.contains(&y) => _ = drag.moved(y),
+                    _ => {}
+                }
+            }
+            drag.update(&mut scroll, limit, number(&row[0]) / 50.);
+            assert!((scroll + number(&row[1])).abs() < 0.05, "{name} update {i}: {scroll} native {}", row[1]);
+        }
+    }
+}

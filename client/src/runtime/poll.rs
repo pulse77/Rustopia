@@ -252,8 +252,8 @@ impl Client {
             self.hud.inventory_open = true;
             self.hud.inventory_y = 452.;
             self.hud.selection_source = None;
-            self.hud.inventory_page = 0;
-            self.inventory_page = 0;
+            self.hud.bag_row = 0.;
+            self.hud.bag_drag.stop();
         } else if !session.trading() {
             self.hud.inventory_open = false;
         }
@@ -307,7 +307,6 @@ impl Client {
         self.scene_revision = session.scene_revision;
         if entering {
             self.world_renderer.forget_world();
-            self.inventory_page = 0;
             self.hud = Default::default();
             self.page = Page::World;
             self.message = None;

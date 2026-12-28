@@ -64,7 +64,9 @@ pub fn item_choice(client: &mut Client, controls: &mut Controls) -> bool {
         return true;
     }
     let now = controls.now();
-    let clicked = controls.hover().filter(|_| controls.clicked());
+    let hit = controls.hit();
+    let tapped = super::world::drag_bag(client, controls, hit).map(|hit| hit.action);
+    let clicked = hit.map(|hit| hit.action).filter(|_| controls.clicked() && !client.hud.bag_drag.held()).or(tapped);
     if controls.escape() || clicked == Some(Action::ToggleInventory) {
         if let Some(session) = client.session_mut() {
             session.close_dialog(false);
@@ -77,7 +79,7 @@ pub fn item_choice(client: &mut Client, controls: &mut Controls) -> bool {
         client.action(action, now);
     }
     for event in controls.wheel.read().filter(|event| event.y != 0.) {
-        client.action(Action::InventoryPage(if event.y < 0. { 1 } else { -1 }), now);
+        client.hud.bag_drag.wheel(event.y);
     }
     client.dialog_pointer_blocked |= controls.clicked();
     client.dirty = true;

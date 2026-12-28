@@ -4,6 +4,7 @@ use crate::{
     inventory::Inventory,
     items::ItemDatabase,
     render::{Action, Canvas, Hit, Rect, Resources, WHITE},
+    store_motion::Drag,
 };
 use std::collections::HashMap;
 
@@ -24,7 +25,11 @@ pub struct Hud {
     pub menu_open: bool,
     pub chat_open: bool,
     pub chat_text: String,
-    pub inventory_page: usize,
+    /// The bag's row at the top of the panel. It scrolls by pixels, so this is rarely whole.
+    pub bag_row: f32,
+    pub bag_drag: Drag,
+    /// A row's height in window pixels, as of the last frame.
+    pub(crate) row_pixels: f32,
     pub history_offset: usize,
     pub(crate) scroll_drag: Option<(bool, f32)>,
     pub quick: [Option<u16>; 4],
@@ -86,7 +91,9 @@ impl Default for Hud {
             menu_open: false,
             chat_open: false,
             chat_text: String::new(),
-            inventory_page: 0,
+            bag_row: 0.,
+            bag_drag: Drag::default(),
+            row_pixels: 80.,
             history_offset: 0,
             scroll_drag: None,
             quick: [Some(18), None, None, None],
@@ -105,17 +112,17 @@ impl Default for Hud {
 struct ScrollBar {
     track: Rect,
     thumb: Rect,
-    limit: usize,
+    limit: f32,
 }
 
 impl ScrollBar {
-    fn new(track: Rect, rows: usize, visible: usize, first: usize) -> Option<Self> {
-        let limit = rows.saturating_sub(visible);
-        if limit == 0 || visible == 0 || track.h < 32. {
+    fn new(track: Rect, rows: f32, visible: f32, first: f32) -> Option<Self> {
+        let limit = rows - visible;
+        if limit <= 0. || visible <= 0. || track.h < 32. {
             return None;
         }
-        let h = (track.h * visible as f32 / rows as f32).max(24.);
-        let y = track.y + (track.h - h) * first.min(limit) as f32 / limit as f32;
+        let h = (track.h * visible / rows).max(24.);
+        let y = track.y + (track.h - h) * first.min(limit) / limit;
         Some(Self { track, thumb: Rect { y, h, ..track }, limit })
     }
 
@@ -125,9 +132,9 @@ impl ScrollBar {
         }
     }
 
-    fn index(self, y: f32, grab: f32) -> usize {
+    fn position(self, y: f32, grab: f32) -> f32 {
         let fraction = (y - self.track.y - grab) / (self.track.h - self.thumb.h);
-        (fraction.clamp(0., 1.) * self.limit as f32).round() as usize
+        fraction.clamp(0., 1.) * self.limit
     }
 }
 
@@ -142,18 +149,18 @@ impl Hud {
         let first = rows.saturating_sub(visible).saturating_sub(self.history_offset);
         ScrollBar::new(Rect {
             x: 1371., y: 14., w: 24., h: visible as f32 * 38.,
-        }, rows, visible, first)
+        }, rows as f32, visible as f32, first as f32)
     }
 
     fn bag_bar(&self, bag: &Inventory) -> Option<ScrollBar> {
         if !self.inventory_open || self.menu_open {
             return None;
         }
-        let rows = (bag.capacity as usize).max(bag.stacks.len()).div_ceil(INV_COLUMNS);
+        let rows = bag_rows(bag) as f32;
         let y = self.inventory_y + 210.;
         ScrollBar::new(Rect {
             x: INV_GRID_X + INV_GRID_W - 32., y, w: 26., h: (1142. - y).min(480.),
-        }, rows, rows - self.last_inventory_row(bag), self.inventory_page)
+        }, rows, rows - self.last_bag_row(bag), self.bag_row)
     }
 
     pub fn history_changed(&mut self, rows: usize, added: usize) {
@@ -176,11 +183,12 @@ impl Hud {
                 self.scroll_drag = Some((history, grab));
             }
             if let Some((active, grab)) = self.scroll_drag && active == history {
-                let first = bar.index(y, grab);
+                let first = bar.position(y, grab);
                 if history {
-                    self.history_offset = bar.limit - first;
+                    self.history_offset = (bar.limit - first).round() as usize;
                 } else {
-                    self.inventory_page = first;
+                    self.bag_row = first;
+                    self.bag_drag.stop();
                 }
                 return true;
             }
@@ -236,14 +244,33 @@ impl Hud {
             _ => {}
         }
     }
-    pub fn last_inventory_row(&self, inventory: &Inventory) -> usize {
-        let rows = (inventory.capacity as usize)
-            .max(inventory.stacks.len())
-            .div_ceil(INV_COLUMNS);
-        let visible = ((1152. - self.inventory_y - 210.) / 120.)
-            .floor()
-            .clamp(1., 4.) as usize;
-        rows.saturating_sub(visible)
+    /// The furthest the bag scrolls, in rows: its content less what the panel shows, like the
+    /// original's scroll bounds.
+    pub fn last_bag_row(&self, inventory: &Inventory) -> f32 {
+        let rows = bag_rows(inventory) as f32;
+        let visible = (1152. - self.inventory_y - BAG_TOP) / BAG_ROW;
+        (rows - visible).clamp(0., (rows - 1.).max(0.))
+    }
+    /// Where the bag's rows show, in layout units.
+    fn bag_window(&self) -> Rect {
+        let y = self.inventory_y + 196.;
+        Rect { x: INV_GRID_X + 10., y, w: INV_GRID_W - 20., h: (1142. - y).max(0.) }
+    }
+    pub fn over_bag(&self, [x, y]: [f32; 2]) -> bool {
+        self.inventory_open && !self.menu_open && self.bag_window().contains(x, y)
+    }
+    /// Glides the bag by whole rows; positive is down.
+    pub fn glide_bag(&mut self, rows: i32) {
+        self.bag_drag.glide(-rows as f32 * self.row_pixels);
+    }
+    /// One frame of the bag's scrolling. True when it moved.
+    pub fn advance_bag(&mut self, inventory: &Inventory, seconds: f32, window_height: f32) -> bool {
+        self.row_pixels = (BAG_ROW * window_height / 1152.).max(1.);
+        let limit = self.last_bag_row(inventory) * self.row_pixels;
+        let mut pixels = self.bag_row * self.row_pixels;
+        let moved = self.bag_drag.update(&mut pixels, limit, seconds);
+        self.bag_row = pixels / self.row_pixels;
+        moved
     }
     /// The four quick slots in pixels.
     pub fn quick_rects(&self, view: [f32; 2]) -> [Rect; 4] {
@@ -422,6 +449,12 @@ fn selection_base_name(item: &crate::items::ItemInfo) -> String {
 // (InventoryMenu_Tab) is not drawn. Vertical layout (inventorySize.y 476.8, totalHeight
 // 576.8) still follows the 2.994 measurements.
 const INV_COLUMNS: usize = 9;
+/// The first row's distance from the panel's top, and the distance between rows.
+const BAG_TOP: f32 = 210.;
+const BAG_ROW: f32 = 120.;
+fn bag_rows(bag: &Inventory) -> usize {
+    (bag.capacity as usize).max(bag.stacks.len()).div_ceil(INV_COLUMNS)
+}
 const INV_GRID_X: f32 = 841. * 1.5 - INV_GRID_W;
 const INV_GRID_W: f32 = 756. * 1.5;
 const INV_MENU_X: f32 = 841. * 1.5;
@@ -964,10 +997,18 @@ pub fn draw(
             )
             .collect::<Vec<_>>();
         let capacity = (inventory.capacity as usize).max(ids.len()).min(65536);
-        let pages = hud.last_inventory_row(inventory) + 1;
-        let page = hud.inventory_page.min(pages - 1);
-        for i in 0..capacity.saturating_sub(page * INV_COLUMNS).min(INV_COLUMNS * 4) {
-            let id = ids.get(page * INV_COLUMNS + i).copied();
+        let last_row = hud.last_bag_row(inventory);
+        let first = hud.bag_row.min(last_row);
+        // Rows slide under the panel's edges, and only what shows of a slot can be touched.
+        let window = rect(v, { let w = hud.bag_window(); [w.x, w.y, w.w, w.h] });
+        c.clip = Some(window);
+        let hits = c.hits.len();
+        for i in first as usize * INV_COLUMNS..capacity {
+            let top = 662. + BAG_ROW * ((i / INV_COLUMNS) as f32 - first);
+            if top + hud.inventory_y - 452. >= 1152. {
+                break;
+            }
+            let id = ids.get(i).copied();
             slot(
                 c,
                 res,
@@ -977,13 +1018,23 @@ pub fn draw(
                 id,
                 inv_rect([
                     INV_GRID_X + 14. + 120. * (i % INV_COLUMNS) as f32,
-                    662. + 120. * (i / INV_COLUMNS) as f32,
+                    top,
                     120.,
                     120.,
                 ]),
                 false,
             );
         }
+        c.clip = None;
+        for hit in &mut c.hits[hits..] {
+            let (top, bottom) = (hit.rect.y.max(window.y), (hit.rect.y + hit.rect.h).min(window.y + window.h));
+            (hit.rect.y, hit.rect.h) = (top, bottom - top);
+        }
+        let mut n = 0;
+        c.hits.retain(|hit| {
+            n += 1;
+            n <= hits || hit.rect.h > 0.
+        });
         panel(
             c,
             res,
@@ -1045,12 +1096,12 @@ pub fn draw(
         if let Some(bar) = hud.bag_bar(inventory) {
             bar.draw(c, v);
         }
-        if !lowered && page > 0 {
+        if !lowered && first > 0.01 {
             let r = inv_rect([528., 457., 90., 28.]);
             centered(c, res, "Prev", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(-1));
         }
-        if !lowered && page + 1 < pages {
+        if !lowered && first + 0.01 < last_row {
             let r = inv_rect([885., 457., 120., 28.]);
             centered(c, res, "Next", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(1));
@@ -1243,9 +1294,9 @@ mod tests {
         bag.capacity = 100;
         // The bag track sits 32 left of the 5.63 grid edge; 100 slots in 9 columns.
         assert!(hud.scroll_pointer(&bag, 25, [1240., 1140.], true));
-        assert_eq!(hud.inventory_page, 8);
+        assert!((hud.bag_row - (12. - 490. / 120.)).abs() < 1e-3);
         assert!(hud.scroll_pointer(&bag, 25, [0., 0.], false));
-        assert_eq!(hud.inventory_page, 0);
+        assert_eq!(hud.bag_row, 0.);
         hud.stop_scroll();
         assert!(!hud.scroll_pointer(&bag, 25, [1240., 900.], false));
     }
@@ -1547,11 +1598,14 @@ mod tests {
         let mut bag = Inventory::default();
         // 9 columns (5.63 GetGUIItemsPerRow at 1024x768): 101 slots are 12 rows.
         bag.capacity = 101;
-        assert_eq!(hud.last_inventory_row(&bag), 8);
+        // The last row ends 10 above the bottom.
+        assert_eq!(hud.last_bag_row(&bag), 12. - 490. / 120.);
         hud.inventory_y = 800.;
-        assert_eq!(hud.last_inventory_row(&bag), 11);
+        assert_eq!(hud.last_bag_row(&bag), 12. - 142. / 120.);
+        hud.inventory_y = 1120.;
+        assert_eq!(hud.last_bag_row(&bag), 11.);
         bag.capacity = 9;
-        assert_eq!(hud.last_inventory_row(&bag), 0);
+        assert_eq!(hud.last_bag_row(&bag), 0.);
     }
     #[test]
     fn available_original_hud_art_and_modal_hit_capture() {
@@ -1629,7 +1683,7 @@ mod tests {
         preview.write_png(&output.join("scroll-latest.png")).unwrap();
         let mut older = hud.clone();
         older.scroll_history(history.len(), 10);
-        older.inventory_page = 3;
+        older.bag_row = 3.4;
         renderer.draw_with_hud(
             &mut preview, &res, &world, &db, &players, &bag, &older, &history,
         );
@@ -1781,8 +1835,8 @@ mod tests {
         // Dump globals: menuRectSize 116 x 356.4, menuButtonSize 80 x 38.4.
         assert_eq!(INV_MENU_W, 174.);
         assert!((INV_MENU_PAD * 2. + INV_MENU_BUTTON[1] + 5. * INV_MENU_STEP - 356.4 * 1.5).abs() < 0.01);
-        // 50 slots in 9 columns are 6 rows; four are visible at the default height.
+        // 50 slots in 9 columns are 6 rows; four and the bottom margin show at the default height.
         let bag = Inventory { capacity: 50, ..Default::default() };
-        assert_eq!(Hud::default().last_inventory_row(&bag), 2);
+        assert_eq!(Hud::default().last_bag_row(&bag), 6. - 490. / 120.);
     }
 }
