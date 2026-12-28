@@ -268,13 +268,13 @@ inline void import(ENetPeer* peer,const std::string& name,bool holiday) {
 
 // ---- extra stats: AchievementManager::GetExtraStat, SetExtraStat ----
 // The ones this server keeps in fields of their own are mapped to them.
-inline uint32_t stat(const Session& s,unsigned id) {
+inline uint32_t get_stat(const Session& s,unsigned id) {
     const auto& p=s.progress;
     if(id==0x8a) return p.daily_bits;
     if(id==0x86) return p.awesomeness;
     if(id>=0x87 && id<=0x89) return p.goals[id-0x87];
     if(id==0x82) return p.hair;
-    return seasonal::stat(s,uint16_t(id));
+    return seasonal::get_stat(s,uint16_t(id));
 }
 inline void set_stat(Session& s,unsigned id,uint32_t value) {
     auto& p=s.progress;
@@ -579,7 +579,7 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     if(cmd=="/whatsmyid") { say(peer," >> , Your Id is "+std::to_string(s.user_id())); return true; }
     if(cmd=="/showachievestats") {
         const auto id=unsigned(std::clamp(number(args,0),0ll,65535ll));
-        say(peer,std::to_string(id)+" value : "+std::to_string(stat(s,id)));
+        say(peer,std::to_string(id)+" value : "+std::to_string(get_stat(s,id)));
         return true;
     }
     if(cmd=="/setachieve") {
@@ -724,7 +724,7 @@ inline void self_test() {
 
     // stats, bits, pineapples
     run("/setachieve 117 5","Value Set"); run("/showachievestats 117","117 value : 5");
-    run("/resetpine","Unpineappled!"); expect(!stat(s,0x75),"pineapples forgotten");
+    run("/resetpine","Unpineappled!"); expect(!get_stat(s,0x75),"pineapples forgotten");
     const auto eaten=pineapples::total; pineapples::total=100;
     run("/cheatpine 50","adjusted by 50"); expect(pineapples::total==150,"pineapple count");
     run("/cheatpine -500","adjusted by -500"); expect(!pineapples::total,"never below zero");

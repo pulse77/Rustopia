@@ -1,10 +1,9 @@
-#define WIN32_LEAN_AND_MEAN
-#include <winsock2.h>
-#include <windows.h>
+#include "platform.hpp"
 #include <enet/enet.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <climits>
 #include <cmath>
 #include <cctype>
 #include <filesystem>
@@ -31,22 +30,13 @@ static std::atomic<bool> running{true};
 static std::mutex log_mutex;
 static std::ofstream log_file;
 
-static BOOL WINAPI stop_handler(DWORD event) {
-    if (event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT || event == CTRL_CLOSE_EVENT) {
-        running = false;
-        return TRUE;
-    }
-    return FALSE;
-}
-
 static void log(const std::string& message) {
-    SYSTEMTIME t;
-    GetLocalTime(&t);
+    const auto [t,ms]=platform::now(false);
     std::ostringstream out;
-    out << std::setfill('0') << std::setw(4) << t.wYear << '-' << std::setw(2) << t.wMonth
-        << '-' << std::setw(2) << t.wDay << ' ' << std::setw(2) << t.wHour << ':'
-        << std::setw(2) << t.wMinute << ':' << std::setw(2) << t.wSecond << '.'
-        << std::setw(3) << t.wMilliseconds << " " << message;
+    out << std::setfill('0') << std::setw(4) << t.tm_year+1900 << '-' << std::setw(2) << t.tm_mon+1
+        << '-' << std::setw(2) << t.tm_mday << ' ' << std::setw(2) << t.tm_hour << ':'
+        << std::setw(2) << t.tm_min << ':' << std::setw(2) << t.tm_sec << '.'
+        << std::setw(3) << ms << " " << message;
     std::lock_guard<std::mutex> lock(log_mutex);
     std::cout << out.str() << std::endl;
     if (log_file) { log_file << out.str() << '\n'; log_file.flush(); }
@@ -188,30 +178,25 @@ static bool asset_body(const Options& options,const std::string& path,std::strin
 }
 
 // Capture byte counts only. HTTP authentication bodies and cookies stay private.
-static void http_loop(SOCKET listener, const Options options) {
+static void http_loop(platform::Socket listener, const Options options) {
     uint64_t request_id = 0;
     while (running && traffic::capture.ok()) {
-        fd_set readable;
-        FD_ZERO(&readable); FD_SET(listener, &readable);
-        timeval wait{0, 200000};
-        const int ready = select(0, &readable, nullptr, nullptr, &wait);
-        if (ready == SOCKET_ERROR) { log("HTTP select error=" + std::to_string(WSAGetLastError())); running = false; break; }
+        const int ready = platform::wait_readable(listener, 200);
+        if (ready < 0) { log("HTTP select error=" + std::to_string(platform::socket_error())); running = false; break; }
         if (!ready) continue;
-        sockaddr_in remote{}; int remote_size = sizeof(remote);
-        SOCKET client = accept(listener, reinterpret_cast<sockaddr*>(&remote), &remote_size);
-        if (client == INVALID_SOCKET) continue;
+        sockaddr_in remote{}; platform::SocketLength remote_size = sizeof(remote);
+        platform::Socket client = accept(listener, reinterpret_cast<sockaddr*>(&remote), &remote_size);
+        if (client == platform::no_socket) continue;
         const auto id = ++request_id;
         const std::string http_context = "\"request_id\":" + std::to_string(id)
             + ",\"endpoint\":" + traffic::quote(std::string(inet_ntoa(remote.sin_addr))+":"+std::to_string(ntohs(remote.sin_port)));
-        DWORD timeout = 2000;
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
-        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+        platform::time_out(client, 2000);
         std::string request;
         char buffer[1024];
         size_t expected = 0;
         bool request_complete = false;
         while (request.size() < 1024*1024) {
-            int count = recv(client, buffer, sizeof(buffer), 0);
+            const auto count = recv(client, buffer, sizeof(buffer), 0);
             if (count <= 0) break;
             request.append(buffer, count);
             const auto headers_end = request.find("\r\n\r\n");
@@ -237,7 +222,7 @@ static void http_loop(SOCKET listener, const Options options) {
             if (expected > 1024*1024) break;
             if (request.size() >= expected) { request_complete = true; break; }
         }
-        if(!request_complete) { closesocket(client); continue; }
+        if(!request_complete) { platform::close_socket(client); continue; }
         traffic::capture.event("http_request", http_context + ",\"size\":" + std::to_string(request.size()));
         std::istringstream first(request.substr(0, request.find("\r\n")));
         std::string method, target;
@@ -268,29 +253,28 @@ static void http_loop(SOCKET listener, const Options options) {
             + std::to_string(body.size()) + "\r\n\r\n" + body;
         size_t offset = 0;
         while (offset < response.size()) {
-            int count = send(client, response.data() + offset, static_cast<int>(response.size() - offset), 0);
+            const auto count = send(client, response.data() + offset, static_cast<int>(response.size() - offset), 0);
             if (count <= 0) break;
             offset += count;
         }
         traffic::capture.event("http_tx", http_context + ",\"size\":" + std::to_string(response.size())
             + ",\"socket_bytes_sent\":" + std::to_string(offset));
-        shutdown(client, SD_SEND);
-        closesocket(client);
+        platform::end_sending(client);
+        platform::close_socket(client);
     }
-    closesocket(listener);
+    platform::close_socket(listener);
 }
 
-static SOCKET start_http(int port) {
-    SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (listener == INVALID_SOCKET) return INVALID_SOCKET;
-    BOOL exclusive = TRUE;
-    setsockopt(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&exclusive), sizeof(exclusive));
+static platform::Socket start_http(int port) {
+    platform::Socket listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (listener == platform::no_socket) return platform::no_socket;
+    platform::own_port(listener);
     sockaddr_in address{};
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    address.sin_port = htons(static_cast<u_short>(port));
+    address.sin_port = htons(static_cast<uint16_t>(port));
     if (bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 || listen(listener, 8) != 0) {
-        int error = WSAGetLastError(); closesocket(listener); WSASetLastError(error); return INVALID_SOCKET;
+        const int error = platform::socket_error(); platform::close_socket(listener); platform::set_socket_error(error); return platform::no_socket;
     }
     return listener;
 }
@@ -341,8 +325,7 @@ int main(int argc, char** argv) {
                 if (arg == "--port") options.port = port; else options.http_port = port;
             } else throw std::runtime_error("Unknown or incomplete argument: " + arg);
         }
-        if(const auto* local=std::getenv("LOCALAPPDATA")) {
-            auto base=std::filesystem::path(local);
+        if(const auto base=platform::app_data(); !base.empty()) {
             if(options.items_path.empty()) options.items_path=(base/"Growtopia/cache/items.dat").string();
             if(options.assets_path.empty() && std::filesystem::is_directory(base/"Growtopia/game"))
                 options.assets_path=(base/"Growtopia").string();
@@ -396,13 +379,11 @@ int main(int argc, char** argv) {
     } catch(const std::exception& e) { std::cerr<<"Startup failed: "<<e.what()<<"\n"; return 1; }
     std::filesystem::path capture_session;
     if (!options.capture_dir.empty()) {
-        wchar_t path[32768] = {};
-        GetModuleFileNameW(nullptr, path, 32768);
         try {
             const auto root = std::filesystem::path(options.capture_dir);
             std::filesystem::create_directories(root);
             auto stamp = traffic::timestamp(); std::replace(stamp.begin(), stamp.end(), ':', '-');
-            const auto name = "session-"+stamp+"-pid"+std::to_string(GetCurrentProcessId());
+            const auto name = "session-"+stamp+"-pid"+std::to_string(platform::process_id());
             for (unsigned suffix = 0; ; ++suffix) {
                 capture_session = std::filesystem::absolute(root/(name+(suffix ? "-"+std::to_string(suffix) : "")));
                 if (std::filesystem::create_directory(capture_session)) break;
@@ -411,8 +392,8 @@ int main(int argc, char** argv) {
             log_file.open(capture_session/"server.log", std::ios::out);
             if (!log_file) throw std::runtime_error("Cannot open session diagnostic log");
         } catch (const std::exception& e) { std::cerr << "Capture startup failed: " << e.what() << '\n'; return 1; }
-        traffic::capture.event("session_start", "\"schema_version\":1,\"pid\":"+std::to_string(GetCurrentProcessId())
-            + ",\"executable\":"+traffic::quote(std::filesystem::path(path).string())
+        traffic::capture.event("session_start", "\"schema_version\":1,\"pid\":"+std::to_string(platform::process_id())
+            + ",\"executable\":"+traffic::quote(platform::executable().string())
             + ",\"port\":"+std::to_string(options.port)+",\"http_port\":"+std::to_string(options.http_port)
             + ",\"crc\":"+(options.crc ? "true" : "false")+",\"compression\":"+(options.compression ? "true" : "false")
             + ",\"items_source\":"+traffic::quote(options.items_path)+",\"items_source_version\":"+std::to_string(items.version)
@@ -425,7 +406,7 @@ int main(int argc, char** argv) {
         log("CAPTURE stop gracefully by creating " + (capture_session/"stop-request").string());
     }
     if (enet_initialize() != 0) { log("ENet initialization failed"); return 1; }
-    SetConsoleCtrlHandler(stop_handler, TRUE);
+    platform::stop_on_signal(running);
     ENetAddress address{};
     enet_address_set_host(&address, "127.0.0.1");
     address.port = static_cast<enet_uint16>(options.port);
@@ -440,9 +421,9 @@ int main(int argc, char** argv) {
         + " compression=" + (options.compression ? "on" : "off"));
     std::thread http;
     if (options.http_port != 0) {
-        SOCKET listener = start_http(options.http_port);
-        if (listener == INVALID_SOCKET) {
-            log("HTTP bind failed, Winsock error=" + std::to_string(WSAGetLastError())
+        platform::Socket listener = start_http(options.http_port);
+        if (listener == platform::no_socket) {
+            log("HTTP bind failed, socket error=" + std::to_string(platform::socket_error())
                 + ". Free TCP port or use --http-port 0 if discovery is served elsewhere.");
             enet_host_destroy(host); enet_deinitialize(); return 1;
         }

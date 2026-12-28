@@ -13,13 +13,18 @@ const SMALL: f32 = 13.;
 /// Everything the overlays may draw besides the world itself.
 pub struct Marks<'a> {
     pub route: &'a [[f32; 2]],
-    pub walk: &'a [[i32; 2]],
+    /// Where the avatar will be after each update of its walk.
+    pub walk: &'a [[f32; 2]],
     pub target: Option<[i32; 2]>,
     pub corrections: &'a [crate::network::diagnostics::Correction],
     pub found: &'a [[i32; 2]],
     pub area: Option<[i32; 4]>,
     pub ghost: Option<([f32; 2], f32)>,
     pub waypoints: &'a [super::settings::Waypoint],
+    /// The drops a click would grab.
+    pub grab: Option<super::grab::Hover>,
+    /// The door a click would hop to, or the place for a new one.
+    pub hop: Option<super::hop::Hover>,
 }
 
 pub fn line(c: &mut Canvas, a: [f32; 2], b: [f32; 2], color: [u8; 4], width: f32) {
@@ -38,7 +43,7 @@ fn label(c: &mut Canvas, res: &Resources, text: &str, at: [f32; 2], color: [u8; 
     c.label(res, text, at[0], at[1], SMALL, color, true);
 }
 
-fn tile_rect(camera: &Camera, x: i32, y: i32) -> Rect {
+pub(super) fn tile_rect(camera: &Camera, x: i32, y: i32) -> Rect {
     let a = camera.project([x as f32 * 32., y as f32 * 32.]);
     let b = camera.project([x as f32 * 32. + 32., y as f32 * 32. + 32.]);
     Rect { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }
@@ -50,6 +55,63 @@ fn visible_tiles(world: &World, camera: &Camera, size: [f32; 2]) -> (i32, i32, i
     let x1 = (((camera.origin[0] + size[0] / camera.zoom) / 32.).ceil() as i32).min(world.width as i32);
     let y1 = (((camera.origin[1] + size[1] / camera.zoom) / 32.).ceil() as i32).min(world.height as i32);
     (x0, y0, x1, y1)
+}
+
+/// A pulsing border around the drops a click would grab, in the colour of what would happen.
+fn grab(
+    c: &mut Canvas,
+    res: &Resources,
+    world: &World,
+    items: &ItemDatabase,
+    camera: &Camera,
+    now: Duration,
+    hover: super::grab::Hover,
+) {
+    use super::grab::Outlook;
+    let (color, note) = match hover.outlook {
+        Outlook::Planning => (TEXT, "planning..."),
+        Outlook::Returns => (ON, "click to grab"),
+        Outlook::Stays => (WARN, "click to grab, no way back"),
+        Outlook::NoRoute => (BAD, "no route"),
+        Outlook::Refused => (BAD, "cannot pick up"),
+    };
+    let pulse = (now.as_secs_f32() * 6.).sin() * 0.5 + 0.5;
+    let mut below: Option<[f32; 2]> = None;
+    let mut names = Vec::new();
+    for object in world.objects.iter().filter(|o| o.picked_at.is_none() && o.tile() == hover.tile) {
+        let a = camera.project([object.x, object.y]);
+        let b = camera.project([object.x + 16., object.y + 16.]);
+        for (gap, alpha) in [(2., 255.), (4. + pulse * 2., 150.), (6. + pulse * 4., 70.)] {
+            let r = Rect { x: a[0] - gap, y: a[1] - gap, w: b[0] - a[0] + gap * 2., h: b[1] - a[1] + gap * 2. };
+            c.outline(r, [color[0], color[1], color[2], alpha as u8], 2.);
+        }
+        names.push(format!("{} x{}", item_name(items, object.item), object.amount));
+        let at = below.get_or_insert([a[0], b[1]]);
+        *at = [at[0].min(a[0]), at[1].max(b[1])];
+    }
+    if let Some([x, y]) = below {
+        names.push(note.into());
+        for (i, text) in names.iter().enumerate() {
+            label(c, res, text, [x, y + 12. + i as f32 * 14.], color);
+        }
+    }
+}
+
+/// A pulsing border around the door a click would hop to, or the tile it would place one in.
+fn hop(c: &mut Canvas, res: &Resources, items: &ItemDatabase, camera: &Camera, now: Duration, hover: super::hop::Hover) {
+    use super::hop::Outlook;
+    let (color, note) = match hover.outlook {
+        Outlook::Hop => (ON, "click to hop".into()),
+        Outlook::Place(door) => (ACCENT, format!("click to place {} and hop", item_name(items, door))),
+        Outlook::Refused(reason) => (BAD, reason.into()),
+    };
+    let r = tile_rect(camera, hover.tile[0], hover.tile[1]);
+    let pulse = (now.as_secs_f32() * 6.).sin() * 0.5 + 0.5;
+    for (gap, alpha) in [(0., 255.), (2. + pulse * 2., 150.), (4. + pulse * 4., 70.)] {
+        let r = Rect { x: r.x - gap, y: r.y - gap, w: r.w + gap * 2., h: r.h + gap * 2. };
+        c.outline(r, [color[0], color[1], color[2], alpha as u8], 2.);
+    }
+    label(c, res, &note, [r.x, r.y + r.h + 12.], color);
 }
 
 pub fn item_name(items: &ItemDatabase, id: u16) -> String {
@@ -163,9 +225,17 @@ pub fn draw(
             c.rect(Rect { x: s[0] - 3., y: s[1] - 3., w: 6., h: 6. }, ACCENT);
             previous = Some(centre);
         }
-        for t in marks.walk {
-            let r = tile_rect(&camera, t[0], t[1]);
-            c.outline(Rect { x: r.x + r.w * 0.3, y: r.y + r.h * 0.3, w: r.w * 0.4, h: r.h * 0.4 }, ON, 2.);
+        let [width, height] = [c.width as f32, c.height as f32];
+        let mut last: Option<[f32; 2]> = None;
+        for at in marks.walk.iter().step_by(4).chain(marks.walk.last()) {
+            let s = camera.project([at[0] + half[0], at[1] + half[1]]);
+            if let Some(from) = last {
+                let seen = |i: usize, end: f32| from[i].max(s[i]) >= 0. && from[i].min(s[i]) <= end;
+                if seen(0, width) && seen(1, height) {
+                    line(c, from, s, ON, 2.);
+                }
+            }
+            last = Some(s);
         }
         if let Some(t) = marks.target {
             c.outline(tile_rect(&camera, t[0], t[1]), [90, 200, 255, 255], 2.);
@@ -205,6 +275,12 @@ pub fn draw(
                 [255, 210, 120, 255],
             );
         }
+    }
+    if let Some(hover) = marks.grab {
+        grab(c, res, world, items, &camera, now, hover);
+    }
+    if let Some(hover) = marks.hop {
+        hop(c, res, items, &camera, now, hover);
     }
     if settings.on(Flag::PlayerInfo) {
         for p in players.actors.values() {

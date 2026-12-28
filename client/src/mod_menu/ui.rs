@@ -92,6 +92,9 @@ pub enum Cmd {
     TeleportDoor,
     TeleportPlayer(i32),
     RoutePlayer(i32),
+    /// Copy a player's movement; with `true` from one block above.
+    FollowPlayer(i32, bool),
+    StopFollow,
     SaveWaypoint,
     GotoWaypoint(usize),
     RouteWaypoint(usize),
@@ -101,6 +104,8 @@ pub enum Cmd {
     ResetPhysics,
     CycleFarmMode,
     ClearFarmArea,
+    FarmSelected,
+    FarmAnySelected,
     Record,
     Play,
     SaveRecording,
@@ -140,6 +145,8 @@ pub enum Cmd {
     LuaEdit(usize),
     #[cfg(feature = "lua")]
     LuaNew,
+    #[cfg(feature = "lua")]
+    LuaEditor,
     #[cfg(feature = "lua")]
     LuaFolder,
     #[cfg(feature = "lua")]

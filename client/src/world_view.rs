@@ -1141,10 +1141,15 @@ pub struct WorldRenderer {
     opaque: HashMap<String, Vec<bool>>,
     /// `_icon` sheets already looked for and absent, so the lookup happens once per sheet.
     missing_icons: std::collections::HashSet<String>,
+    /// Effect sheets that could not be loaded, so each is tried once.
+    missing_effects: std::collections::HashSet<std::sync::Arc<str>>,
     pub(crate) screen_color: ScreenColor,
     pub(crate) fish: crate::fish_tank::FishTanks,
     pub(crate) darkness: crate::darkness::Darkness,
     pub(crate) machines: crate::tile_machines::Machines,
+    pub(crate) emitters: crate::tile_emitters::Emitters,
+    /// Blocks whose effects come from the installed game's XML files.
+    pub(crate) tile_files: crate::tile_files::TileFiles,
     pub(crate) extras: crate::tile_extras_view::Extras,
     /// Captions of the tile underfoot and of those just left.
     captions: crate::tile_info::Fading<tile_prompt::Prompt>,
@@ -1648,6 +1653,12 @@ impl WorldRenderer {
             }
         }
     }
+    #[cfg(feature = "mod-menu")]
+    pub(crate) fn draw_faint_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
+        if let Some(item) = db.records.get(id as usize) {
+            crate::tile_visuals::draw_icon_alpha(c, &self.textures, item, r, 0.6);
+        }
+    }
     pub(crate) fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
             if !crate::small_details::draw_item(c, &self.textures, db, item, r, [255; 4], None, false) {
@@ -1672,6 +1683,20 @@ impl WorldRenderer {
     ) -> Option<[i32; 2]> {
         target(world, db, players, viewport, screen)
     }
+    /// Loads the sheets that the running effects need; most kinds never appear.
+    pub(crate) fn load_effects(&mut self, effects: &crate::particle_v2::System, root: &Path, cache: &Path) {
+        for name in effects.missing_sheets(&self.textures) {
+            if self.missing_effects.contains(&name) {
+                continue;
+            }
+            let load = |base: &Path| crate::media::safe_cache_path(base, &name).and_then(assets::load_texture);
+            match load(cache).or_else(|_| load(root)) {
+                Ok(texture) => _ = self.textures.insert(name.to_string(), texture),
+                Err(_) => _ = self.missing_effects.insert(name),
+            }
+        }
+    }
+
     pub(crate) fn load_item(
         &mut self,
         id: u16,
@@ -1698,13 +1723,13 @@ impl WorldRenderer {
         // Sheets of a worn pet or of someone sitting on the item only decorate, so a missing one
         // is not an error.
         let mut seat = crate::furniture::item_sheets(db, id);
-        seat.extend(crate::clothing_effects::item_sheets(db, id));
-        seat.extend(crate::clothing_classes::sheets(id).into_iter().map(str::to_owned));
-        seat.extend(crate::hand_classes::sheets(id).into_iter().map(str::to_owned));
-        seat.extend(crate::custom_items::sheets(id).iter().map(|s| s.to_string()));
-        seat.extend(crate::more_clothes::sheets(id).iter().map(|s| s.to_string()));
+        seat.extend(crate::clothing::effects::item_sheets(db, id));
+        seat.extend(crate::clothing::classes::sheets(id).into_iter().map(str::to_owned));
+        seat.extend(crate::clothing::hands::sheets(id).into_iter().map(str::to_owned));
+        seat.extend(crate::clothing::custom::sheets(id).iter().map(|s| s.to_string()));
+        seat.extend(crate::clothing::ancestral::sheets(id).iter().map(|s| s.to_string()));
         // The same goes for the sheets of its own render file.
-        let own = crate::clothing_render::sheets(db, id);
+        let own = crate::clothing::render::sheets(db, id);
         for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)).chain(own) {
             if !self.textures.contains_key(path) && crate::media::validate_relative(path).is_ok() {
                 let cached = cache.join(path);
@@ -1832,21 +1857,25 @@ impl WorldRenderer {
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
             .chain(crate::tile_figures::ASSETS)
+            .chain(crate::tile_emitters::ASSETS)
+            .chain(crate::tile_files::ASSETS)
             .chain(crate::furniture::ASSETS)
-            .chain(crate::clothing_effects::ASSETS)
+            .chain(crate::clothing::effects::ASSETS)
             .chain(crate::weapon_feedback::ASSETS)
             .chain(crate::body_effects::ASSETS)
             .chain(crate::avatar_styles::ASSETS)
-            .chain(crate::transformations::ASSETS)
+            .chain(crate::clothing::transformations::ASSETS)
             .chain(crate::thrown_items::ASSETS)
             .chain(crate::small_details::ASSETS)
-            .chain(crate::look_changes::ASSETS)
+            .chain(crate::clothing::look_changes::ASSETS)
             .chain(crate::world_details::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::tile_extras_view::sheets(world))
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
+            .chain(crate::npc_renderers::sheets())
+            .chain(crate::dungeon_shots::sheets())
         {
             if self.textures.contains_key(name) {
                 continue;
@@ -1931,6 +1960,11 @@ impl WorldRenderer {
                 let _ = load_once(id);
             }
         }
+        for id in world.serialization.iter().flat_map(|info| info.npcs.items()) {
+            if usize::from(id) < db.records.len() {
+                let _ = load_once(id);
+            }
+        }
         // Missing decorative textures must not prevent the world from opening.
         // Resolve required assets first so a failed optional load cannot mask one.
         for extra in world.tiles.iter().filter_map(|tile| tile.extra.as_ref()) {
@@ -2007,16 +2041,33 @@ impl WorldRenderer {
             .then_some(tile)
     }
     /// ProcessTileWeAreDirectlyOver: refreshes the caption of the tile the local player is on.
-    pub(crate) fn advance_captions(&mut self, world: &World, db: &ItemDatabase, players: &crate::avatar::Players) {
+    pub(crate) fn advance_captions(
+        &mut self,
+        world: &World,
+        db: &ItemDatabase,
+        players: &crate::avatar::Players,
+        swear: &crate::swear_filter::SwearFilter,
+    ) {
         let underfoot = players.local().and_then(|player| {
             let tile = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
             let index = crate::interaction::index(world, tile).ok()?;
             let now = players.visual_time;
-            Some((index, tile_prompt::underfoot(world, index, db, player.user_id, now, player.state[0])?))
+            let mut caption = tile_prompt::underfoot(world, index, db, player.user_id, now, player.state[0])?;
+            if world.tiles[index].extra.as_ref().is_some_and(tile_prompt::written_by_player) {
+                caption.text = swear.written(&caption.text);
+            }
+            Some((index, caption))
         });
         self.captions.advance(players.visual_time, underfoot);
     }
-    pub(crate) fn clear_captions(&mut self) {
+    /// Drops what belongs to the world just left.
+    pub(crate) fn forget_world(&mut self) {
+        self.fish.clear();
+        self.darkness = Default::default();
+        self.machines = Default::default();
+        self.emitters = Default::default();
+        self.tile_files = Default::default();
+        self.extras = Default::default();
         self.captions.clear();
     }
 
@@ -2320,6 +2371,9 @@ impl WorldRenderer {
                         // DrawTile adds m_sinPulse to wavy tiles (5.63 `14045f52d`).
                         let [tx, ty] = if matches!(item.visual_effect, 9 | 10) {
                             [x + wave[0], y + wave[1]]
+                        } else if !background && !shadow {
+                            let [dx, dy] = self.emitters.shake(i);
+                            [x + dx * camera.zoom, y + dy * camera.zoom]
                         } else {
                             [x, y]
                         };
@@ -2795,6 +2849,8 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             info.npcs.draw(c, &self.textures, &camera, db, face, players.visual_time);
         }
+        crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, false);
+        players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Behind);
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if !crate::avatar_details::seen_by(player, players.local())
@@ -2817,6 +2873,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             player.pet.draw(c, &self.textures, &camera, player, db, face, players.visual_time);
         }
+        crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, true);
         pets(c, crate::pet_battle::Pass::Front);
         // 5.63 DrawTiles(1) (`140467fb0`, OnRender `14046df25`) after the avatars: flag-0x2000
         // and effect 26 foregrounds, in front of players.
@@ -2907,7 +2964,7 @@ impl WorldRenderer {
             }
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
-                player.position[1] - 22. - player.wardrobe.name_offset() - crate::custom_items::name_offset(player),
+                player.position[1] - 22. - player.wardrobe.name_offset() - crate::clothing::custom::name_offset(player),
             ]);
             // A battle shows the team's icon and colour instead (5.63 1405084ff).
             // A Balloon Warz faction's badge replaces both that and the flag.
@@ -3068,7 +3125,7 @@ impl WorldRenderer {
         players.effects.trails.draw(c, &self.textures, &camera);
         players.effects.sparks.draw(c, &self.textures, &camera);
         players.effects.bits.draw(c, &self.textures, &camera);
-        players.balloon_warz.draw(c, &self.textures, &camera);
+        players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Front);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);
@@ -3101,6 +3158,10 @@ impl WorldRenderer {
             crate::battle::draw_clock(c, res, players, panel);
             crate::battle::draw_scores(c, res, players, panel);
             crate::pet_battle::draw_hud(c, res, &camera, players, panel);
+            if crate::dungeon::is_dungeon(world) {
+                crate::dungeon_view::draw_hud(c, res, &self.textures, players, db, now);
+            }
+            players.party.draw(c, res, now);
         }
         // A pet battle takes over the quick slots.
         let fighting = players.pet_battle().is_some();

@@ -53,6 +53,8 @@ pub enum Action {
     Quit,
     Field(usize),
     GrowId,
+    /// The Connect button of the Online page.
+    Connect,
     Slider(usize),
     Toggle(usize),
     CloseMessage,
@@ -112,6 +114,10 @@ pub enum Action {
     AuctionPage(crate::auction_page::Click),
     Storage(crate::world_lock_storage::Click),
     Guide(crate::guide_popups::Click),
+    Dungeon(crate::dungeon_view::Click),
+    DungeonStart(crate::dungeon_start::Click),
+    /// The profile of a party member.
+    PartyMember(i32),
     SecureAccount,
     /// Confirm the purchase popup.
     StoreBuy,
@@ -1843,7 +1849,7 @@ pub fn compose(
                                 Action::AuthCancel,
                             );
                             bottom += y(120.);
-                        } else if live && cfg!(windows) {
+                        } else if live && cfg!(any(windows, target_os = "linux")) {
                             c.button(
                                 res,
                                 "Google / Apple",
@@ -1915,7 +1921,7 @@ pub fn compose(
                     y(20.),
                     false,
                     MUTED_BLUE,
-                    Action::Toggle(99),
+                    Action::Connect,
                 );
                 // Draw last so menu rows cover underlying fields and win hit testing.
                 let enabled = !v.auth.state.is_busy() && !v.auth.state.is_authenticated();

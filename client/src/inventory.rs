@@ -7,6 +7,10 @@ use std::collections::BTreeMap;
 
 use crate::{items::ItemDatabase, protocol::ProtocolVersion};
 
+/// The two items that every player has, in no particular amount.
+pub const FIST: u16 = 18;
+pub const WRENCH: u16 = 32;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stack {
     pub amount: u8,
@@ -36,6 +40,8 @@ pub struct Inventory {
     pub quick_events: Vec<QuickSlotEvent>,
     /// The session's planter values, for the remote's badge.
     pub planter: [u32; 3],
+    /// The item the Magic Magnet follows, for its badge.
+    pub tracked: u32,
 }
 
 /// Why the quick slots must change (5.63 callers of the PlayerItems quick-slot routines).
@@ -71,6 +77,7 @@ impl Default for Inventory {
             favourite_pending: BTreeMap::new(),
             quick_events: Vec::new(),
             planter: [0; 3],
+            tracked: 0,
         }
     }
 }

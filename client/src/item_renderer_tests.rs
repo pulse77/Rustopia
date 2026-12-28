@@ -241,12 +241,12 @@ fn options_follow_the_action_then_the_state() {
 #[test]
 fn a_punch_runs_its_lists_and_moves_the_arm() {
     let r = file(
-        "",
+        r#"<ParticleSystems><ParticleSystem name="sparks"/></ParticleSystems>"#,
         r#"<OnPunchStart><ParticleSystemLegacy type="5"/></OnPunchStart>
            <OnPunchUpdate><AvatarTransform class="ArmAngle"><Set name="armName">arm2Angle</Set><Set name="pointTowardsPunchTarget">true</Set></AvatarTransform><ParticleSystemUpdate name="sparks"/></OnPunchUpdate>
            <OnPunchStop><ParticleSystemLegacy type="6"/></OnPunchStop>"#,
     );
-    assert_eq!(r.missing, ["particle systems"]);
+    assert!(r.missing.is_empty());
     let mut play = Play::new(r);
     let mut rand = Rand::seeded(1);
     let idle = play.step(&input(), &mut rand);
@@ -258,6 +258,8 @@ fn a_punch_runs_its_lists_and_moves_the_arm() {
     assert!((first.changes.arms[1].unwrap() + 90.).abs() < 0.01);
     assert_eq!(first.changes.arms[0], None);
     assert!(play.step(&punch, &mut rand).legacy.is_empty());
+    // Another punch before the first is over starts again.
+    assert_eq!(play.step(&Input { struck: true, ..punch.clone() }, &mut rand).legacy.len(), 1);
     assert_eq!(play.step(&input(), &mut rand).legacy, [(6, [100., 200.])]);
 }
 
@@ -338,4 +340,52 @@ fn installed_files_are_read() {
     }
     println!("{read} of {} read, {partial} with parts not drawn; refused: {refused:#?}", files.len());
     assert!(refused.len() * 20 <= files.len());
+}
+
+const SYSTEMS: &str = r#"
+  <VariableMap><Set name="turn">5</Set></VariableMap>
+  <ParticleSystems>
+    <ParticleSystem name="smoke" updateStage="AddClothingParticles" updateState="M.On" renderStage="RenderBackpack"/>
+    <ParticleSystem name="trail"><Particle><SetVar name="turn" source="initialAngle"/></Particle></ParticleSystem>
+  </ParticleSystems>"#;
+
+#[test]
+fn particle_systems_run_rest_and_stop_with_the_states() {
+    let r = file(
+        &format!("{MACHINE}{SYSTEMS}"),
+        r#"<RenderHat><ParticleSystemUpdate name="trail" onState="M.On"/><ParticleSystemOff name="trail" onState="M.Off"/><ParticleSystemUpdate name="nobody"/></RenderHat>
+           <RenderInFront><ParticleSystemRender name="trail"/></RenderInFront>"#,
+    );
+    let mut play = Play::new(r);
+    let wishes = |out: &Output| out.emissions.iter().map(|e| (e.system, e.wish)).collect::<Vec<_>>();
+    // The machine starts in `Off`; a name the file does not have is ignored.
+    let off = draw(&mut play, &input(), [10., 20.], 0.);
+    assert_eq!(wishes(&off), [(1, Wish::Rest), (1, Wish::Off)]);
+    play.step(&Input { punch: Some([150., 190.]), action: action("PUNCH"), ..input() }, &mut Rand::seeded(1));
+    let left = Input { owner_left: true, action: action("PUNCH"), punch: Some([50., 190.]), ..input() };
+    let on = draw(&mut play, &left, [10., 20.], 30.);
+    assert_eq!(wishes(&on), [(1, Wish::Run)]);
+    let e = &on.emissions[0];
+    assert_eq!((e.at, e.angle, e.left, e.target), ([10., 20.], 30., true, [50., 190.]));
+    // A shadow is only a rehearsal.
+    assert!(draw(&mut play, &Input { mods: PLAYER_SHADOW, ..left }, [0.; 2], 0.).emissions.is_empty());
+    // `updateStage` needs no list and no rule, and `renderStage` or the drawing list has the layer.
+    let mut out = Output::default();
+    let pen = Pen::new(&input(), [0.; 2], 0., false);
+    assert!(play.play_list("AddClothingParticles", pen, &input(), &mut Rand::seeded(1), &mut out).is_some());
+    assert_eq!(wishes(&out), [(0, Wish::Run)]);
+    assert!(r.behind(0) && !r.behind(1));
+}
+
+#[test]
+fn particles_and_rules_share_variables() {
+    let mut play = Play::new(file(SYSTEMS, ""));
+    let shared = Shared::default();
+    play.take_shared(&shared);
+    assert_eq!(variable(&play, "turn"), 5.);
+    play.give_shared(&shared);
+    assert_eq!(shared.lock().unwrap()["turn"].at(0), 5.);
+    shared.lock().unwrap().insert("turn".into(), Value::of(&[9.]));
+    play.take_shared(&shared);
+    assert_eq!(variable(&play, "turn"), 9.);
 }

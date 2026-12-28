@@ -171,7 +171,7 @@ inline std::string toy_dialog(const Session& s,size_t tile,uint16_t id) {
         return out+"add_textbox|How many "+item(id)+" (rarity "+std::to_string(room().game.rarity_of(id))+") do you want to donate to our program? You are carrying "+have
             +" right now.|left|\nadd_text_input|amt||"+have+"|3|\nembed_data|itemID|"+std::to_string(id)+"\nadd_textbox|We appreciate you donating whatever you can! You are bringing light into the lives of Growtopians who can't scrape together a World Lock of their own.|left|\nend_dialog|stuff4toys|Exit|Donate!|\n";
     }
-    const auto toy=uint64_t(std::max(1.f,rare)), given=uint64_t(stat(s,rarity_given)>>2);
+    const auto toy=uint64_t(std::max(1.f,rare)), given=uint64_t(get_stat(s,rarity_given)>>2);
     const auto* level=donor_level(uint32_t(given));
     return out+"add_textbox|Welcome to the `9Stuff-4-Toys Program``! You can drop off any unwanted items here (as long as they have rarity!), and for every "+std::to_string(toy)
         +" rarity donated, our specially trained `2Present Goblins`` will give away a holiday toy to a needy Growtopian. 'Tis the season for giving!|left|\n"
@@ -183,7 +183,7 @@ inline std::string toy_dialog(const Session& s,size_t tile,uint16_t id) {
 }
 inline void donated(ENetPeer* peer,Session& s,uint32_t rarity) { // DonatedRarity @005f7580
     donated_total+=rarity;
-    const auto old=stat(s,rarity_given);
+    const auto old=get_stat(s,rarity_given);
     const auto total=uint32_t(std::min<uint64_t>(uint64_t(old>>2)+rarity,99999999));
     auto level=old&3;
     struct Gift { uint32_t need; uint16_t id; const char* line; };

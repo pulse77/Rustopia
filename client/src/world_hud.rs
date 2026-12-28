@@ -670,7 +670,9 @@ fn slot(
                 },
             );
             let icon = Rect { x: r.x + r.w * 0.1, y: r.y + r.h * 0.1, w: r.w * 0.8, h: r.h * 0.8 };
-            if let Some((stored, at)) = crate::magplant::badge(item, inventory.planter, db, icon) {
+            let badge = crate::magplant::badge(item, inventory.planter, db, icon)
+                .or_else(|| crate::finders::badge(id, inventory.tracked, db, icon));
+            if let Some((stored, at)) = badge {
                 crate::tile_visuals::draw_icon(c, textures, &db.records[usize::from(stored)], at);
             }
         }

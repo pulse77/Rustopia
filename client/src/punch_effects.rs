@@ -2,11 +2,13 @@
 //! The special punches `weapon_punch` does not cover: punches described by items.dat, and the
 //! sounds, poses and plain particles of the later weapons. `AvatarRenderData::OnPunchStart`
 //! (5.63 `1403c42d0`, customized punches `1403d6700`, their hand spot `1403d6bc0`) and
-//! `UpdatePunch` (`1403e78b0`). ParticleV2 emitters are left out.
+//! `UpdatePunch` (`1403e78b0`). ParticleV2 emitters are in `punch_emitters`, except the one an
+//! item describes.
 use crate::avatar::Player;
 use crate::avatar_animation::approach_angle;
 use crate::emotes::Rand;
 use crate::items::ItemDatabase;
+use crate::particle_v2::Emit;
 use crate::particles::Add;
 use crate::weapon_punch::Shot;
 use std::borrow::Cow;
@@ -35,6 +37,12 @@ struct Custom {
     particle: i32,
     /// A ParticleV2 emitter, which replaces `particle`.
     emitter: i32,
+    /// `OP_P2FACING`: the emitter is told which way the avatar faces.
+    facing: bool,
+    /// `OP_EXTEND_FROM_EMITTER`: it runs until the punch ends.
+    extends: bool,
+    /// `fire_rate`: seconds between two emitters, or 0.
+    rate: f32,
     pattern: i32,
     audio: String,
     params: Vec<f32>,
@@ -68,6 +76,9 @@ impl Custom {
                 "ONPUNCHSTART" => c.starts = true,
                 "op_particle1" => c.particle = number(),
                 "op_particle2" => c.emitter = number(),
+                "OP_P2FACING" => c.facing = true,
+                "OP_EXTEND_FROM_EMITTER" => c.extends = true,
+                "fire_rate" => c.rate = value.trim().parse().unwrap_or(0.),
                 "op_punch_pattern" => c.pattern = number(),
                 "op_audio" => c.audio = value.to_owned(),
                 "op_params" => c.params = value.split(',').map(|v| v.trim().parse().unwrap_or(0.)).collect(),
@@ -115,15 +126,15 @@ fn custom(kind: u8, player: &Player, items: &ItemDatabase) -> Option<(u16, Custo
 
 /// Where the avatar stands.
 #[derive(Clone, Copy)]
-struct Body {
-    middle: f32,
-    bottom: f32,
+pub struct Body {
+    pub middle: f32,
+    pub bottom: f32,
     /// -1 facing left, 1 facing right.
-    dir: f32,
+    pub dir: f32,
 }
 
 impl Body {
-    fn of(player: &Player) -> Self {
+    pub fn of(player: &Player) -> Self {
         Self {
             middle: player.position[0] + player.size[0] * 0.5,
             bottom: player.position[1] + player.size[1],
@@ -131,34 +142,34 @@ impl Body {
         }
     }
     /// A point `x` ahead of the middle and `y` below the feet.
-    fn at(self, x: f32, y: f32) -> [f32; 2] {
+    pub fn at(self, x: f32, y: f32) -> [f32; 2] {
         [self.middle + x * self.dir, self.bottom + y]
     }
-    fn shoulder(self) -> [f32; 2] {
+    pub fn shoulder(self) -> [f32; 2] {
         self.at(-7., -14.)
     }
     /// `CalulateHandPosV2`: `ahead` along the arm and `above` it. Arms are stored mirrored.
-    fn hand(self, arm: f32, ahead: f32, above: f32) -> [f32; 2] {
+    pub fn hand(self, arm: f32, ahead: f32, above: f32) -> [f32; 2] {
         let along = self.dir * arm + 90.;
         step(step(self.at(-7., -12.), along, ahead), along - 90. * self.dir, above)
     }
     /// The angle of an arm that points from `from` to `target`.
-    fn arm(self, from: [f32; 2], target: [f32; 2]) -> f32 {
+    pub fn arm(self, from: [f32; 2], target: [f32; 2]) -> f32 {
         ((bearing(from, target) - 90.) * self.dir).rem_euclid(360.)
     }
 }
 
-fn bearing(from: [f32; 2], to: [f32; 2]) -> f32 {
+pub fn bearing(from: [f32; 2], to: [f32; 2]) -> f32 {
     (to[1] - from[1]).atan2(to[0] - from[0]).to_degrees().rem_euclid(360.)
 }
 fn length(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
-fn step(at: [f32; 2], angle: f32, by: f32) -> [f32; 2] {
+pub fn step(at: [f32; 2], angle: f32, by: f32) -> [f32; 2] {
     let (sin, cos) = angle.to_radians().sin_cos();
     [at[0] + cos * by, at[1] + sin * by]
 }
-fn near(rand: &mut Rand, at: [f32; 2], reach: f32) -> [f32; 2] {
+pub fn near(rand: &mut Rand, at: [f32; 2], reach: f32) -> [f32; 2] {
     at.map(|v| v + rand.float(-reach, reach))
 }
 fn shot(kind: i32, at: [f32; 2], angle: f32, value: f32) -> Shot {
@@ -186,6 +197,9 @@ pub fn sound(
     // Items with a sound of their own.
     let speaker = match kind {
         137 | 141 | 144 | 208 | 213 | 218 | 222 | 226 | 227 | 229 | 231 | 234 => Some(worn[HAND]),
+        crate::clothing::hand_emitters::OWN_CLASS if worn[HAND] == crate::clothing::hand_emitters::MEKLETH => {
+            Some(worn[HAND])
+        }
         114 if worn[HAND] == 0x1f42 => Some(worn[HAND]),
         139 | 140 | 225 | 232 => Some(worn[SHOES]),
         200 => Some(0x2a86),
@@ -200,6 +214,14 @@ pub fn sound(
         230 => Some(worn[BACK]),
         _ => None,
     };
+    let looks = player.looks();
+    let voice =
+        crate::clothing::own_punches::voice(kind, &looks).or_else(|| crate::clothing::punches::voice(kind, &looks));
+    match voice {
+        Some(crate::clothing::own_punches::Voice::Item(id)) => return Some(own(id).map(Cow::Owned)),
+        Some(crate::clothing::own_punches::Voice::File(file)) => return Some(Some(Cow::Borrowed(file))),
+        None => {}
+    }
     if let Some(id) = speaker {
         let fallback = matches!(kind, 139 | 140).then_some("audio/galac_mini.wav");
         return Some(own(id).map(Cow::Owned).or(fallback.map(Cow::Borrowed)));
@@ -259,7 +281,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, kind: u8, rand: &mut Ran
     let arms = &mut player.pose.angles;
     let hold = body.arm(body.shoulder(), target);
     match kind {
-        163 | 180 | 203 | 227 => arms[1] = hold,
+        163 | 180 | 203 => arms[1] = hold,
         177 => *arms = [0., hold],
         164 => *arms = [hold; 2],
         222 => arms[1] = body.arm(body.hand(arms[1], 6., 4.), target),
@@ -277,16 +299,21 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, kind: u8, rand: &mut Ran
             shots.push(towards(0xf8, from, target));
             shots.push(shot(0xf9, from, 0., 1.));
         }
-        // Now and then the streamer blaster lets off a firework.
-        109 if rand.int(0, 100) < 6 => {
+        109 => {
             let aim = bearing(body.shoulder(), target);
             let muzzle = step(step(body.shoulder(), aim, 17.), aim - 90. * body.dir, 2.);
-            let up = match aim {
-                a if !(90. ..350.).contains(&a) => -45.,
-                a if a < 190. => 225.,
-                a => a,
-            };
-            shots.push(shot(FIREWORK_SHELL + rand.int(0, 4), muzzle, up, length(muzzle, target)));
+            // Now and then the streamer blaster lets off a firework instead.
+            if rand.int(0, 100) < 6 {
+                let up = match aim {
+                    a if !(90. ..350.).contains(&a) => -45.,
+                    a if a < 190. => 225.,
+                    a => a,
+                };
+                shots.push(shot(FIREWORK_SHELL + rand.int(0, 4), muzzle, up, length(muzzle, target)));
+            } else if !player.invisible {
+                let streamers = Emit { angle: aim, target, single: true, ..Emit::new(0xb7, muzzle) };
+                crate::punch_emitters::custom(player, streamers, 0.);
+            }
         }
         122 => {
             target = near(rand, target, 6.);
@@ -330,6 +357,15 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, kind: u8, rand: &mut Ran
         }
         if c.starts && !player.invisible {
             shots.extend(customized(&c, id, body, target, &mut player.pose.angles, rand));
+            let custom_emitter = (c.emitter > 0).then(|| {
+                let (feet, spot) = (body.at(0., 0.), c.spot(body, player.pose.angles[1]));
+                let offset = [spot[0] - feet[0], spot[1] - feet[1]];
+                let angle = if c.facing { body.dir } else { 0. };
+                Emit { offset, angle, target, single: !c.extends, ..Emit::new(c.emitter as u32, feet) }
+            });
+            if let Some(emit) = custom_emitter {
+                crate::punch_emitters::custom(player, emit, c.rate);
+            }
         }
     }
     if let Some(action) = &mut player.pose.interaction {
@@ -481,12 +517,28 @@ pub fn pose(player: &mut Player, rand: &mut Rand, dt: f32) -> bool {
             }
         }
         152 => turn(None, Some((-244., 860.))),
+        // A lightning ball in one hand, a dragon or a spirit beside the wearer, and a pizza.
+        133 | 199 => {
+            turn(Some((0., 450.)), None);
+            spin(&mut player.pose.angles[1], dt);
+        }
+        162 => {
+            turn(None, Some((20., 900.)));
+            // Not mirrored for a wearer who faces left.
+            player.pose.angles[0] = (bearing(body.at(0., -14.), target) - 90.).rem_euclid(360.);
+        }
+        164 | 194 => {
+            turn(Some((0., 450.)), None);
+            if kind == 194 {
+                player.pose.angles[1] = body.arm(body.shoulder(), target);
+            }
+        }
         167 | 174 | 200 => spin(&mut player.pose.angles[1], dt),
         169 => {
             turn(Some((0., 900.)), None);
             player.pose.angles[1] = body.arm(body.shoulder(), target);
         }
-        173 => turn(Some((270., 860.)), Some((0., 450.))),
+        166 | 173 | 175 | 183 => turn(Some((270., 860.)), Some((0., 450.))),
         176 | 210 => turn(Some((0., 450.)), Some((0., 450.))),
         179 => turn(Some((0., 900.)), Some((200., 1800.))),
         188 => turn(Some((200., 900.)), Some((200., 900.))),
@@ -500,7 +552,6 @@ pub fn pose(player: &mut Player, rand: &mut Rand, dt: f32) -> bool {
         }
         193 | 197 | 201 | 204 | 223 => turn(Some((0., 450.)), Some((feet, 450.))),
         235 => turn(Some((feet, 450.)), Some((0., 450.))),
-        194 => player.pose.angles[1] = body.arm(body.shoulder(), target),
         209 => spin(&mut player.pose.angles[0], dt),
         211 => {
             turn(None, Some((-250., 1200.)));
@@ -518,8 +569,9 @@ pub fn pose(player: &mut Player, rand: &mut Rand, dt: f32) -> bool {
         }
         186 => face = 0x1d,
         195 => face = 0x11,
-        202 => face = 0,
-        164 | 177 | 178 | 181 | 184 | 198 | 205 | 225 | 227 | 231 | 232 | 234 => {}
+        // The face stays as well.
+        149 | 202 => return true,
+        177 | 178 | 181 | 184 | 198 | 205 | 225 | 227 | 231 | 232 | 234 => {}
         _ => return false,
     }
     player.pose.body_frame = face;

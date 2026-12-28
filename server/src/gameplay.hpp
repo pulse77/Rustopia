@@ -972,8 +972,7 @@ struct World {
             if((fg==1482 || fg==2252) && first) {            // ActivateSpecialTile @005a3fa0: clocks
                 // GetGrowtopiaTimeShortWithPM @004ef7f0: local time, hours above 12 lose 12
                 // (noon stays "12 ... AM"), unpadded hour, month and day.
-                const auto t=std::time(nullptr); std::tm local{};
-                localtime_s(&local,&t);
+                const auto t=std::time(nullptr); std::tm local=platform::local_time(t);
                 int hour=local.tm_hour; std::string half="AM";
                 if(hour>12) { hour-=12; half="PM"; }
                 char minutes[4]; std::snprintf(minutes,sizeof minutes,"%02d",local.tm_min);

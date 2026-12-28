@@ -1,7 +1,7 @@
 //! What a worn weapon does when its owner punches: the sound, the shot and the arm pose.
 //! `AvatarRenderData::OnPunchStart` (5.43 140a34ea0, 5.63 1403c42d0) and `UpdatePunch`
 //! (5.43 140a58460 family, 5.63 1403e78b0). Types whose only effect is a ParticleV2 emitter
-//! get their pose and sound and are listed in docs/research/rust-client-gaps.md.
+//! get their pose and sound here; the emitters are in `punch_emitters`.
 use crate::avatar::Player;
 use crate::avatar_animation::approach_angle;
 use crate::emotes::Rand;
@@ -19,8 +19,10 @@ pub struct Shot {
 /// The state of a weapon's punch, kept with the hand action.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Weapon {
-    /// The effective punch type, or 0 for the stretched fist.
+    /// The type that chooses the pose, or 0 for the stretched fist.
     pub kind: u8,
+    /// The effective punch type, whatever becomes of the arms.
+    pub fired: u8,
     /// `ticker`: the time until the next bit of a flame.
     pub ticker: f32,
     pub moves: crate::punch_effects::Moves,
@@ -42,8 +44,14 @@ fn stretches(kind: u8) -> bool {
 
 /// The punch type after the special hands and `DoPunchFuelCheck` have had their say.
 pub fn effective(player: &Player) -> u8 {
+    let kind = full_type(player);
+    if stretches(kind) { 0 } else { kind }
+}
+/// The same before the types that stretch the fist become 0.
+fn full_type(player: &Player) -> u8 {
     let worn = &player.clothing;
-    let kind = crate::small_gaps::punch_type(player, player.extra.punch_type);
+    let kind = crate::clothing::punch_types::change(player, player.extra.punch_type);
+    let kind = crate::small_gaps::punch_type(player, kind);
     let mut kind = crate::lightning_punch::punch_type(player, kind);
     if worn[4] == 0x10c0 && kind != MUSIC {
         kind = THROW_BALL;
@@ -67,7 +75,7 @@ pub fn effective(player: &Player) -> u8 {
     };
     kind = crate::lightning_punch::late_type(player, kind);
     let plain = player.invisible || player.state[0] & 0x10000 != 0;
-    if stretches(kind) || plain && !matches!(kind, MUSIC | SKULL) { 0 } else { kind }
+    if plain && !matches!(kind, MUSIC | SKULL) { 0 } else { kind }
 }
 
 fn bearing(from: [f32; 2], to: [f32; 2]) -> f32 {
@@ -87,6 +95,7 @@ struct Stance<'a> {
     bottom: f32,
     /// -1 facing left, 1 facing right.
     dir: f32,
+    scale: [f32; 2],
     target: [f32; 2],
     worn: &'a [u16; 9],
     mouth: Option<[f32; 2]>,
@@ -101,7 +110,7 @@ struct Stance<'a> {
 impl Stance<'_> {
     /// The shoulder of the arm that holds the weapon.
     fn shoulder(&self) -> [f32; 2] {
-        [self.middle - 7. * self.dir, self.bottom - 14.]
+        [self.middle - 7. * self.dir * self.scale[0], self.bottom - 14. * self.scale[1]]
     }
     fn eyes(&self) -> [f32; 2] {
         [self.middle + 8. * self.dir, self.bottom - 26.]
@@ -156,6 +165,9 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     let Some(target) = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target) else {
         return Vec::new();
     };
+    let raw = full_type(player);
+    let posed = crate::clothing::punch_poses::pose_type(player, raw, kind);
+    player.punches.reset();
     let worn = player.clothing;
     if let Some(name) = sound(kind, player, items, rand, now_ms) {
         // The Harvest Jade Hat's sound (item 11250) waits for the shared audio gate.
@@ -195,7 +207,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     let shots = if player.invisible { Vec::new() } else { shots };
     if let Some(action) = &mut player.pose.interaction {
         action.target = aimed;
-        action.weapon = Weapon { kind, ..Default::default() };
+        action.weapon = Weapon { kind: posed, fired: kind, ..Default::default() };
     }
     let arms = &mut player.pose.angles;
     match kind {
@@ -222,6 +234,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
         }
     }
     shots.extend(crate::punch_effects::begin(player, items, kind, rand));
+    crate::punch_emitters::begin(player, items, raw, kind, now_ms, rand);
     shots
 }
 
@@ -240,6 +253,7 @@ fn stance<'a>(player: &'a Player, target: [f32; 2], rand: &'a mut Rand) -> Stanc
         middle: player.position[0] + player.size[0] * 0.5,
         bottom: player.position[1] + player.size[1],
         dir: if player.facing_left { -1. } else { 1. },
+        scale: crate::clothing::area_items::scale(player),
         target,
         worn: &player.clothing,
         mouth: (player.pet.item != 0).then(|| player.pet.mouth()),
@@ -357,10 +371,17 @@ fn fire(kind: u8, s: &mut Stance) {
             let angle = if s.dir > 0. { 0. } else { 180. };
             s.put(0xf1, [s.middle + 9. * s.dir, s.bottom - 8.], angle, length(shoulder, s.target));
         }
-        3 | 45 | 51 | 72 | 86 | 89 | 90 | 94 | 97 | 106..=108 => {
-            let muzzle = s.muzzle(shoulder, 16., 4.);
-            // These draw only ParticleV2 emitters.
-            if !matches!(kind, 86 | 89 | 90 | 94 | 97 | 106 | 108) {
+        3 | 45 | 51 | 72 | 97 | 106 | 107 | 116 | 132 => {
+            let mut muzzle = s.muzzle(shoulder, 16., 4.);
+            let special = matches!(kind, 3 | 97 | 106 | 107 | 116 | 132);
+            if special && hand == 0x22f6 && s.worn[6] != 0x1a62 {
+                // The end of a longer barrel, 5.63 1403ce663 to 1403d0482.
+                let arm = bearing(shoulder, s.target);
+                let root = [s.middle - 7. * s.dir, s.bottom - 12.];
+                muzzle = along(along(root, arm, 44.), arm - 90. * s.dir, 5.);
+            }
+            // Some items fire an emitter instead.
+            if !special || !crate::punch_emitters::replaces_bullet(kind, s.worn) {
                 let shot = match kind {
                     45 => 0x89,
                     51 => 0x8f,
@@ -370,14 +391,20 @@ fn fire(kind: u8, s: &mut Stance) {
                 };
                 s.shoot(shot, muzzle);
             }
-            if !matches!(hand, 0x18d6 | 0x1a94) && s.worn[6] != 0x1a62 && !matches!(kind, 86 | 89 | 90 | 94 | 106..=108) {
+            if !matches!(hand, 0x18d6 | 0x1a94)
+                && s.worn[6] != 0x1a62
+                && !matches!(kind, 106 | 107)
+                && !matches!((kind, hand), (97, 0x1cee | 0x24ea))
+            {
                 let angle = bearing(muzzle, s.target);
                 s.put(0x10, muzzle, angle, 0.);
             }
         }
         4 => {
+            if crate::punch_emitters::replaces_arrow(hand) {
+                return;
+            }
             let at = hand_spot(s, bearing(shoulder, s.target) - 90.);
-            // The other bows with their own arrow use ParticleV2.
             s.shoot(if hand == 0x1028 { 0xc9 } else { 0x15 }, at);
         }
         5 => {
@@ -496,7 +523,7 @@ fn fire(kind: u8, s: &mut Stance) {
             s.put(0x153, [mouth[0], mouth[1] - 8.], x, y);
             s.sparks(0x3e);
         }
-        15 | 71 | 46 | 105 | 37 | 81 | 60 | 35 | 101 | 103 | 104 | 130 | 146 | 153 => {
+        15 | 71 | 46 | 105 | 37 | 81 | 60 | 35 | 146 => {
             let shot = match kind {
                 15 => 0x40,
                 71 => 0xd1,
@@ -510,7 +537,8 @@ fn fire(kind: u8, s: &mut Stance) {
                     0x2606 => return,
                     _ => 0x9e,
                 },
-                _ if hand == 0x247e => 0x16a,
+                146 if hand == 0x247e => 0x16a,
+                146 => return,
                 _ => 0x79,
             };
             s.shoot(shot, shoulder);
@@ -533,7 +561,8 @@ fn fire(kind: u8, s: &mut Stance) {
                 s.trail(0x1f);
             }
         }
-        110 => s.trail(0x17f),
+        153 => s.trail(0x17f),
+        // Hand 0x2594 adds an emitter to it.
         MUSIC => s.put(0x4d, s.target, 0., 0.),
         20 | 98 => {
             let [x, y] = s.target;
@@ -558,7 +587,7 @@ fn fire(kind: u8, s: &mut Stance) {
             if matches!(kind, 67 | 93) {
                 from[1] -= 8.;
             }
-            // The dragon shoes breathe a ParticleV2 fireball.
+            // The dragon shoes breathe an emitter's fireball.
             if kind != 26 || s.worn[3] != 0x23e8 {
                 s.shoot(shot, from);
             }
@@ -622,6 +651,8 @@ pub fn hold(player: &Player) -> Hold {
 /// Moves the arms for one frame and lets flames, water and pets go on burning. Returns the
 /// particles and whether the punch goes on.
 pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
+    crate::punch_emitters::update(player, rand, dt);
+    crate::clothing::mask_punches::leap(player, dt);
     let Some(action) = player.pose.interaction.as_ref().filter(|a| !a.build && a.weapon.kind != 0) else {
         return crate::lightning_punch::plain_shots(player, rand, dt);
     };
@@ -646,10 +677,15 @@ pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
     if !silent {
         player.sound("audio/gunshot.wav");
     }
-    if matches!(weapon.kind, 6 | 11 | 16 | 21 | 23 | 31 | 32 | 38 | 84 | 92 | 143) && elapsed < BURN {
-        player.pet.attack(0.1, Some(target));
+    let attack = match weapon.kind {
+        6 | 11 | 16 | 21 | 23 | 31 | 32 | 38 | 84 | 92 | 143 | 206 | 229 => 0.1,
+        170 => 0.25,
+        _ => 0.,
+    };
+    if attack > 0. && elapsed < BURN {
+        player.pet.attack(attack, Some(target));
     }
-    let posed = crate::punch_effects::pose(player, rand, dt);
+    let posed = crate::clothing::punch_poses::pose(player, dt) || crate::punch_effects::pose(player, rand, dt);
     let pose = &mut player.pose;
     if !crate::lightning_punch::missile_feet(weapon.kind, elapsed, &mut pose.bob, &mut pose.targets, dt) {
         for bob in &mut pose.bob {
@@ -726,7 +762,8 @@ fn arms(arm: &mut [f32; 2], kind: u8, worn: &[u16; 9], elapsed: f32, aim: f32, d
             approach_angle(&mut arm[1], raised, dt * 1800.);
         }
         // The slot of `OnPunchStart` holds.
-        2 | 4 | 27 | 66 | 134 | 135 => {}
+        2 | 4 | 27 | 66 => approach_angle(&mut arm[0], 0., dt * 450.),
+        134 | 135 => {}
         44 => {
             arm[1] = (arm[1] - dt * 180.).rem_euclid(360.);
             approach_angle(&mut arm[0], 0., dt * 450.);
@@ -844,7 +881,7 @@ fn burn(kind: u8, s: &mut Stance) -> Option<f32> {
             let angle = bearing(shoulder, s.target);
             let mut at = along(hand_spot(s, angle - 90.), angle, 8.);
             if hand == 0x1d50 {
-                at[0] += 12. * s.dir;
+                at = along(at, bearing(at, s.target), 12.);
             }
             s.shoot(0x47, at);
             Some(0.02)
@@ -890,7 +927,7 @@ fn burn(kind: u8, s: &mut Stance) -> Option<f32> {
             s.shoot(0xf3, [s.middle + 20. * s.dir, s.bottom - 12.]);
             Some(0.02)
         }
-        6 | 11 | 16 | 21 | 23 | 31 | 32 | 38 | 92 | 143 => {
+        6 | 11 | 16 | 21 | 23 | 31 | 32 | 38 | 92 | 143 | 206 | 229 => {
             pet_flame(kind, s);
             Some(0.02)
         }
@@ -909,9 +946,12 @@ fn burn(kind: u8, s: &mut Stance) -> Option<f32> {
 /// `UpdatePunchPetFlame`: what each pet breathes, recoloured by other clothes.
 fn pet_flame(kind: u8, s: &mut Stance) {
     let [x, y] = s.mouth();
-    let from = [x, y - 8.];
+    let mut from = [x, y - 8.];
     let worn = *s.worn;
     let hand = worn[5];
+    if kind == 31 && (0x2b46..=0x2b4a).contains(&hand) {
+        from = [from[0] + if s.pet_left { 6. } else { -6. }, from[1] + 6.];
+    }
     if kind == 31 {
         // Stars all along the way.
         for _ in 0..2 {
@@ -952,6 +992,8 @@ fn pet_flame(kind: u8, s: &mut Stance) {
         (_, 0xe60) => [0x37, 0x5e, 0x2b][s.rand.int(0, 3) as usize],
         (_, 0x7ce | 0x1e4a) => 0x37,
         _ if worn[7] == 0x4cc || worn[8] == 0xd66 => 0x37,
+        // These two breathe only what the clothes make of it.
+        (206 | 229, _) => 0,
         (23, _) => 0x5e,
         (92, _) => 0x103,
         _ if s.pet == 0x1e46 => 0xed,
@@ -965,7 +1007,9 @@ fn pet_flame(kind: u8, s: &mut Stance) {
         0x138e => 0x37,
         _ => own,
     };
-    s.shoot(flame, from);
+    if flame != 0 {
+        s.shoot(flame, from);
+    }
 }
 
 #[cfg(test)]

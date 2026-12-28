@@ -1,4 +1,4 @@
-//! The menu's features as commands, for `commands.rs`. They use the same routes, toggles
+//! The menu's features as commands, for `runtime/commands.rs`. They use the same routes, toggles
 //! and tools as the panel.
 use super::settings::{Flag, FarmMode, Knob, PathMode, Waypoint};
 use super::{ModMenu, automation, netdebug, pathfind};
@@ -75,6 +75,10 @@ impl ModMenu {
                 return done;
             }
             "farm" => {
+                let item = match &request["item"] {
+                    Value::Null => None,
+                    id => Some(id.as_u64().and_then(|id| u16::try_from(id).ok()).ok_or("item must be an item ID")?),
+                };
                 if request["clear"] == true {
                     self.auto.area = None;
                 }
@@ -85,10 +89,15 @@ impl ModMenu {
                 if !request["mode"].is_null() {
                     self.settings.farm_mode = named::<FarmMode>(&request["mode"], "farm mode")?;
                 }
+                if let Some(id) = item {
+                    // A seed stands for its block.
+                    self.settings.farm_crop = Some(id & !1);
+                }
+                self.stop_farm_route();
                 self.auto.reset_farm();
                 return done;
             }
-            "find_tiles" | "ready_trees" | "waypoint_add" | "recorder" | "teleport" | "route_start" | "net_inject" => {}
+            "find_tiles" | "ready_trees" | "waypoint_add" | "recorder" | "teleport" | "route_start" | "grab" | "net_inject" => {}
             _ => return Ok(None),
         }
         let c = connection.ok_or("not connected")?;
@@ -167,12 +176,24 @@ impl ModMenu {
                 if c.session.avatars.local().is_none() || c.session.items.is_none() {
                     return Err("no local avatar".into());
                 }
+                self.follow = None;
                 self.start_route_as(c, tile, mode);
-                if !self.route.active() {
-                    // Planning a flight fails at once and leaves the reason in the status line.
+                self.route.no_wait = request["no_wait"] == true;
+                // An instant flight ends at once; only a planning failure leaves its reason here.
+                if !self.route.active() && self.route_end != "arrived" {
                     return Err(self.status.clone());
                 }
                 Ok(Some(json!({ "ok": true, "id": self.route_id })))
+            }
+            "grab" => {
+                let tile = Self::world_tile(c, [int("x")? as i32, int("y")? as i32])?;
+                let (sent, returned) = self.grab(c, tile)?;
+                Ok(Some(json!({ "ok": true, "sent": sent, "returned": returned })))
+            }
+            "hop" => {
+                let tile = Self::world_tile(c, [int("x")? as i32, int("y")? as i32])?;
+                self.hop(c, tile)?;
+                done
             }
             "net_inject" => {
                 let bytes = netdebug::fake_packet(text("text")?, c.session.avatars.local_id, c.session.profile)?;
@@ -203,11 +224,21 @@ impl ModMenu {
         for knob in Knob::PHYSICS.iter().chain(Knob::GENERAL) {
             knobs.insert(format!("{knob:?}"), json!(self.settings.knob(*knob)));
         }
+        let counts = self.auto.cycle.counts();
         json!({
             "ok": true,
             "flags": flags,
             "settings": knobs,
-            "farm": { "area": self.auto.area, "mode": self.settings.farm_mode, "status": self.auto.status },
+            "farm": {
+                "area": self.auto.area,
+                "mode": self.settings.farm_mode,
+                "status": self.auto.status,
+                "crop": self.settings.farm_crop.or(self.auto.cycle.crop.map(|crop| crop.block)),
+                "harvested": counts.harvested,
+                "broken": counts.broken,
+                "planted": counts.planted,
+                "collected": counts.collected,
+            },
             "recorder": {
                 "recording": self.recorder.recording(),
                 "playing": self.recorder.playing(),
@@ -259,6 +290,25 @@ mod tests {
         let reply = menu.command(None, "knob_set", &json!({ "name": "FlySpeed", "value": 900 })).unwrap().unwrap();
         assert_eq!((reply["previous"].as_f64(), reply["value"].as_f64()), (Some(400.), Some(900.)));
         assert!(menu.command(None, "chat", &json!({})).is_none());
+    }
+
+    #[test]
+    fn the_full_cycle_is_set_up_by_command() {
+        let mut menu = ModMenu::default();
+        let farm = json!({ "x1": 1, "y1": 3, "x2": 6, "y2": 3, "mode": "Cycle", "item": 3 });
+        menu.command(None, "farm", &farm).unwrap().unwrap();
+        assert_eq!((menu.settings.farm_mode, menu.settings.farm_crop), (FarmMode::Cycle, Some(2)));
+        let mods = menu.command(None, "mods", &json!({})).unwrap().unwrap();
+        assert_eq!(mods["farm"]["area"], json!([1, 3, 6, 3]));
+        assert_eq!((&mods["farm"]["mode"], &mods["farm"]["crop"]), (&json!("Cycle"), &json!(2)));
+        assert_eq!(mods["farm"]["harvested"], 0);
+        assert!(menu.command(None, "farm", &json!({ "item": 70000 })).unwrap().is_err());
+        // The choices are saved with the other settings, and older files still load.
+        let saved = serde_json::to_vec(&menu.settings).unwrap();
+        let back: super::super::settings::ModSettings = serde_json::from_slice(&saved).unwrap();
+        assert_eq!((back.farm_mode, back.farm_crop), (FarmMode::Cycle, Some(2)));
+        let old: super::super::settings::ModSettings = serde_json::from_str("{\"farm_mode\":\"Plant\"}").unwrap();
+        assert_eq!((old.farm_mode, old.farm_crop, old.keep_seeds), (FarmMode::Plant, None, 0.));
     }
 
     #[test]

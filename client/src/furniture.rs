@@ -293,7 +293,7 @@ fn pose(player: &Player) -> Pose {
     // Enchanted robes, the rock and the goblin masks draw their own figure (`body_effects.rs`).
     if player.dead
         || crate::body_effects::whole_figure(player).is_some()
-        || crate::transformations::form(player).is_some()
+        || crate::clothing::transformations::form(player).is_some()
     {
         return Pose::Ordinary;
     }
@@ -688,7 +688,7 @@ pub(crate) fn layers<'a>(
         (player.position[0] + player.size[0] * 0.5).floor() + offset[0],
         (player.position[1] + player.size[1]).floor() + offset[1],
     ];
-    let circling = crate::clothing_effects::Figure { center: feet[0], bottom: feet[1], tint: WHITE, shadow, ms };
+    let circling = crate::clothing::effects::Figure { center: feet[0], bottom: feet[1], tint: WHITE, shadow, ms };
     let behind = crate::body_effects::orbits(player, circling, false);
     result.splice(0..0, behind.into_iter().map(Layer::from));
     result.extend(crate::body_effects::orbits(player, circling, true).into_iter().map(Layer::from));
@@ -704,10 +704,10 @@ pub(crate) fn layers<'a>(
         }
     } else {
         let styles = &player.styles;
-        let size = crate::area_items::scale(player);
+        let size = crate::clothing::area_items::scale(player);
         if size != [1.; 2] {
             for layer in &mut result {
-                layer.anchor = crate::area_items::place(player, layer.anchor, feet);
+                layer.anchor = crate::clothing::area_items::place(player, layer.anchor, feet);
                 layer.scale = [0, 1].map(|i| layer.scale[i] * size[i]);
                 layer.pivot_offset = [0, 1].map(|i| layer.pivot_offset[i] * size[i]);
                 layer.custom = layer.custom.map(|own| own.resized(feet, size));
@@ -739,7 +739,7 @@ pub(crate) fn layers<'a>(
     }
     result.splice(0..0, crate::special_deaths::behind(player, circling).map(Layer::from));
     // A Pure Being is one flat colour; `draw_pass` turns the black figure white for a light one.
-    let flash = crate::look_changes::flash(player, &player.flashes);
+    let flash = crate::clothing::look_changes::flash(player, &player.flashes);
     let being = crate::avatar_styles::pure_being(player);
     let flat = being.or(flash).filter(|_| !shadow);
     // RenderFace (5.63 14040f82f and 14040ff84) switches the flat colour off for a Pure Being.
@@ -749,7 +749,7 @@ pub(crate) fn layers<'a>(
                 .iter()
                 .any(|sheet| layer.asset.starts_with(sheet))
     };
-    let shock = crate::look_changes::shock(player, &player.flashes, circling).map(Layer::from);
+    let shock = crate::clothing::look_changes::shock(player, &player.flashes, circling).map(Layer::from);
     if look.hides(Body::COLOURED_ONLY) {
         result.retain(is_face);
         result.extend(shock);

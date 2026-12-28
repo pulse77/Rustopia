@@ -196,3 +196,7 @@ pub fn draw(
         sprite.draw(c, camera);
     }
 }
+
+#[cfg(test)]
+#[path = "pet_silkworm_tests.rs"]
+mod tests;

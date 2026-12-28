@@ -15,7 +15,7 @@ use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
     avatar_animation::approach_angle,
-    clothing_effects::Sprite,
+    clothing::effects::Sprite,
     emotes::Rand,
     items::ItemInfo,
     particles::{Add, Particle, Scene, sprite},
@@ -34,6 +34,7 @@ const CHEST: usize = 8;
 const SPEAR: u8 = 47;
 const TRIDENT: u8 = 49;
 const SUN_BLADE: u8 = 131;
+const LIGHTNING_BALL: u8 = 133;
 const SPIRIT_SPEAR: u8 = 135;
 const GAUNTLETS: u8 = 148;
 const DOOM_STAFF: u8 = 150;
@@ -267,6 +268,14 @@ pub fn burn(kind: u8, player: &Player, target: [f32; 2], elapsed: f32, rand: &mu
             let (angle, reach) = (bearing(from, aim), length(from, aim));
             vec![shot(PURPLE_BEAM, from, angle, reach, id), shot(PURPLE_BALL, from, angle, 1., id)]
         }
+        // The Lightning Ball, from anywhere around the head (`1403e78b0`, type 133).
+        LIGHTNING_BALL => {
+            let [sx, sy] = crate::clothing::area_items::scale(player);
+            let (ahead, above) = (rand.int(0, 18) as f32, rand.int(0, 8) as f32 + 32.);
+            let from = [middle + ahead * dir * sx, bottom - above * sy];
+            let aim = near(rand, target, 12.);
+            pair([BLUE_BEAM, BLUE_BALL], from, bearing(from, aim), length(from, aim))
+        }
         SPIRIT_SPEAR => {
             if player.extra.seat.sitting {
                 return Some((Vec::new(), STRIKE));
@@ -306,8 +315,8 @@ pub fn shoulder_shots(
     };
     let due = elapsed == 0. || (elapsed / 0.1).floor() != ((elapsed - dt) / 0.1).floor();
     let transformed = matches!(
-        crate::transformations::form(player),
-        Some(crate::transformations::Form::Robot | crate::transformations::Form::Diamond)
+        crate::clothing::transformations::form(player),
+        Some(crate::clothing::transformations::Form::Robot | crate::clothing::transformations::Form::Diamond)
     );
     if !due
         || kind == crate::weapon_punch::MUSIC
@@ -339,7 +348,7 @@ pub fn plain_shots(player: &Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
 /// The punch type after shoes, hats and transformations have had their say. The chaos wand and
 /// the balloons come after this.
 pub fn punch_type(player: &Player, kind: u8) -> u8 {
-    use crate::transformations::{Form, form};
+    use crate::clothing::transformations::{Form, form};
     let looks = player.looks();
     let mut kind = if player.extra.seat.sitting && matches!(kind, 139 | 140) { 0 } else { kind };
     if crate::body_effects::fighter(player)
@@ -415,7 +424,7 @@ pub fn missile_feet(kind: u8, elapsed: f32, bob: &mut [f32; 2], targets: &mut [f
 
 /// The Soul Orb and the Magic Stones float around the hand instead of being held: the picture
 /// and, for items that pulse, the next cell over it. `root` is where held items are fastened.
-/// An Orb of Time changes the Soul Orb (`more_clothes::soul_orb`).
+/// An Orb of Time changes the Soul Orb (`clothing::ancestral::soul_orb`).
 pub fn stones<'a>(
     player: &Player,
     item: &'a ItemInfo,
@@ -461,7 +470,7 @@ pub fn stones<'a>(
         let cell = [first.cell[0] + 1, first.cell[1]];
         pictures.push(Sprite { cell, tint: [r, g, b, alpha as u8], ..first });
     }
-    Some(crate::more_clothes::soul_orb(player, item.id as u16, ms, pictures))
+    Some(crate::clothing::ancestral::soul_orb(player, item.id as u16, ms, pictures))
 }
 
 // ---- Riders ----
@@ -469,7 +478,7 @@ pub fn stones<'a>(
 /// How far down the figure is drawn on these vehicles (negative is up). The vehicle stays.
 pub fn rider_lift(player: &Player) -> f32 {
     let looks = player.looks();
-    if ghost(player) || crate::transformations::form(player).is_some() {
+    if ghost(player) || crate::clothing::transformations::form(player).is_some() {
         return 0.;
     }
     match looks[SHOES] {

@@ -16,7 +16,10 @@
 //! (`ParticleV2`) and are not here.
 use crate::{
     avatar::{CountryBadges, Player},
-    clothing_effects::{self, Figure, Sprite},
+    clothing::{
+        self,
+        effects::{Figure, Sprite},
+    },
     emotes::Rand,
     furniture,
     items::ItemDatabase,
@@ -643,7 +646,7 @@ pub fn hats<'a>(player: &Player, state: &State, db: &'a ItemDatabase, fig: Figur
     for (on, id) in state.hats_on.into_iter().zip([state.mad_hat, state.bunny_hat]) {
         let item = usize::try_from(id).ok().filter(|&id| on && id > 0).and_then(|id| db.records.get(id));
         let Some(item) = item else { continue };
-        let flags = clothing_effects::render_flags(item);
+        let flags = clothing::effects::render_flags(item);
         let Ok(sheet) = std::str::from_utf8(&item.texture) else { continue };
         if flags & OVERLAY == 0 || sheet.is_empty() {
             continue;
@@ -662,7 +665,7 @@ pub fn hats<'a>(player: &Player, state: &State, db: &'a ItemDatabase, fig: Figur
             ..sprite(sheet, cell, 32, [fig.center, fig.bottom - lift], 1, WHITE)
         };
         if flags & GLOWS != 0 {
-            out.extend(clothing_effects::glow(hat, fig.ms));
+            out.extend(clothing::effects::glow(hat, fig.ms));
         }
         out.push(hat);
     }
@@ -688,7 +691,7 @@ const ROPE_ENDS: [[[f32; 2]; 3]; 4] = [
 const ROPE_STARTS: [[f32; 2]; 3] = [[-10., -4.], [0., -4.], [10., -4.]];
 
 /// The basket and the balloon, for the shoes' step. `None` without the Grow Air Balloon. They
-/// replace everything `clothing_classes` draws for it, which is the first style without a sway.
+/// replace everything `clothing::classes` draws for it, which is the first style without a sway.
 pub fn balloon(player: &Player, state: &State, fig: Figure) -> Option<Vec<Sprite<'static>>> {
     if player.looks()[SHOES] != AIR_BALLOON {
         return None;
@@ -792,7 +795,7 @@ pub fn plasma_front(player: &Player, state: &State, fig: Figure) -> Vec<Sprite<'
     state.plasma.shares().map(piece).collect()
 }
 /// The shirt and its star, for the shirt's step. `None` without the Plasma Globe Heart. They
-/// replace what `clothing_classes` draws for it, which is the first style.
+/// replace what `clothing::classes` draws for it, which is the first style.
 pub fn plasma_shirt(player: &Player, state: &State, fig: Figure) -> Option<Vec<Sprite<'static>>> {
     if player.looks()[SHIRT] != PLASMA_HEART {
         return None;

@@ -170,7 +170,7 @@ window mode uses `--benchmark-window NEW.csv`. Both exit automatically and use
 synthetic state without opening the native save or connecting to a server.
 ## December 12 engine review
 
-The Update chain in runtime.rs runs input, network polling, player movement,
+The Update chain in runtime/mod.rs runs input, network polling, player movement,
 smoke checks, drawing and exit persistence in order. Several systems mutate the
 same Client resource. Keeping this ordering preserves same-frame responses
 and input. CPU rasterization dominates the measured cases. Splitting systems
@@ -317,5 +317,26 @@ measured 24.6 ms (CPU) against 16.6 ms (GPU).
 
 Not verified: iOS, a second GPU vendor, and a live world with these effects.
 The title screen and a window resize were compared by screenshot.
-`--smoke-test` fails at its first menu assertion both with this change and
-without it.
+`--smoke-test` failed at its first menu assertion both with this change and
+without it; it was repaired on 2026-12-25.
+
+## December 25: textures share pages
+
+The GPU's time followed the number of draw calls, not the pixels: 1,623 calls at 640x360 took
+7.9 ms, 3,367 at 1920x1080 took 8.7 ms. `gpu_sheets.rs` now packs textures onto up to eight
+2048x2048 layers of one array, so a run of quads only ends where the blending changes.
+
+Offscreen medians at 1920x1080 on the same Iris Xe, one build with the pages off and on, four
+alternating runs each. The laptop ran on battery, so compare the columns, not other sections:
+
+| Case | Draw calls | Prepare, ms | GPU, ms |
+|---|---:|---:|---:|
+| Gameplay zoom 2 | 169 to 6 | 2.07 to 1.58 | 4.26 to 3.40 |
+| Gameplay zoom 1 | 484 to 6 | 2.72 to 1.83 | 4.71 to 3.98 |
+| Busy zoom 2 | 2,144 to 46 | 6.37 to 3.16 | 8.82 to 7.02 |
+| Busy zoom 1 | 3,367 to 46 | 6.87 to 3.50 | 9.50 to 5.49 |
+
+The pixels are identical. Tried and not kept: reordering quads that do not overlap so that equal
+textures meet, which saved only a tenth of the calls in busy scenes and no time.
+
+Not measured: a real window in a live world, and iOS.

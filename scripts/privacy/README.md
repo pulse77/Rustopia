@@ -26,6 +26,6 @@ dumps private. Review screenshots manually. These checks cannot identify every
 secret, encoded value or personal detail.
 
 To check a branch run `python3 scripts/privacy/check.py history HEAD HEAD` and
-`gitleaks git --log-opts=HEAD --redact`. The six historical fingerprints in
-`.gitleaksignore` cover a synthetic test response, a build digest and four login
+`gitleaks git --log-opts=HEAD --redact`. The eight historical fingerprints in
+`.gitleaksignore` cover three synthetic test responses, a build digest and four login
 application parameter references. New findings require independent review.

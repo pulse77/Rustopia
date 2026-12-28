@@ -1,16 +1,19 @@
-//! Auto-harvest, auto-farm, the action recorder and tile search. They act only through the
-//! session's ordinary calls (`edit_tile`, `activate_tile`, `send_chat`) and route requests.
+//! Auto-harvest, the single-mode farms, the action recorder and tile search. They
+//! act only through the session's ordinary calls (`edit_tile`, `activate_tile`, `send_chat`)
+//! and route requests. The full farming cycle is in farm_cycle.rs.
 use super::settings::FarmMode;
 use crate::avatar::Input;
 use crate::items::ItemDatabase;
 use crate::network::diagnostics::{GameAction, Journal};
-use crate::network::Connection;
+pub use crate::inventory::FIST;
+use crate::network::{Connection, Session};
 use crate::world::{TileExtra, World};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::time::Duration;
 
-pub const FIST: u16 = 18;
+/// Attempts on a tile before a farm leaves it alone.
+pub const ATTEMPT_LIMIT: u32 = 40;
 
 /// The avatar can reach `tile` with the given reach beyond its collision box.
 pub fn in_reach(position: [f32; 2], size: [f32; 2], tile: [i32; 2], reach: f32) -> bool {
@@ -22,7 +25,7 @@ pub fn in_reach(position: [f32; 2], size: [f32; 2], tile: [i32; 2], reach: f32) 
         || y >= position[1] + size[1] + reach)
 }
 
-fn distance(position: [f32; 2], tile: [i32; 2]) -> f32 {
+pub fn distance(position: [f32; 2], tile: [i32; 2]) -> f32 {
     (tile[0] as f32 * 32. + 16. - position[0]).hypot(tile[1] as f32 * 32. + 16. - position[1])
 }
 
@@ -53,23 +56,51 @@ pub struct Automation {
     pub status: String,
     pub area: Option<[i32; 4]>,
     pub farm_item: Option<u16>,
+    pub cycle: super::farm_cycle::Cycle,
     attempts: std::collections::HashMap<[i32; 2], u32>,
+    /// The tile that the route under way leads to.
+    heading: Option<[i32; 2]>,
+    /// Tiles that no route led to, and until when they are left alone.
+    out_of_reach: std::collections::HashMap<[i32; 2], Duration>,
 }
+
+/// How long a tile that no route led to is left alone.
+const LEFT_ALONE: Duration = Duration::from_secs(60);
 
 impl Automation {
     pub fn reset_farm(&mut self) {
         self.farm_item = None;
         self.attempts.clear();
+        self.heading = None;
+        self.out_of_reach.clear();
+        self.cycle.restart();
+    }
+    pub fn left_world(&mut self) {
+        self.area = None;
+        self.reset_farm();
+        self.cycle.left_world();
     }
     /// One automation step. Returns a route request when the next job is out of reach.
-    pub fn tick(&mut self, connection: &mut Connection, harvest: bool, farm: Option<(FarmMode, bool)>, routing: bool) -> Option<Request> {
-        let now = connection.clock();
-        let session = &mut connection.session;
+    pub fn tick(
+        &mut self,
+        session: &mut Session,
+        now: Duration,
+        harvest: bool,
+        farm: Option<(FarmMode, bool)>,
+        routing: bool,
+    ) -> Option<Request> {
         let (Some(world), Some(items)) = (session.world.as_ref(), session.items.clone()) else {
             return None;
         };
         let player = session.avatars.local()?;
         let (position, size) = (player.position, player.size);
+        if !routing && let Some(tile) = self.heading.take() {
+            let reach = session.reach_for(FIST);
+            if !in_reach(position, size, tile, reach) {
+                self.out_of_reach.insert(tile, now + LEFT_ALONE);
+            }
+        }
+        self.out_of_reach.retain(|_, until| *until > now);
         let mut job: Option<([i32; 2], u16)> = None;
         let mut far: Option<[i32; 2]> = None;
         if harvest {
@@ -79,7 +110,7 @@ impl Automation {
             if let Some(tree) = trees.iter().find(|t| in_reach(position, size, **t, reach)) {
                 job = Some((*tree, FIST));
                 self.status = format!("Harvesting tree at {},{}", tree[0], tree[1]);
-            } else if let Some(tree) = trees.first() {
+            } else if let Some(tree) = trees.iter().find(|t| !self.out_of_reach.contains_key(*t)) {
                 far = Some(*tree);
                 self.status = format!("Walking to tree at {},{}", tree[0], tree[1]);
             } else {
@@ -115,6 +146,8 @@ impl Automation {
                                 && items.records.get(id as usize).is_some_and(|i| i.action != 3)
                         }
                         FarmMode::Place => tile.foreground == 0,
+                        // Runs in farm_cycle.rs.
+                        FarmMode::Cycle => false,
                         FarmMode::Plant => {
                             tile.foreground == 0
                                 && y + 1 < world.height as i32
@@ -125,7 +158,7 @@ impl Automation {
                         }
                     };
                     // Give up on a tile the server keeps refusing.
-                    if wanted && self.attempts.get(&[x, y]).copied().unwrap_or(0) < 40 {
+                    if wanted && self.attempts.get(&[x, y]).copied().unwrap_or(0) < ATTEMPT_LIMIT {
                         candidates.push([x, y]);
                     }
                 }
@@ -135,9 +168,9 @@ impl Automation {
             if let Some(tile) = candidates.iter().find(|t| in_reach(position, size, **t, reach)) {
                 job = Some((*tile, item));
                 self.status = format!("Farming {},{} ({} left)", tile[0], tile[1], candidates.len());
-            } else if let Some(tile) = candidates.first() {
+            } else if !candidates.is_empty() {
                 if move_to {
-                    far = Some(*tile);
+                    far = candidates.iter().find(|t| !self.out_of_reach.contains_key(*t)).copied();
                 }
                 self.status = format!("{} tiles out of reach.", candidates.len());
             } else {
@@ -156,7 +189,9 @@ impl Automation {
             }
             return None;
         }
-        far.filter(|_| !routing).map(Request::Route)
+        let far = far.filter(|_| !routing)?;
+        self.heading = Some(far);
+        Some(Request::Route(far))
     }
 }
 
@@ -441,6 +476,35 @@ pub fn search(world: &World, items: &ItemDatabase, query: &str) -> Result<Vec<[i
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tree_that_no_route_leads_to_is_left_alone_for_a_while() {
+        let (mut world, mut items, mut player) = crate::avatar::tests::scene();
+        items.records[1].grow_time = 10;
+        let mut tree = crate::world::TreeGrowth::default();
+        tree.elapsed = 10;
+        let trees = [[5, 3], [7, 3]];
+        for [x, y] in trees {
+            let tile = &mut world.tiles[y * 8 + x];
+            (tile.foreground, tile.extra) = (1, Some(TileExtra::Tree(tree.clone())));
+        }
+        (player.position, player.net_id, player.local) = ([6., 98.], 1, true);
+        let mut session = Session::new("Farmer").unwrap();
+        (session.world, session.items) = (Some(world), Some(std::sync::Arc::new(items)));
+        session.avatars.local_id = Some(1);
+        session.avatars.actors.insert(1, player);
+        let mut auto = Automation::default();
+        let mut tick = |seconds, routing| {
+            let Request::Route(tile) = auto.tick(&mut session, Duration::from_secs(seconds), true, None, routing)?;
+            Some(tile)
+        };
+        assert_eq!(tick(1, false), Some([5, 3]));
+        assert_eq!(tick(2, true), None);
+        // That route ended without getting there, and so does the next one.
+        assert_eq!(tick(3, false), Some([7, 3]));
+        assert_eq!(tick(4, false), None);
+        assert_eq!(tick(70, false), Some([5, 3]));
+    }
 
     #[test]
     fn reach_matches_the_session_rule() {

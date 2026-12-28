@@ -5,7 +5,9 @@
 use crate::{
     assets::TextureData,
     avatar::Camera,
+    particle_v2::Emit,
     particles::{Add, Particles, sprite, toward},
+    projectiles::{self, BOSS_SHEET, SHOT_SHEET, TURKEY_BOSS},
     render::Canvas,
 };
 use std::collections::HashMap;
@@ -20,13 +22,20 @@ pub const BOSS_GHOST: u8 = 11;
 pub const TURKEY: u8 = 14;
 pub const TRICKSTER: u8 = 15;
 pub const MINION: u8 = 18;
+/// XmlClientNPC: drawn as a file of `GameData/NPCRenderers` says (`npc_renderers.rs`).
+pub const XML: u8 = 21;
+/// The file that shows an item, the one in the variable `intval2`.
+const HIDDEN_OBJECT: &str = "HiddenObject";
+/// Packet 34 names no state for a file's machines, and those marked `ServerOnly` never advance
+/// here (ItemRenderData::Update 140a14280), so nothing bound to a state plays or shows.
+const NO_STATE: u8 = 254;
 /// `ClientNPCList::Add` stops growing the list at this many.
 const LIMIT: usize = 106;
 
 const GHOSTS: &str = "game/ghast.rttex";
 const BOSS: &str = "game/slobby_page1.rttex";
 const MINIONS: &str = "game/tiles_page16.rttex";
-pub const ASSETS: [&str; 3] = [GHOSTS, BOSS, MINIONS];
+pub const ASSETS: [&str; 5] = [GHOSTS, BOSS, MINIONS, BOSS_SHEET, SHOT_SHEET];
 const PINATA_ITEM: u16 = 718;
 const JAR_ITEM: u16 = 3720;
 const MACHINE_ITEM: u16 = 6082;
@@ -56,6 +65,12 @@ pub struct Npc {
     /// `m_floatval2`: the client's own timer.
     pub timer: f32,
     pub facing_left: bool,
+    /// Seconds the turkey boss still flashes after a hit (`projectiles.rs`).
+    pub hurt: f32,
+    /// A beach enemy's sprites (`projectiles.rs`).
+    pub puffs: Vec<projectiles::Puff>,
+    /// `NPCType` of the file of an `XML` NPC; `None` until `NpcList::name` looked it up.
+    pub file: Option<String>,
 }
 
 /// The local avatar as the NPCs see it.
@@ -134,8 +149,9 @@ impl Event {
     }
 }
 
+/// The NPCs, and the newer emitters they started since the session last took them.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct NpcList(pub Vec<Npc>);
+pub struct NpcList(pub Vec<Npc>, pub Vec<Emit>);
 
 impl NpcList {
     pub fn get(&self, id: u8) -> Option<&Npc> {
@@ -179,16 +195,34 @@ impl NpcList {
             7 => {
                 if let Some(n) = self.0.iter_mut().find(|n| n.id == f.id) {
                     n.pos = f.pos;
-                    die(n, particles);
+                    die(n, particles, &mut self.1);
                 }
                 self.remove(f.id);
             }
             _ => {
                 for n in self.0.iter_mut().filter(|n| n.id == f.id) {
-                    n.receive(event, particles);
+                    if projectiles::owns(n.kind) {
+                        projectiles::receive(n, event, &mut self.1);
+                    } else {
+                        n.receive(event, particles);
+                    }
                 }
             }
         }
+    }
+    /// UpdateRenderOptions 140a03d00: gives new `XML` NPCs the file their first integer names.
+    /// `names` is the server's list. True when one of them shows an item.
+    pub fn name(&mut self, names: &[u8], proto: u32) -> bool {
+        let mut shows = false;
+        for n in self.0.iter_mut().filter(|n| n.kind == XML && n.file.is_none()) {
+            n.file = Some(file_name(n.a as u8, names, proto));
+            shows |= n.item().is_some();
+        }
+        shows
+    }
+    /// The items the NPCs show, whose sheets the world itself may not use.
+    pub fn items(&self) -> impl Iterator<Item = u16> + '_ {
+        self.0.iter().filter_map(Npc::item)
     }
     fn remove(&mut self, id: u8) {
         if let Some(i) = self.0.iter().position(|n| n.id == id) {
@@ -197,11 +231,13 @@ impl NpcList {
     }
 
     fn add(&mut self, f: Fields, particles: &mut Particles, mut blaster: impl FnMut([f32; 2]) -> bool) {
+        let mut new = Npc::from(f);
+        projectiles::added(&mut new, particles.rand());
         // An NPC with the same ID is replaced, whatever its type.
         if let Some(old) = self.0.iter_mut().find(|n| n.id == f.id) {
-            *old = Npc::from(f);
+            *old = new;
         } else if self.0.len() < LIMIT {
-            self.0.push(Npc::from(f));
+            self.0.push(new);
         } else {
             return;
         }
@@ -224,7 +260,14 @@ impl NpcList {
         if !dt.is_finite() || dt <= 0. {
             return touches;
         }
-        self.0.retain_mut(|n| n.tick(dt, victim, particles, &mut touches));
+        let Self(npcs, emits) = self;
+        npcs.retain_mut(|n| {
+            if projectiles::owns(n.kind) {
+                projectiles::tick(n, dt, victim, particles.rand(), emits, &mut touches)
+            } else {
+                n.tick(dt, victim, particles, &mut touches)
+            }
+        });
         touches
     }
 
@@ -238,7 +281,8 @@ impl NpcList {
         punch_type: i32,
     ) -> Option<Vec<u8>> {
         self.0.iter().find_map(|n| {
-            if !matches!(n.kind, PINATA | TURKEY | MINION | 21)
+            // The boss has a check of its own, 1409f42f0, with the same reach.
+            if !matches!(n.kind, PINATA | TURKEY | TURKEY_BOSS | MINION | XML)
                 && !(is_ghost(n.kind) && n.kind != BOSS_GHOST && hand == 6086 && back == 3714)
             {
                 return None;
@@ -255,7 +299,7 @@ impl NpcList {
                 });
                 return inside.then(|| Event::punch(n.id, n.pos, center));
             }
-            let reach = if n.kind == 21 { 16. } else { 64. };
+            let reach = if n.kind == XML { 16. } else { 64. };
             (distance(at, n.pos) < reach).then(|| Event::punch(n.id, at, center))
         })
     }
@@ -270,19 +314,39 @@ impl NpcList {
         now: std::time::Duration,
     ) {
         for n in &self.0 {
+            if projectiles::owns(n.kind) {
+                projectiles::draw(n, c, textures, camera, now.as_millis() as u64);
+                continue;
+            }
             n.draw(c, textures, camera, items, sees_ghosts(face), now.as_millis() as u64);
         }
     }
 }
 
-fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
+/// GetNPCTypeStringById 140a1e320. SortIndexFromServer 140b0c310 numbers the names of the
+/// server's list, separated by `|`, from 1 and leaves the other numbers alone. Those hold the
+/// installed types in byte order from server protocol 214 on (140a1ecd1). Empty for no file.
+fn file_name(id: u8, names: &[u8], proto: u32) -> String {
+    let Some(at) = usize::from(id).checked_sub(1) else { return String::new() };
+    if !names.is_empty()
+        && let Some(name) = names.split(|&b| b == b'|').nth(at)
+    {
+        return String::from_utf8_lossy(name).into_owned();
+    }
+    let installed = (proto >= 214).then(|| crate::npc_renderers::looks().keys().nth(at));
+    installed.flatten().cloned().unwrap_or_default()
+}
+
+pub(crate) fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-/// The effects of ClientNPCList::Die. The ParticleV2 emitters of the turkeys (0x80, 0x222,
-/// 0x223) and the trickster (0xb2, 0xdf) are not ported.
-fn die(n: &Npc, particles: &mut Particles) {
+/// The effects of ClientNPCList::Die. `npc_effects::emitters` has those of the turkeys and the
+/// trickster. No file of an `XML` NPC draws anything in `OnDie` (140a03360) or `OnHit` that a
+/// packet-34 NPC could show.
+fn die(n: &Npc, particles: &mut Particles, emits: &mut Vec<Emit>) {
     match n.kind {
+        TURKEY_BOSS => projectiles::die(n, particles, emits),
         BLAST => {
             for _ in 0..4 {
                 let angle = particles.rand().float(0., 360.);
@@ -313,6 +377,11 @@ impl From<Fields> for Npc {
 }
 
 impl Npc {
+    /// UpdateContext puts the second integer in `intval2`, which `ItemIdRender` draws.
+    fn item(&self) -> Option<u16> {
+        let shows = self.kind == XML && self.file.as_deref() == Some(HIDDEN_OBJECT);
+        u16::try_from(self.b).ok().filter(|&id| shows && id != 0)
+    }
     fn receive(&mut self, event: Event, particles: &mut Particles) {
         let f = event.npc;
         match event.event {
@@ -335,12 +404,12 @@ impl Npc {
     }
 
     /// The step toward `dest` at `speed`, ending exactly on it.
-    fn step(&self, dt: f32) -> [f32; 2] {
+    pub(crate) fn step(&self, dt: f32) -> [f32; 2] {
         let gap = [self.dest[0] - self.pos[0], self.dest[1] - self.pos[1]];
         let far = gap[0].hypot(gap[1]);
         if self.speed * dt <= far { gap.map(|v| v / far.max(f32::MIN_POSITIVE) * self.speed * dt) } else { gap }
     }
-    fn walk(&mut self, by: [f32; 2]) {
+    pub(crate) fn walk(&mut self, by: [f32; 2]) {
         self.pos = [self.pos[0] + by[0], self.pos[1] + by[1]];
     }
 
@@ -391,6 +460,8 @@ impl Npc {
                     particles.shift(0xc5, self.id.into(), by);
                 }
             }
+            // The age of its animations; it only moves when a packet says so.
+            XML => self.timer += dt,
             TENTACLE if self.dest != self.pos => {
                 self.bump(dt, victim, touches);
                 self.walk(self.step(dt));
@@ -524,6 +595,25 @@ impl Npc {
             MINION => {
                 let Some(t) = textures.get(MINIONS) else { return };
                 sprite(c, t, camera, [26 + (ms % 2) as u32, 8], self.pos, [1.; 2], WHITE, 0., turned);
+            }
+            XML => {
+                if let Some(id) = self.item() {
+                    let Some((t, cell, _)) = item(id) else { return };
+                    sprite(c, t, camera, cell, self.pos, [1.; 2], WHITE, 0., false);
+                    return;
+                }
+                let look = self.file.as_deref().and_then(crate::npc_renderers::look);
+                let Some(look) = look else { return };
+                let mut npc = crate::npc_renderers::Npc::new(look, self.pos, false);
+                npc.set_state(NO_STATE);
+                npc.advance(self.timer * 1000.);
+                // Render 140a03730 runs the list "Render" only, and NPCHealthBarRender draws
+                // nothing for an NPC without a health component (5.43 only, 1410b2ae0).
+                for layer in npc.layers(false) {
+                    if !layer.file.ends_with("gui_event_npchealth_bar.rttex") {
+                        layer.draw(c, textures, camera, WHITE);
+                    }
+                }
             }
             BOSS_GHOST if sees => {
                 let Some(t) = textures.get(BOSS) else { return };

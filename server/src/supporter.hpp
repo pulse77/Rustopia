@@ -16,7 +16,7 @@ constexpr int warp_cooldown=15;                                 // GameServer +0
 constexpr const char* cash="interface/cash_icon_overlay.rttex";
 constexpr const char* failed_icon="interface/atomic_button.rttex";
 
-inline int64_t stat(const Session& s,uint16_t id) { const auto f=s.progress.stats.find(id); return f==s.progress.stats.end()?0:f->second; }
+inline int64_t get_stat(const Session& s,uint16_t id) { const auto f=s.progress.stats.find(id); return f==s.progress.stats.end()?0:f->second; }
 inline void set_stat(Session& s,uint16_t id,int64_t n) {
     if(n) s.progress.stats[id]=int32_t(std::clamp<int64_t>(n,0,INT32_MAX)); else s.progress.stats.erase(id);
 }
@@ -38,12 +38,12 @@ inline void give_super(ENetPeer* peer,Session& s) {
     set_stat(s,super_flag,1);
     send_gems(peer,s);
 }
-inline int64_t score(const Session& s) { return stat(s,spent_total)*3500/100+stat(s,tapjoy_gems); }
+inline int64_t score(const Session& s) { return get_stat(s,spent_total)*3500/100+get_stat(s,tapjoy_gems); }
 // CheckRecyclerStuffAndShowNag @006d0110.
 inline void check(ENetPeer* peer,Session& s) {
     if(!is_supporter(s)) {
-        if(stat(s,tapjoy_gems)<supporter_score) {
-            say(peer,"`6> Earn `w"+std::to_string(supporter_score-stat(s,tapjoy_gems))+"`` more Gems via `5Tapjoy`` or buy `5any IAP`` to unlock the `5Recycler`` option.``");
+        if(get_stat(s,tapjoy_gems)<supporter_score) {
+            say(peer,"`6> Earn `w"+std::to_string(supporter_score-get_stat(s,tapjoy_gems))+"`` more Gems via `5Tapjoy`` or buy `5any IAP`` to unlock the `5Recycler`` option.``");
             return;
         }
         give(peer,s);
@@ -59,7 +59,7 @@ inline unsigned holiday_gems(unsigned gems,int holiday,bool twice) {
     return twice?gems*2:gems;
 }
 inline bool too_much_today(const Session& s) {
-    return stat(s,spent_day)==side::wall_day() && stat(s,spent_today)>(moderation::is_mod(s)?daily_limit_raised:daily_limit);
+    return get_stat(s,spent_day)==side::wall_day() && get_stat(s,spent_today)>(moderation::is_mod(s)?daily_limit_raised:daily_limit);
 }
 inline void disable_iap(ENetPeer* peer) { call(peer,{V::str("OnDisableRemoveIAPScreen")}); } // SendDisableRemoteIAPScreen @005170b0, spelled so
 inline void confirm_iap(ENetPeer* peer,uint32_t id) { call(peer,{V::str("OnSendIAPConfirmation"),V::uint(id)}); } // SendIAPConfirmation @0052f8a0
@@ -91,7 +91,7 @@ inline void process(ENetPeer* peer,Session& s,bool earlier) {
             continue;
         }
         add_gems(peer,s,o.gems);
-        set_stat(s,tapjoy_gems,stat(s,tapjoy_gems)+o.gems);
+        set_stat(s,tapjoy_gems,get_stat(s,tapjoy_gems)+o.gems);
         notify(peer,"You got `w"+std::to_string(o.gems)+(earlier?"`` Gems``!":"`` Gems from `5Tapjoy``!``!"),"audio/secret.wav",cash,0);
         paid=true;
     }
@@ -104,13 +104,13 @@ inline unsigned bought(ENetPeer* peer,Session& s,const store_data::Product& p) {
     add_gems(peer,s,gems);
     if(gems) give(peer,s);
     const auto today=side::wall_day();
-    if(stat(s,spent_day)!=today) { set_stat(s,spent_day,today); set_stat(s,spent_today,0); }
-    set_stat(s,spent_today,stat(s,spent_today)+p.usd_cents);
-    set_stat(s,spent_total,stat(s,spent_total)+p.usd_cents);
-    set_stat(s,iap_gems,stat(s,iap_gems)+gems);
-    if(stat(s,spent_total)>=2500) give_super(peer,s);
+    if(get_stat(s,spent_day)!=today) { set_stat(s,spent_day,today); set_stat(s,spent_today,0); }
+    set_stat(s,spent_today,get_stat(s,spent_today)+p.usd_cents);
+    set_stat(s,spent_total,get_stat(s,spent_total)+p.usd_cents);
+    set_stat(s,iap_gems,get_stat(s,iap_gems)+gems);
+    if(get_stat(s,spent_total)>=2500) give_super(peer,s);
     else if(!super_supporter(s)) {
-        char spent[32]; std::snprintf(spent,sizeof spent,"%.2f",double(stat(s,spent_total))/100);
+        char spent[32]; std::snprintf(spent,sizeof spent,"%.2f",double(get_stat(s,spent_total))/100);
         say(peer,std::string("`5TIP:`` After you've bought $25 (usd) or more IAP, this account will become a `5Super Supporter`` and get access to more skin colors and the `5/warp`` command! (Have spent $")+spent+" so far)");
     }
     if(code=="gems_rain") side::give(peer,s,2480,1); // Megaphone
@@ -148,7 +148,7 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     cmd=side::lower(cmd);
     if(cmd=="/hidestatus") { // 005599a1
         if(!super_supporter(s)) return false;
-        const bool hide=!stat(s,status_hidden);
+        const bool hide=!get_stat(s,status_hidden);
         set_stat(s,status_hidden,hide);
         say(peer,hide?"Super Supporter status hidden!":"Super Supporter status visible!");
         return true;

@@ -8,6 +8,9 @@ use std::{collections::BTreeMap, time::Duration};
 pub(crate) mod swimming;
 #[path = "avatar_controls.rs"]
 pub mod controls;
+#[path = "avatar_rehearsal.rs"]
+#[cfg_attr(not(feature = "mod-menu"), allow(dead_code))]
+pub mod rehearsal;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Input {
@@ -15,6 +18,24 @@ pub struct Input {
     pub right: bool,
     pub jump: bool,
     pub jump_pressed: bool,
+}
+/// A planned stretch of movement. Each input is held for one update of `dt` seconds, whatever
+/// the frame rate, so the avatar ends up exactly where the plan says.
+#[derive(Clone, Debug, Default)]
+pub struct Script {
+    pub dt: f32,
+    pub inputs: Vec<Input>,
+}
+/// Where a dungeon, or a copied player, puts an avatar.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DungeonMove {
+    /// Upper left corner.
+    pub position: [f32; 2],
+    pub velocity: [f32; 2],
+    pub grounded: bool,
+    pub left: bool,
+    pub jump: bool,
+    pub flags: u32,
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Movement {
@@ -81,26 +102,34 @@ pub struct Player {
     pub pose: crate::avatar_animation::PlayerAnimation,
     pub pet: crate::pets::Pet,
     /// Worn items that have a `GameData/ItemRenderers` file.
-    pub wardrobe: crate::clothing_render::Wardrobe,
+    pub wardrobe: crate::clothing::render::Wardrobe,
     /// What wings, jetpacks and other built-in clothes remember.
-    pub effects: crate::clothing_effects::Effects,
+    pub effects: crate::clothing::effects::Effects,
     /// The particles worn items give off.
-    pub gear: crate::clothing_particles::Gear,
+    pub gear: crate::clothing::particles::Gear,
+    /// Emitters of the newer effects system this avatar asks for.
+    pub v2: crate::particle_v2::Outbox,
+    pub emitters: crate::clothing::emitters::Emitters,
+    pub clothing_punches: crate::clothing::punches::State,
+    /// What its punches remember for their emitters.
+    pub punches: crate::punch_emitters::State,
+    /// The emitters of the item in its hand.
+    pub hand_emitters: crate::clothing::hand_emitters::State,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
-    pub forms: crate::transformations::State,
+    pub forms: crate::clothing::transformations::State,
     /// What it leaves behind when it dies.
     pub deaths: crate::special_deaths::State,
     /// The flashing of the Superstar Shades.
     pub shades: crate::thrown_items::Shades,
     pub launch: crate::small_details::Launch,
     /// Wings that flash on a double jump.
-    pub flashes: crate::look_changes::State,
+    pub flashes: crate::clothing::look_changes::State,
     /// Items of nearby players, dances and the avatar's size.
-    pub area: crate::area_items::State,
+    pub area: crate::clothing::area_items::State,
     /// Settings the server sends for customisable items.
-    pub custom: crate::custom_items::State,
+    pub custom: crate::clothing::custom::State,
     /// Wings shown by an airborne jump, until the avatar lands.
     jump_wings: u32,
     /// The local player holds the jump key.
@@ -196,6 +225,12 @@ pub struct Player {
     pub on_screen: bool,
     next_send: Duration,
     previous_packet: Vec<u8>,
+    server_position: Option<[f32; 2]>,
+    placements: u32,
+    /// Set on a copy that only tries moves out: no looks and no sounds.
+    rehearsal: Option<rehearsal::Surroundings>,
+    /// Updates to run in the next `step` instead of one with the keys.
+    pub script: Option<Script>,
     force_send: bool,
     idle_repeated: bool,
     idle_next: Duration,
@@ -295,6 +330,8 @@ pub struct AvatarExtra {
     pub pure_being: u8,
     /// OnHitVFX 140b7a930: the item whose hit particle plays for 3 s (8 s for 10578).
     pub hit_effect_item: i32,
+    /// The mark that it left.
+    pub hit_mark: crate::hit_marks::HitMark,
     /// SetCharacterState 140b8b6c0: m_knockBackPower (packet pos.y, offset 28) and
     /// m_punchType (header byte 1), read when this avatar punches someone.
     pub knockback_power: f32,
@@ -563,6 +600,11 @@ impl Player {
             wardrobe: Default::default(),
             effects: Default::default(),
             gear: Default::default(),
+            v2: Default::default(),
+            emitters: Default::default(),
+            clothing_punches: Default::default(),
+            punches: Default::default(),
+            hand_emitters: Default::default(),
             body: Default::default(),
             styles: Default::default(),
             forms: Default::default(),
@@ -585,6 +627,10 @@ impl Player {
             on_screen: true,
             next_send: Duration::ZERO,
             previous_packet: Vec::new(),
+            server_position: None,
+            placements: 0,
+            rehearsal: None,
+            script: None,
             force_send: true,
             idle_repeated: false,
             idle_next: Duration::ZERO,
@@ -628,19 +674,24 @@ impl Player {
         profile: ProtocolVersion,
     ) -> Result<(), String> {
         self.correct(position)?;
+        self.placements = self.placements.wrapping_add(1);
         if self.local && profile == ProtocolVersion::Modern562 {
             self.pending_flags |= 4;
+            self.server_position = Some(packet_position(position));
         }
         Ok(())
     }
     pub fn sound(&mut self, name: impl Into<std::borrow::Cow<'static, str>>) {
-        if self.pending_sounds.len() < 16 {
+        if self.pending_sounds.len() < 16 && self.rehearsal.is_none() {
             self.pending_sounds.push_back(name.into());
         }
     }
     /// 5.63 `NetAvatar::OnJump` 0x14050e240 picks a sound for every accepted jump,
     /// local or remote (remote jumps arrive as movement bit 0x80, 0x140522b17).
     pub fn jump_sound(&mut self, items: &ItemDatabase, wet: bool) {
+        if self.rehearsal.is_some() {
+            return;
+        }
         let jumper = crate::sound::Jumper {
             shown: &self.clothing,
             worn: &self.clothing,
@@ -652,14 +703,15 @@ impl Player {
         if let Some(file) = crate::sound::jump(jumper, items) {
             self.sound(file);
         }
+        self.emitters.jump();
         let looks = self.looks();
         self.effects.jumped(&looks, self.motion(), self.feet(), self.size);
         if let Some((kind, at, add)) = crate::small_details::jumped(self) {
             self.gear.put(kind, at, add.angle, add.value, add.value2, add.hit);
         }
     }
-    fn motion(&self) -> crate::clothing_effects::Motion {
-        crate::clothing_effects::Motion { jump_held: self.jump_held, ..crate::clothing_effects::Motion::of(self) }
+    fn motion(&self) -> crate::clothing::effects::Motion {
+        crate::clothing::effects::Motion { jump_held: self.jump_held, ..crate::clothing::effects::Motion::of(self) }
     }
     fn feet(&self) -> [f32; 2] {
         [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1]]
@@ -747,6 +799,7 @@ impl Player {
     pub fn respawned(&mut self) {
         self.dead = false;
         self.extra.just_respawned = true;
+        self.emitters.respawn();
         self.air_jump = false;
         self.pose.respawned();
         self.hurt_flash = 0.;
@@ -1101,6 +1154,29 @@ impl Player {
             now,
         ));
     }
+    /// One frame in a dungeon, where `dungeon.rs` moves the avatar in place of [`Player::step`]
+    /// (5.63 `OnUpdateDungeon` 140562b30, `SetVisualState` 140522e20): only the looks advance.
+    pub(crate) fn step_dungeon(&mut self, moved: DungeonMove, dt: f32, now: Duration) {
+        self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
+        self.pose.clock = now.as_millis() as u64;
+        self.remote = None;
+        self.position = moved.position;
+        self.velocity = moved.velocity;
+        self.grounded = moved.grounded;
+        self.facing_left = moved.left;
+        self.jump_held = moved.jump;
+        // Bits 18, 19 and 26: hand item, back item and double jump.
+        self.effects.set_active(moved.flags);
+        self.jump_wings = moved.flags & 0x400_0000;
+        self.animate(moved.grounded, dt.max(0.));
+    }
+    /// Highest running speed and gravity from the server's character state.
+    pub(crate) fn pace(&self) -> [f32; 2] {
+        self.movement.map_or([250., 1000.], |m| [m.speed_limit, m.gravity])
+    }
+    pub(crate) fn burned(&mut self) {
+        self.hurt_visual(Hurt::Fire);
+    }
     pub fn step(
         &mut self,
         input: Input,
@@ -1109,6 +1185,12 @@ impl Player {
         dt: f32,
         now: Duration,
     ) -> Result<(), String> {
+        if let Some(script) = self.script.take().filter(|_| self.local && !self.dead) {
+            for input in script.inputs {
+                self.step(input, world, items, script.dt, now)?;
+            }
+            return Ok(());
+        }
         self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
         self.pose.clock = now.as_millis() as u64;
         if self.dead && !self.local {
@@ -1221,7 +1303,8 @@ impl Player {
             };
             let dt = dt / steps as f32;
             self.jump_held = input.jump;
-            let jammed = crate::jammers::antigravity_on(world);
+            let known = self.rehearsal;
+            let jammed = known.map_or_else(|| crate::jammers::antigravity_on(world), |k| k.antigravity);
             let mars = crate::world_view::active_weather(world) == 7;
             // Face 4260 or feet 9420 keep the avatar running (5.63 1405319f0, 5.43
             // NetControllerLocal.c:190-215).
@@ -1257,7 +1340,7 @@ impl Player {
                 let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
                 let previous_ground = self.grounded;
                 let foreground = center.map_or(0, |t| t.foreground);
-                crate::area_items::fall_over(self, foreground, wet);
+                crate::clothing::area_items::fall_over(self, foreground, wet);
                 self.cross_water(wet, dt);
                 self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
                 // ProcessFloor (5.63 1405176f0, 5.43 140b83960).
@@ -1468,7 +1551,7 @@ impl Player {
                 let over_door = center
                     .and_then(|t| items.records.get(t.foreground as usize))
                     .is_some_and(|i| matches!(i.action, 13 | 27));
-                if !over_door {
+                if !over_door && known.is_none_or(|k| k.wells) {
                     let (force, near) = gravity_well_pull(world, items, self.center(), self.velocity[1]);
                     pull = force;
                     if near {
@@ -1506,6 +1589,7 @@ impl Player {
                         // 140515902: 700 px/s along the current motion for 250 ms, then stop.
                         if self.clock_ms.saturating_sub(tick) < DASH_MS {
                             self.velocity[0] = if self.velocity[0] < 0. { -DASH_SPEED } else { DASH_SPEED };
+                            crate::hit_marks::dash(self);
                         } else {
                             self.dash = DoubleTap::default();
                             self.velocity[0] = 0.;
@@ -1711,6 +1795,9 @@ impl Player {
         Ok(())
     }
     fn animate(&mut self, grounded: bool, dt: f32) {
+        if self.rehearsal.is_some() {
+            return;
+        }
         self.pose.left = self.facing_left;
         let [vx, vy] = if self.dead { [0.; 2] } else { self.velocity };
         if grounded {
@@ -1719,11 +1806,12 @@ impl Player {
         }
         self.pose.hand_open = self.effects.hand_active();
         let before = (self.pose.body_frame, self.pose.angles);
-        let dance = crate::area_items::before(self, dt);
+        let dance = crate::clothing::area_items::before(self, dt);
         self.pose.update(grounded, vx, vy, dt);
-        crate::area_items::after(self, &dance, dt);
+        crate::clothing::area_items::after(self, &dance, dt);
         crate::state_looks::after_pose(self, dt);
         crate::special_deaths::update(self, self.pose.clock, dt);
+        crate::hit_marks::update(self, dt);
         let mut flashes = self.flashes;
         flashes.update(self, self.jump_wings & 0x400_0000 != 0, dt);
         self.flashes = flashes;
@@ -1738,14 +1826,17 @@ impl Player {
             self.pose.angles = pose.arms.unwrap_or(before.1);
         }
         self.styles = styles;
-        if crate::custom_items::stops_walk(self) {
+        if crate::clothing::custom::stops_walk(self) {
             self.pose.bob = [0.; 2];
         }
-        crate::transformations::update(self, before.1, dt);
+        crate::clothing::transformations::update(self, before.1, dt);
         let looks = self.looks();
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
-        let wearer = crate::clothing_particles::Wearer::of(self);
+        let wearer = crate::clothing::particles::Wearer::of(self);
         self.gear.update(&wearer, dt);
+        let body = crate::clothing::emitters::Body::of(self, self.jump_wings & 0x400_0000 != 0);
+        self.emitters.update(&body, dt, &mut self.v2);
+        crate::clothing::punches::update(self);
         let mut gear = std::mem::take(&mut self.gear);
         crate::small_gaps::haze(self, dt, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
         let mut launch = std::mem::take(&mut self.launch);
@@ -1758,10 +1849,15 @@ impl Player {
         }
         let jetting = self.effects.jetting();
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
-        crate::custom_items::update(self, self.pose.clock, dt);
+        crate::clothing::custom::update(self, self.pose.clock, dt);
         let mut shades = std::mem::take(&mut self.shades);
-        shades.update(self, self.pose.clock, dt);
+        if shades.update(self, self.pose.clock, dt) && !self.invisible {
+            for emit in crate::clothing::hand_emitters::flash(self, shades.rand()) {
+                self.v2.emit(emit);
+            }
+        }
         self.shades = shades;
+        crate::clothing::hand_emitters::update(self, dt);
         crate::thrown_items::carry_egg(self, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;
@@ -1961,6 +2057,71 @@ impl Player {
             self.force_send = true;
         }
     }
+    /// Makes the next movement packet due at once. It is an ordinary packet and restarts the timer.
+    /// Whether the ordinary gap since the last movement packet has passed.
+    pub fn may_send(&self, now: Duration) -> bool {
+        now >= self.next_send
+    }
+    /// A state that the server must get at once, such as a punch or the answer to a correction.
+    pub fn state_is_urgent(&self) -> bool {
+        self.pending_flags & 0x804 != 0
+    }
+    /// What another avatar's last packet said, or how it stands if it has not moved yet.
+    pub fn last_movement(&self) -> Movement {
+        self.remote.map_or_else(
+            || Movement {
+                position: self.position,
+                velocity: [0.; 2],
+                flags: if self.facing_left { 0x30 } else { 0x20 },
+                item: 0,
+                tile: [-1; 2],
+            },
+            |(_, last, _)| last,
+        )
+    }
+    /// The packet that reports `state` as ours, and whether to send it reliably: like the
+    /// ordinary sender, only a repeated state is. The caller moves the avatar.
+    pub fn mirror_packet(&mut self, state: &Movement, now: Duration) -> (Vec<u8>, bool) {
+        let packet = state_packet(state.flags, 0, state.position, state.velocity, [-1; 2]);
+        let repeated = packet == self.previous_packet;
+        self.idle_repeated = repeated;
+        self.idle_force = false;
+        self.last_real_send = now;
+        self.next_send = now + Duration::from_millis(self.controls.tuning.send_interval_ms);
+        self.server_position = Some(state.position);
+        self.previous_packet = packet.clone();
+        (packet, repeated)
+    }
+    pub fn send_now(&mut self) {
+        self.next_send = Duration::ZERO;
+    }
+    /// Builds the movement packet for an instant-flight hop at `position` without moving the local
+    /// avatar there. Flag 0x800 makes the state due at once and puts it under the server's separate
+    /// ASAP counter. The caller positions the avatar at the route end afterwards.
+    pub fn blink_packet(
+        &mut self,
+        now: Duration,
+        position: [f32; 2],
+        profile: ProtocolVersion,
+    ) -> Option<Vec<u8>> {
+        let actual = self.position;
+        self.position = position;
+        self.velocity = [0.; 2];
+        self.pending_flags |= 0x800;
+        self.force_send = true;
+        let packet = self.packet_for_profile(now, profile);
+        self.position = actual;
+        packet
+    }
+    /// Where the server has this avatar: the last position we reported, or the one it put us at
+    /// since. `None` before the first of them.
+    pub fn server_position(&self) -> Option<[f32; 2]> {
+        self.server_position
+    }
+    /// How often the server has moved this avatar.
+    pub fn placements(&self) -> u32 {
+        self.placements
+    }
     /// 5.63 AvatarPacketSender::OnUpdate (0x1404f2600). A state waits for the next
     /// 200 ms slot unless its flags hold 0x800 (punch, build, death, respawn) or the
     /// idle check forced it. An unchanged state is sent once more, reliably, and then
@@ -1971,8 +2132,6 @@ impl Player {
         if !self.local || (!immediate && now < self.next_send) {
             return None;
         }
-        let mut b = vec![0; 61];
-        b[..4].copy_from_slice(&4u32.to_le_bytes());
         // GetVisualState 0x14050aea0: facing +0x61, ground contact +0xe0 (with 0x200000 while
         // render action 0x19, the wall hang, is set), ice +0xe1.
         let on_solid = self.grounded && self.velocity[1] >= 0.;
@@ -1981,19 +2140,9 @@ impl Player {
             | if on_solid { 0x20 } else { 0 }
             | if on_solid && self.wall_hang { 0x200000 } else { 0 }
             | if self.footing.slick { 0x20000 } else { 0 };
-        b[16..20].copy_from_slice(&flags.to_le_bytes());
-        b[24..28].copy_from_slice(&u32::from(self.hand_item).to_le_bytes());
-        for (off, value) in [
-            (28, (self.position[0] + 0.5).floor()),
-            (32, (self.position[1] + 0.5).floor()),
-            (36, self.velocity[0]),
-            (40, self.velocity[1]),
-        ] {
-            b[off..off + 4].copy_from_slice(&value.to_le_bytes());
-        }
+        let position = packet_position(self.position);
         let tile = if flags & 0x8e00 != 0 { self.hand_tile } else { [-1; 2] };
-        b[48..52].copy_from_slice(&tile[0].to_le_bytes());
-        b[52..56].copy_from_slice(&tile[1].to_le_bytes());
+        let b = state_packet(flags, self.hand_item, position, self.velocity, tile);
         // GetVisualState clears the pending flags, tile and item on every call.
         self.pending_flags = 0;
         self.hand_tile = [-1; 2];
@@ -2023,6 +2172,7 @@ impl Player {
         self.last_real_send = now;
         self.last_packet_reliable = flags & 4 != 0;
         self.previous_packet = b.clone();
+        self.server_position = Some(position);
         Some(b)
     }
     /// 5.63 ProcessTileWeAreOverLocalOrNot 0x14051c3e0: over a tile whose item below
@@ -3073,6 +3223,13 @@ fn numbers(b: &[u8], count: usize) -> Result<Vec<f32>, String> {
     }
     Ok(v)
 }
+/// The tile an avatar stands in: its centre column and the row of its feet.
+pub fn feet_tile(position: [f32; 2], size: [f32; 2]) -> [i32; 2] {
+    [
+        ((position[0] + size[0] * 0.5) / 32.).floor() as i32,
+        ((position[1] + size[1] - 1.) / 32.).floor() as i32,
+    ]
+}
 /// How a tile's contact treats an avatar, by the rules of `Player::touch_tile`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Danger {
@@ -3107,6 +3264,25 @@ pub fn tile_danger(world: &World, items: &ItemDatabase, index: usize) -> Danger 
     }
 }
 
+/// A 5.63 movement packet.
+fn state_packet(flags: u32, item: u16, position: [f32; 2], velocity: [f32; 2], tile: [i32; 2]) -> Vec<u8> {
+    let mut b = vec![0; 61];
+    b[..4].copy_from_slice(&4u32.to_le_bytes());
+    b[16..20].copy_from_slice(&flags.to_le_bytes());
+    b[24..28].copy_from_slice(&u32::from(item).to_le_bytes());
+    for (at, value) in [(28, position[0]), (32, position[1]), (36, velocity[0]), (40, velocity[1])] {
+        b[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    b[48..52].copy_from_slice(&tile[0].to_le_bytes());
+    b[52..56].copy_from_slice(&tile[1].to_le_bytes());
+    b
+}
+
+/// A position as a 5.63 movement packet carries it: whole pixels, halves rounded up.
+pub fn packet_position(position: [f32; 2]) -> [f32; 2] {
+    position.map(|v| (v + 0.5).floor())
+}
+
 /// Whether an avatar rectangle at `pos` overlaps a tile that blocks it.
 pub fn overlaps_solid(
     world: &World,
@@ -3124,7 +3300,7 @@ pub fn overlaps_solid(
 /// whose one-pixel top the avatar is not standing on. Returns the tile and whether it is a
 /// jump-through tile (the caller checks its alignment). The scan order is 5.43 only,
 /// unverified in 5.63 (the 5.63 ProcessFloor 1405176f0 calls the same probe).
-fn floor_tile(
+pub(crate) fn floor_tile(
     world: &World,
     items: &ItemDatabase,
     pos: [f32; 2],
@@ -3245,6 +3421,10 @@ struct DoubleTap {
 }
 
 impl DoubleTap {
+    /// A tap was made that the next one can turn into a dash, or a dash is on.
+    fn busy(&self) -> bool {
+        self.key_tap || self.tick.is_some()
+    }
     fn process(&mut self, enabled: bool, key: u8, down: bool, dt: f32, clock: u64) {
         if !enabled {
             *self = Self::default();
@@ -3322,7 +3502,7 @@ fn approach(value: f32, step: f32) -> f32 {
     value.signum() * (value.abs() - step).max(0.)
 }
 #[derive(Clone, Copy)]
-enum CollisionQuery {
+pub(crate) enum CollisionQuery {
     Support,
     Sweep(usize),
 }
@@ -3337,7 +3517,7 @@ pub(crate) fn collides_ignoring_one_way(
 ) -> Result<bool, String> {
     Ok(!matches!(collision_type, 2 | 5 | 7) && world.solid_for(index, collision_type, user_id)?)
 }
-fn blocked(
+pub(crate) fn blocked(
     world: &World,
     items: &ItemDatabase,
     pos: [f32; 2],
@@ -3422,7 +3602,10 @@ pub struct Players {
     pub battle: crate::battle::Battle,
     pub pet_battles: crate::pet_battle::PetBattles,
     pub balloon_warz: crate::balloon_warz::BalloonWarz,
+    pub v2: crate::particle_v2::System,
     pub card_battles: crate::card_battle::CardBattles,
+    pub dungeon: crate::dungeon::Dungeon,
+    pub party: crate::party_ui::Party,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
     pub zoom: f32,
@@ -3446,7 +3629,10 @@ impl Default for Players {
             battle: Default::default(),
             pet_battles: Default::default(),
             balloon_warz: Default::default(),
+            v2: Default::default(),
             card_battles: Default::default(),
+            dungeon: Default::default(),
+            party: Default::default(),
             local_id: None,
             zoom: 2.,
             camera_focus: None,
@@ -3511,6 +3697,7 @@ impl Players {
     }
     pub fn remove(&mut self, id: i32) {
         self.actors.remove(&id);
+        self.v2.leave(id);
         if self.local_id == Some(id) {
             self.local_id = None;
         }
@@ -3558,6 +3745,11 @@ impl Camera {
             ((p[0] - self.origin[0]) * self.zoom) as i32 as f32,
             ((p[1] - self.origin[1]) * self.zoom) as i32 as f32,
         ]
+    }
+
+    /// Where a point of the window lies in the world.
+    pub fn unproject(self, p: [f32; 2]) -> [f32; 2] {
+        [p[0] / self.zoom + self.origin[0], p[1] / self.zoom + self.origin[1]]
     }
 }
 

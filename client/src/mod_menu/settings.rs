@@ -33,6 +33,9 @@ pub enum Flag {
     HideWeather,
     Minimap,
     PathView,
+    InstantPathfinder,
+    GrabDrops,
+    DoorHopper,
     DesyncView,
     AutoHarvest,
     AutoFarm,
@@ -71,6 +74,9 @@ impl Flag {
         Flag::HideWeather,
         Flag::Minimap,
         Flag::PathView,
+        Flag::InstantPathfinder,
+        Flag::GrabDrops,
+        Flag::DoorHopper,
         Flag::DesyncView,
         Flag::AutoHarvest,
         Flag::AutoFarm,
@@ -108,10 +114,13 @@ impl Flag {
             Flag::HideWeather => "Hide weather",
             Flag::Minimap => "Minimap",
             Flag::PathView => "Show route",
+            Flag::InstantPathfinder => "Instant pathfinder",
+            Flag::GrabDrops => "Grab drops from afar (hold G and click one)",
+            Flag::DoorHopper => "Door-hopper (hold H and click a door or empty tile)",
             Flag::DesyncView => "Desync view",
             Flag::AutoHarvest => "Auto-harvest ready trees",
             Flag::AutoFarm => "Auto-farm the area",
-            Flag::FarmMove => "Move to reach farm tiles",
+            Flag::FarmMove => "Move to reach farm tiles (full cycle always moves)",
             Flag::CaptureTraffic => "Capture packets",
             Flag::HideMovement => "Hide movement packets",
             Flag::RecordLoop => "Loop playback",
@@ -174,6 +183,8 @@ pub enum FarmMode {
     Break,
     Place,
     Plant,
+    /// Harvest, collect, place, break and replant by itself (farm_cycle.rs).
+    Cycle,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -182,12 +193,19 @@ pub struct Waypoint {
     pub position: [f32; 2],
 }
 
+/// A door whose ID is known.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoorId {
+    pub tile: [i32; 2],
+    pub id: String,
+}
+
 /// A slider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Knob {
     FlySpeed,
     AirJumps,
-    PathSpeed,
+    PathStep,
     FreecamSpeed,
     TimeScale,
     Gravity,
@@ -217,6 +235,7 @@ pub enum Knob {
     Jitter,
     Loss,
     GuessRate,
+    KeepSeeds,
 }
 
 pub struct KnobSpec {
@@ -256,19 +275,20 @@ impl Knob {
     pub const GENERAL: &'static [Knob] = &[
         Knob::FlySpeed,
         Knob::AirJumps,
-        Knob::PathSpeed,
+        Knob::PathStep,
         Knob::FreecamSpeed,
         Knob::TimeScale,
         Knob::Latency,
         Knob::Jitter,
         Knob::Loss,
         Knob::GuessRate,
+        Knob::KeepSeeds,
     ];
     pub fn spec(self) -> KnobSpec {
         let (label, min, max, decimals) = match self {
             Knob::FlySpeed => ("Fly speed", 50., 3000., 0),
             Knob::AirJumps => ("Extra air jumps", 0., 10., 0),
-            Knob::PathSpeed => ("Route speed", 50., 3000., 0),
+            Knob::PathStep => ("Fly route: ms per block", 50., 1000., 0),
             Knob::FreecamSpeed => ("Freecam speed", 100., 5000., 0),
             Knob::TimeScale => ("Simulation speed", 0.05, 4., 2),
             Knob::Gravity => ("Gravity x", 0., 4., 2),
@@ -298,6 +318,7 @@ impl Knob {
             Knob::Jitter => ("Jitter (ms)", 0., 1000., 0),
             Knob::Loss => ("Movement packet loss (%)", 0., 100., 0),
             Knob::GuessRate => ("Password guess delay (s, 0 = max packet rate)", 0., 2., 2),
+            Knob::KeepSeeds => ("Seeds to keep back", 0., 200., 0),
         };
         KnobSpec { label, min, max, decimals }
     }
@@ -312,13 +333,19 @@ pub struct ModSettings {
     pub link: LinkConditions,
     pub fly_speed: f32,
     pub air_jumps: f32,
-    pub path_speed: f32,
+    pub path_step_ms: f32,
     pub path_mode: PathMode,
     pub freecam_speed: f32,
     pub time_scale: f32,
     pub farm_mode: FarmMode,
+    /// Full cycle: the block to farm, with its seed. `None` takes the item selected at the start.
+    pub farm_crop: Option<u16>,
+    /// Full cycle: seeds planted only when nothing is left growing.
+    pub keep_seeds: f32,
     pub binds: Vec<(Bind, String)>,
     pub waypoints: BTreeMap<String, Vec<Waypoint>>,
+    /// Doors hopped to, by world.
+    pub door_ids: BTreeMap<String, Vec<DoorId>>,
     pub panel: [f32; 2],
     /// Wanted panel size. A smaller window shows less without changing it.
     pub panel_size: [f32; 2],
@@ -342,11 +369,13 @@ impl Default for ModSettings {
             link: LinkConditions::default(),
             fly_speed: 400.,
             air_jumps: 0.,
-            path_speed: 500.,
+            path_step_ms: 200.,
             path_mode: PathMode::Fly,
             freecam_speed: 900.,
             time_scale: 1.,
             farm_mode: FarmMode::Break,
+            farm_crop: None,
+            keep_seeds: 0.,
             binds: vec![
                 (Bind::Menu, "F1".into()),
                 (Bind::Flag(Flag::Fly), "F2".into()),
@@ -357,6 +386,7 @@ impl Default for ModSettings {
                 (Bind::StepOnce, "F11".into()),
             ],
             waypoints: BTreeMap::new(),
+            door_ids: BTreeMap::new(),
             panel: [24., 96.],
             panel_size: [480., 720.],
             panel_collapsed: false,
@@ -418,7 +448,7 @@ impl ModSettings {
         match knob {
             Knob::FlySpeed => &mut self.fly_speed,
             Knob::AirJumps => &mut self.air_jumps,
-            Knob::PathSpeed => &mut self.path_speed,
+            Knob::PathStep => &mut self.path_step_ms,
             Knob::FreecamSpeed => &mut self.freecam_speed,
             Knob::TimeScale => &mut self.time_scale,
             Knob::Gravity => &mut t.gravity_scale,
@@ -445,6 +475,7 @@ impl ModSettings {
             Knob::PickupMargin => &mut self.interaction.pickup_margin,
             Knob::Loss => &mut self.link.loss_percent,
             Knob::GuessRate => &mut self.guess_rate,
+            Knob::KeepSeeds => &mut self.keep_seeds,
             Knob::SendInterval | Knob::Latency | Knob::Jitter => unreachable!(),
         }
     }

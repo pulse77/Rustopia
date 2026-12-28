@@ -44,6 +44,35 @@ For each movement packet, measured from the last accepted position:
 - `max_movement_before_forced_jump_back` **18** is read from the config, but nothing in the
   server code was found to use it.
 
+### Live check of single hops (2026-12-26, live 5.63 server, one world)
+
+The route check was repeated outside the server and compared with hops sent to the live server.
+The search goes left, up, down and right only, never down into a platform or against a one-way
+block. It takes the first waiting tile with the least distance to both ends together, and it does
+not drop tiles that wait twice, so open space uses up the 300 steps quickly.
+
+The check explains 111 of 112 different hops, sent alone or inside instant flights:
+
+| Hop | Live result |
+|---|---|
+| Clear line, or up to 297 steps | all let through |
+| No clear line and 304 to 520 steps | 8 refused, 1 let through (351 steps; why is open) |
+| No way at all, for example behind a locked door | 6 of 6 refused |
+
+Refused hops only moved the avatar back to the last accepted position.
+
+A diagonal step between two blocks that touch at a corner was refused too. There the straight line
+runs exactly through the corner, so rounding decides; the client counts such a line as blocked.
+With these rules an instant flight of 55 hops (about 1,000 blocks on foot), sent in one burst, was
+let through completely.
+
+Two later bursts of 45 and 34 unreliable hops stopped halfway, at hops accepted in other flights.
+The server sent 32 and 5 corrections where 34 and 6 hops were left, so some hops never arrived. The
+counts fit ENet's own throttle on the sending side (30 of 32: hops 12 and 44, and hop 29); this is
+inferred from the counts, not observed. Bursts are sent reliably since; that is not checked live yet.
+
+A pickup sent between the hops there and the hops back worked live (3 Big Locks collected).
+
 ## Packet counts (code for movement, config for the rest)
 
 | What | Log | Ban |
@@ -107,3 +136,16 @@ Only part of the above (`session_rules.hpp`): the NaN and speed checks, the 700 
 punch per 150 ms, and the 10-tile pickup reach. It does not yet have the 300 px snap-back, the
 solid-block check, the line-of-sight and route checks, the packet counters, the suspicion
 points, or the float, water and spike detectors.
+
+## Possible temporary block after fast door saves (live, 2026-12-26)
+
+Suspected, not confirmed. About 20 `door_edit` replies were sent within roughly 5 seconds, most of
+them without an open window, with several same-world joins and wrenches in the minutes around
+them. The server dropped the connection about 45 seconds after that burst, during slower tests.
+
+For at least 11 minutes afterwards the login was still accepted, but the game server did not
+answer a connection (each try ended after 10 s without a reply). The internet connection was fine.
+There was no ban or kick message. A server outage would look the same: the official client was not
+tried at the time.
+
+Until this is settled, space live tests by a few seconds and do not repeat ignored packets quickly.

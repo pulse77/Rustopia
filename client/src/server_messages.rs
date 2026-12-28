@@ -243,6 +243,11 @@ impl ServerMessages {
         self.timer.map(|end| end.saturating_sub(now))
     }
 
+    /// Dungeons write their own line here (5.63 `140770340`).
+    pub fn set_extra(&mut self, text: String) {
+        self.extra = text;
+    }
+
     pub fn extra_text(&self) -> &str {
         &self.extra
     }

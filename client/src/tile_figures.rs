@@ -190,12 +190,12 @@ pub(crate) fn draw(
         return false;
     };
     // Without this, items with a render file would show the stand-in picture items.dat has.
-    let scene = crate::clothing_render::Scene {
+    let scene = crate::clothing::render::Scene {
         ms: now.as_millis() as u64,
         mods: if item.action == 49 { crate::item_renderer::MANNEQUIN } else { 0 },
         ..Default::default()
     };
-    let mut wardrobe = crate::clothing_render::Wardrobe::default();
+    let mut wardrobe = crate::clothing::render::Wardrobe::default();
     wardrobe.update(&shown.player, db, &scene);
     shown.player.wardrobe = wardrobe;
     crate::avatar_render::draw_figure(c, textures, camera, &shown.player, db, shown.scale, &shown.body, now);
@@ -358,7 +358,7 @@ mod tests {
             assert!(at(&list, asset).is_none(), "{asset}");
         }
         // Face item 0x2dc8 and hat 0x2a34 sit ten pixels lower than others.
-        // Both are drawn by `clothing_classes`, 14 and 12 pixels above the feet.
+        // Both are drawn by `clothing::classes`, 14 and 12 pixels above the feet.
         let low = shown(7000, 88, &portrait_extra(3, 0x2dc8, 0x2a34, 0));
         let feet = low.player.position[1] + low.player.size[1];
         let heights: Vec<_> = layers(&low, &db)

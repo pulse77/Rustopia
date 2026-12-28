@@ -1,6 +1,6 @@
 # Clothing effects
 
-What 5.63 does with special clothes, and what `client/src/clothing_effects.rs` covers. The full
+What 5.63 does with special clothes, and what `client/src/clothing/effects.rs` covers. The full
 list of items with a class of their own is `coverage/clothing-classes.tsv` (1215 rows).
 
 Evidence labels: **5.63** means the item IDs and the branch were checked in the 5.63 dump.
@@ -16,7 +16,7 @@ chest, ances.
 
 1. A map filled at start-up (5.63 `14047c380`, entries added by `140488690`): 739 items.
 2. Otherwise the item's `GameData/ItemRenderers` XML file, as `ItemConfigRenderObject`
-   (`1401ccd80`): 331 items. The client reads these in `item_renderer.rs` and `clothing_render.rs`.
+   (`1401ccd80`): 331 items. The client reads these in `item_renderer.rs` and `clothing/render.rs`.
 3. Otherwise the render flags in items.dat: 145 items. They become a variant of another item,
    an overlay (`1402bd340`), a whole-figure replacement, a cape with a front half (`1401c7630`)
    or the generic animated item (`1401c8660`).
@@ -190,7 +190,7 @@ Tentacles 8586 (0xdd), Rayman's Hair 5482 (0x38), Rayman's charge (0x37), Dracon
 
 ## Items drawn from recorded classes (2026-12-22)
 
-`client/src/clothing_classes.rs` draws 309 items from 270 classes. Its table was recorded by running
+`client/src/clothing/classes.rs` draws 309 items from 270 classes. Its table was recorded by running
 the 5.63 classes' own code from the memory image, not by watching the running game. A few were seen in
 the Rust client on the private server: the wings Garuda, American Eagle, Pegasus, Archangel,
 Bloodmoon, Heartbreak and Royal Spirit; the mounts 13258, 12042, 11468, 13120 and 10688; the auras
@@ -217,7 +217,7 @@ Still missing or doubtful:
 
 ## Particles of worn items (2026-12-22)
 
-`client/src/clothing_particles.rs` gives off the particles of about 120 items, mostly recorded by
+`client/src/clothing/particles.rs` gives off the particles of about 120 items, mostly recorded by
 running the 5.63 code from the memory image.
 
 - 5.43 only: 288, 602, the Saturday Wings while dancing, the picture of kind 0x7e, the rules of kind
@@ -231,7 +231,7 @@ running the 5.63 code from the memory image.
 
 ## Hand items (2026-12-22)
 
-`client/src/hand_classes.rs` draws 143 hand items that have a class of their own, recorded like the
+`client/src/clothing/hands.rs` draws 143 hand items that have a class of their own, recorded like the
 clothes above and turned with our arm. 78 more draw only their ordinary picture. It also draws eight of
 the leftovers: 5088, 5200, 5206, 10044, 11306, 14048, 14068 and 14070.
 

@@ -70,7 +70,7 @@ impl Attempt {
 
     /// Google, Apple or Grow ID on the official page. The user may take minutes,
     /// so the window enforces its own limits inside this deadline.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub fn begin_web(id: u64) -> Self {
         Self::Live(spawn_job(
             id,
@@ -85,7 +85,7 @@ impl Attempt {
 
     /// Reconnect with an existing session: server discovery only, then the same
     /// token. The route comes from the new discovery response.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub fn reconnect(id: u64, session: AuthSession) -> Self {
         Self::Live(spawn_job(
             id,

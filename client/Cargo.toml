@@ -10,7 +10,7 @@ default = ["mod-menu", "lua"]
 # Developer and admin tools (F1). Build without them: --no-default-features.
 mod-menu = []
 # Lua script executor in the F1 menu. Builds the Luau VM from source (needs a C++ compiler).
-lua = ["mod-menu", "dep:mlua"]
+lua = ["mod-menu", "dep:mlua", "dep:bevy_egui", "dep:egui_code_editor"]
 
 [dependencies]
 bevy = { version = "0.18", default-features = false, features = ["2d", "audio", "wav", "vorbis"] }
@@ -24,6 +24,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 md-5 = "0.10"
 mlua = { version = "0.12.3", default-features = false, features = ["luau", "serde"], optional = true }
+# The Lua code editor. Both are on egui 0.33, the release for Bevy 0.18.
+bevy_egui = { version = "0.39.1", default-features = false, features = ["manage_clipboard", "render", "default_fonts"], optional = true }
+egui_code_editor = { version = "=0.2.21", default-features = false, features = ["editor", "egui"], optional = true }
+
+# See vendor/cpal/PATCHED.md.
+[patch.crates-io]
+cpal = { path = "vendor/cpal" }
 
 [profile.dev]
 opt-level = 1
@@ -43,3 +50,9 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
+gtk = "0.18"
+soup3 = "0.5"
+webkit2gtk = { version = "2.0", features = ["v2_40"] }

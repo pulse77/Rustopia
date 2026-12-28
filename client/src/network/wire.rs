@@ -29,6 +29,22 @@ pub struct Update<'a> {
     pub payload: &'a [u8],
 }
 
+impl Update<'_> {
+    /// The header's integer at `offset`.
+    pub fn int(&self, offset: usize) -> Result<i32, String> {
+        Ok(u32_at(self.payload, offset)? as i32)
+    }
+
+    pub fn float(&self, offset: usize) -> Result<f32, String> {
+        Ok(f32::from_bits(u32_at(self.payload, offset)?))
+    }
+
+    /// The tile the packet is about.
+    pub fn tile(&self) -> Result<[i32; 2], String> {
+        Ok([self.int(44)?, self.int(48)?])
+    }
+}
+
 pub fn decode(bytes: &[u8]) -> Result<Message<'_>, String> {
     decode_for_profile(bytes, ProtocolVersion::Legacy2994)
 }

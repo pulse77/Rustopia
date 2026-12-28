@@ -36,12 +36,13 @@ use media_job::fetch_picture;
 pub use media_job::default_cache as default_media_cache;
 use enet_socket::NewPacketSocket;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
-pub use session::Bubble;
-pub use session::CONSOLE_HISTORY_LIMIT;
+pub use session::{Bubble, CONSOLE_HISTORY_LIMIT, Session};
 mod config;
 pub mod diagnostics;
 pub use config::{ConnectionOptions, TransportMode};
 pub use session::State;
+#[cfg(feature = "mod-menu")]
+pub use session::mirror::Mirror;
 pub(crate) use session::server_calls;
 pub use session::world_name as session_world_name;
 pub use session::local_icon_state;
@@ -57,7 +58,7 @@ pub struct Connection {
     host: Host<NewPacketSocket>,
     peer: PeerID,
     transport: TransportMode,
-    pub session: session::Session,
+    pub session: Session,
     start: Instant,
     media_config: Option<MediaConfig>,
     media_job: Option<media_job::MediaJob>,
@@ -134,7 +135,7 @@ impl Connection {
             .transpose()?
             .filter(|db| db.version >= 12);
         let transport = options.transport;
-        let mut session = session::Session::with_options(name, wire_cache, options)?;
+        let mut session = Session::with_options(name, wire_cache, options)?;
         if session.profile.modern() {
             session.updater = media_config.clone();
         }
@@ -180,6 +181,15 @@ impl Connection {
     /// Queues an application packet for the server as is.
     pub fn send_raw(&mut self, bytes: Vec<u8>, reliable: bool) {
         self.session.queue_raw(bytes, reliable);
+        if let Err(error) = self.flush_outgoing() {
+            self.session.fail(error);
+        }
+    }
+    /// Queues several application packets and flushes them together.
+    pub fn send_raw_many(&mut self, packets: impl IntoIterator<Item = Vec<u8>>, reliable: bool) {
+        for bytes in packets {
+            self.session.queue_raw(bytes, reliable);
+        }
         if let Err(error) = self.flush_outgoing() {
             self.session.fail(error);
         }

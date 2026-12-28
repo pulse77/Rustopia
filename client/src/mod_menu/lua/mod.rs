@@ -1,6 +1,8 @@
 //! Lua script executor. Scripts are Luau files in `<data folder>/scripts`; each runs in
 //! its own sandboxed VM (vm.rs) and reaches the game only through [`Host`], which the
-//! runtime implements with the shared commands in `commands.rs`.
+//! runtime implements with the shared commands in `runtime/commands.rs`.
+pub mod editor;
+pub mod editor_view;
 mod events;
 mod vm;
 
@@ -27,7 +29,7 @@ const ACTIONS: &[&str] = &[
     "move", "jump", "stop", "join", "leave", "select", "use_tile", "activate", "chat", "hud",
     "set_skin", "wrench_player", "collect", "dialog_set", "dialog_check", "dialog_click",
     "dialog_submit", "dialog_close", "net_text", "net_raw", "net_packet", "net_inject", "teleport",
-    "route_start", "route_cancel", "mod_set", "knob_set", "farm", "waypoint_add",
+    "route_start", "route_cancel", "grab", "hop", "mod_set", "knob_set", "farm", "waypoint_add",
     "waypoint_remove", "recorder",
 ];
 
@@ -67,9 +69,8 @@ pub enum Request {
     Stop(String),
     StopAll,
     Line(String),
-    /// Creates an empty script and opens it.
-    New,
     /// Opens a script in the program Windows has for it.
+    #[cfg_attr(not(windows), allow(dead_code))]
     Edit(String),
     OpenFolder,
     ClearLog,
@@ -103,6 +104,7 @@ pub struct Panel {
     pub log: Vec<Line>,
     pub requests: Vec<Request>,
     pub keys: Vec<String>,
+    pub editor: editor::Editor,
     revision: u64,
 }
 
@@ -152,6 +154,7 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("example_auto_reply.luau", include_str!("examples/example_auto_reply.luau")),
     ("example_place_and_break.luau", include_str!("examples/example_place_and_break.luau")),
     ("example_harvest.luau", include_str!("examples/example_harvest.luau")),
+    ("example_farm_cycle.luau", include_str!("examples/example_farm_cycle.luau")),
     ("example_collect_drops.luau", include_str!("examples/example_collect_drops.luau")),
     ("example_count_blocks.luau", include_str!("examples/example_count_blocks.luau")),
     ("example_chat_log.luau", include_str!("examples/example_chat_log.luau")),
@@ -223,7 +226,6 @@ impl Scripts {
                 Request::Stop(file) => self.stop(&file, host),
                 Request::StopAll => self.stop_all(host),
                 Request::Line(line) => self.line(&line),
-                Request::New => self.create(),
                 Request::Edit(file) => self.open(&self.root.join(file)),
                 Request::OpenFolder => self.open(&self.root),
                 Request::ClearLog => self.log.clear(),
@@ -387,19 +389,87 @@ impl Scripts {
         }
     }
 
-    /// Writes the first free `script_N.luau` and opens it.
-    fn create(&mut self) {
-        for n in 1..1000 {
-            let path = self.root.join(format!("script_{n}.luau"));
-            match std::fs::File::create_new(&path).and_then(|mut f| f.write_all(TEMPLATE.as_bytes())) {
-                Ok(()) => {
-                    self.next_scan = 0.;
-                    return self.open(&path);
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(error) => return self.log.push("lua", &format!("cannot create a script: {error}"), true),
+    // The editor's side of the folder.
+
+    pub fn read(&self, file: &str) -> Result<String, String> {
+        std::fs::read_to_string(self.script_path(file)?).map_err(|e| e.to_string())
+    }
+
+    pub fn exists(&self, file: &str) -> bool {
+        self.script_path(file).is_ok_and(|path| path.exists())
+    }
+
+    /// Replaces a script's text. With `seen` the new time counts as already noticed, so
+    /// [`Scripts::scan`] does not restart it.
+    pub fn save(&mut self, file: &str, text: &str, seen: bool) -> Result<(), String> {
+        let path = self.script_path(file)?;
+        // Write through a link rather than replacing it with a file.
+        let target = path.canonicalize().unwrap_or(path);
+        let mut temporary = target.clone().into_os_string();
+        temporary.push(".tmp");
+        std::fs::write(&temporary, text)
+            .and_then(|()| std::fs::rename(&temporary, &target))
+            .map_err(|error| {
+                let _ = std::fs::remove_file(&temporary);
+                error.to_string()
+            })?;
+        if seen {
+            self.seen(file)?;
+        }
+        self.next_scan = 0.;
+        Ok(())
+    }
+
+    /// Lists `file` as it is on disk now.
+    pub fn seen(&mut self, file: &str) -> Result<(), String> {
+        let modified = std::fs::metadata(self.script_path(file)?).map_err(|e| e.to_string())?.modified().ok();
+        match self.entries.iter_mut().find(|e| e.file == file) {
+            Some(entry) => entry.modified = modified,
+            None => {
+                self.entries.push(Entry { file: file.into(), modified, state: State::Idle });
+                self.entries.sort_by(|a, b| a.file.cmp(&b.file));
             }
         }
+        Ok(())
+    }
+
+    /// Writes a new script and returns its file name; `.luau` is added to a bare name.
+    pub fn create(&mut self, name: &str) -> Result<String, String> {
+        let name = name.trim();
+        let file = if name.ends_with(".lua") || name.ends_with(".luau") {
+            name.to_string()
+        } else {
+            format!("{name}.luau")
+        };
+        let path = self.script_path(&file)?;
+        match std::fs::File::create_new(path).and_then(|mut f| f.write_all(TEMPLATE.as_bytes())) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(format!("{file} already exists")),
+            Err(error) => return Err(format!("cannot create {file}: {error}")),
+        }
+        self.seen(&file)?;
+        self.next_scan = 0.;
+        Ok(file)
+    }
+
+    /// Removes a script's file; the next scan stops it.
+    pub fn delete(&mut self, file: &str) -> Result<(), String> {
+        std::fs::remove_file(self.script_path(file)?).map_err(|e| e.to_string())?;
+        self.next_scan = 0.;
+        Ok(())
+    }
+
+    /// The path of a script directly in the folder.
+    fn script_path(&self, file: &str) -> Result<PathBuf, String> {
+        let stem = file.strip_suffix(".luau").or_else(|| file.strip_suffix(".lua"));
+        let valid = stem.is_some_and(|stem| !stem.is_empty())
+            && !file.ends_with(".d.luau")
+            && !file.starts_with('.')
+            && !file.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':'));
+        if !valid {
+            return Err(format!("invalid script name {file}"));
+        }
+        Ok(self.root.join(file))
     }
 
     fn open(&self, path: &Path) {

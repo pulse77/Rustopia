@@ -111,8 +111,7 @@ inline std::string weather_header(unsigned index) {
 }
 // GameServer::GetGrowtopiaTimeShort @004ef1d0: "hour:minute on month/day".
 inline std::string short_time() {
-    const auto t=std::time(nullptr); std::tm local{};
-    localtime_s(&local,&t);
+    const auto t=std::time(nullptr); std::tm local=platform::local_time(t);
     char text[32]; std::snprintf(text,sizeof text,"%02d:%02d on %d/%d",local.tm_hour,local.tm_min,local.tm_mon+1,local.tm_mday);
     return text;
 }

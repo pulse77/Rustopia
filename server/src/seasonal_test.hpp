@@ -46,10 +46,10 @@ static void seasonal_test() {
     // Pineapples: the 200th fills the belly; only others can feed a full player.
     apply(pineapple);
     set_stat(b,pineapples_now,199);
-    check(pineapples::eaten(a,b,pineapples::fruit) && pineapples::level(b)==1 && !stat(b,pineapples_now) && stat(b,pineapples_today)==1,"first level");
+    check(pineapples::eaten(a,b,pineapples::fruit) && pineapples::level(b)==1 && !get_stat(b,pineapples_now) && get_stat(b,pineapples_today)==1,"first level");
     pineapples::eaten(b,b,pineapples::super_fruit); pineapples::eaten(b,b,pineapples::super_fruit);
     check(pineapples::level(b)==3 && !pineapples::eaten(b,b,pineapples::fruit),"full");
-    check(pineapples::eaten(a,b,pineapples::fruit) && playmod_manager::has(a,112) && stat(b,pineapples_now)==1,"magic for the thrower");
+    check(pineapples::eaten(a,b,pineapples::fruit) && playmod_manager::has(a,112) && get_stat(b,pineapples_now)==1,"magic for the thrower");
     const auto had=a.inventory.items;
     playmod_manager::apply(&pa,a,playmod_manager::remove(a,112));
     check(a.inventory.items!=had && saw("PINEAPPLE MAGIC!``"),"prize when the magic ends");
@@ -70,7 +70,7 @@ static void seasonal_test() {
     // A new day clears the counters; seconds played decide the moderators' bonus.
     set_stat(b,maintenance_day,1); set_stat(b,blarney,255); set_stat(b,played_today,50);
     features::maintenance(&pb,b);
-    check(!stat(b,blarney) && !stat(b,played_today) && stat(b,maintenance_day)==uint32_t(side::wall_day()),"daily maintenance");
+    check(!get_stat(b,blarney) && !get_stat(b,played_today) && get_stat(b,maintenance_day)==uint32_t(side::wall_day()),"daily maintenance");
 
     // Deathmatch: two hits kill, the puncher gets the gems.
     events::Event fight; fight.id=2; fight.world="SEASONTEST"; events::manager.active.push_back(fight);

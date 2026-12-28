@@ -123,8 +123,8 @@ function require(name)
 	return result
 end
 
-local function route(x, y, mode)
-	local started, reason = call("route_start", { x = x, y = y, mode = mode })
+local function route(x, y, mode, no_wait)
+	local started, reason = call("route_start", { x = x, y = y, mode = mode, no_wait = no_wait == true })
 	if not started then
 		return nil, reason
 	end
@@ -185,8 +185,18 @@ player = {
 	walk_to = function(x, y)
 		return route(x, y, "walk")
 	end,
-	fly_to = function(x, y)
-		return route(x, y, "fly")
+	fly_to = function(x, y, no_wait)
+		return route(x, y, "fly", no_wait)
+	end,
+	grab = function(x, y)
+		local reply, reason = call("grab", { x = x, y = y })
+		if not reply then
+			return nil, reason
+		end
+		return true, if reply.returned then "returned" else "stayed"
+	end,
+	hop = function(x, y)
+		return act("hop", { x = x, y = y })
 	end,
 	cancel_route = function()
 		return act("route_cancel")
@@ -499,6 +509,18 @@ mods = {
 	end,
 	farm_area = function(x1, y1, x2, y2, mode)
 		return act("farm", { x1 = x1, y1 = y1, x2 = x2, y2 = y2, mode = mode })
+	end,
+	farm_cycle = function(x1, y1, x2, y2, item, keep_seeds)
+		if keep_seeds then
+			local ok, reason = act("knob_set", { name = "KeepSeeds", value = keep_seeds })
+			if not ok then
+				return nil, reason
+			end
+		end
+		return act("farm", { x1 = x1, y1 = y1, x2 = x2, y2 = y2, mode = "Cycle", item = item })
+	end,
+	farm_status = function()
+		return read("mods", "farm")
 	end,
 	clear_farm = function()
 		return act("farm", { clear = true })

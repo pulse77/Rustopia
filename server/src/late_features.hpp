@@ -98,13 +98,13 @@ inline void costumes(ENetPeer*,Session& s) {
 // RetroactiveCheck @00882990. The account's age counts from its first day on this server [S].
 inline void retroactive(ENetPeer* peer,Session& s) {
     const int64_t today=side::wall_day();
-    if(!stat(s,first_day)) set_stat(s,first_day,uint32_t(today));
-    const int age=int(today-int64_t(stat(s,first_day))), level=int(s.level);
+    if(!get_stat(s,first_day)) set_stat(s,first_day,uint32_t(today));
+    const int age=int(today-int64_t(get_stat(s,first_day))), level=int(s.level);
     credit(s,56,age,true);
     if(level>=50) {
         credit(s,84,age,true);
-        const auto hours=stat(s,play_seconds)/3600;
-        if(is(anniversary) && age>1094 && stat(s,play_seconds)>360000 && !stat(s,anniversary_gift) && s.inventory.add(4374,1)) {
+        const auto hours=get_stat(s,play_seconds)/3600;
+        if(is(anniversary) && age>1094 && get_stat(s,play_seconds)>360000 && !get_stat(s,anniversary_gift) && s.inventory.add(4374,1)) {
             set_stat(s,anniversary_gift,1);
             side::send_inventory(peer,s);
             side::bubble(peer,s.id,"For joining us on our Fourth Anniversary, playing for "+std::to_string(hours)+" hours over the last "+std::to_string(age)
@@ -137,10 +137,10 @@ inline bool top_ten_world(int32_t user) {
     return false;
 }
 inline void maintenance(ENetPeer* peer,Session& s) {
-    const auto today=uint32_t(side::wall_day()), last=stat(s,maintenance_day);
+    const auto today=uint32_t(side::wall_day()), last=get_stat(s,maintenance_day);
     if(last==today) return;
     set_stat(s,maintenance_day,today);
-    const auto played=stat(s,played_today);
+    const auto played=get_stat(s,played_today);
     set_stat(s,played_today,0);
     if(!is(pineapple) || today-last>=20) { set_stat(s,pineapples_today,0); set_stat(s,pineapples_now,0); }
     set_stat(s,blarney,0); // HolidayDailyPlayerMaint @005ebef0
@@ -186,8 +186,8 @@ inline void token_bonus(ENetPeer* peer,Session& s) {
 }
 inline void second(ENetPeer* peer,Session& s) {
     token_bonus(peer,s);
-    set_stat(s,play_seconds,stat(s,play_seconds)+1);
-    set_stat(s,played_today,stat(s,played_today)+1);
+    set_stat(s,play_seconds,get_stat(s,play_seconds)+1);
+    set_stat(s,played_today,get_stat(s,played_today)+1);
     maintenance(peer,s); // midnight while online
 }
 

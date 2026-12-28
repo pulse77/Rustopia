@@ -1,47 +1,29 @@
-# Parked: silkworms, XML pets and pets with their own drawing
+# Silkworms, XML pets and pets with their own drawing
 
-Parked on 2026-12-22 to work on clothing and the shop first. This is what is needed to resume.
-Findings are from reading 5.63 unless marked 5.43. Nothing here was run.
+Parked on 2026-12-22, connected on 2026-12-25. Findings are from reading 5.63 unless marked 5.43.
+Nothing here was compared with the running original.
 
 ## State
 
-Three files are written but **no module declares them**, so the build ignores them. They have
-never been compiled and have no tests. The game still does not draw these pets.
-
 | File in `client/src` | Content |
 | --- | --- |
-| `pet_silkworm.rs` | `DrawSilkworm`: `Pose`, `Worm`, `parts`, `draw`; sheet `game/selk.rttex`. Must be a child module of `pets.rs` (uses its private `Sprite` and `Anchor`) |
-| `pet_objects.rs` | Cells of 11 pets with a render object of their own: 11460, 11764, 11788, 12284, 12372, 12382, 12416, 13168, 13374, 13402, 13496. Must be a child module of `pets.rs` |
-| `item_renderer.rs` | Reader and player for the game's `GameData/ItemRenderers` XML files (`installed`, `Renderer`, `Play`, `Layer`, `Emission`), read in place from the installed game. Written for pets; the clothing work may change it |
+| `pet_silkworm.rs` | `DrawSilkworm`: `Pose`, `Worm`, `parts`, `draw`; sheet `game/selk.rttex` |
+| `pet_objects.rs` | Cells of 17 pets whose render object only picks cells |
+| `pet_sprites.rs` | 23 more with rules of their own, and what all 40 draw, second pet included |
+| `pet_files.rs` | Pets an ItemRenderers XML draws: movement, state, particles, drawing |
+| `item_renderer.rs` | Reader and player for the XML files, shared with clothing |
 
-## What remains, in order
+## Not drawn
 
-1. Declare the modules in `pets.rs` with `#[path]` and compile.
-2. `textures()`: add the silkworm sheet for class 0x15, the `extra_file` of `objects::of` items and
-   `Renderer::files()`. Keep `sheet()` returning `None` for these pets; tests rely on it.
-3. `Owner`: add `emote`, `ances: u16` and `chair: Option<[f32; 2]>`.
-4. `setup`: scan `ances` last and create a `Play` for XML items. When pet 0x360a or 0x2d94 is
-   removed, move it to the owner's heel before the puff (`14043fd59`).
-5. `advance`: write the two XML movements below and call `Play::update` every frame. Its type 5
-   result becomes `Puff` kind 5.
-6. `draw` and `draw_fighter`: draw all three kinds. An XML twin is an extra copy drawn first at
-   `twin` (x negated when the owner faces left). Skip an object's twin when `has_twin()` is false.
-7. `pet_battle.rs`: `Style` needs `dead` and `shadow`; `fight` and `fighter` must drive `Play`
-   without the XML movement.
-8. UFO pet seat positions.
-9. Tests: silkworm parts, object cells, XML parsing, bad XML, every installed pet file. Update
-   `every_battle_pet_is_drawn`, which expects 16 missing pets.
-10. Update the header comment of `pets.rs`.
+- Render objects (21): 6756, 7648, 10288, 10998, 11142, 11354, 11562, 11704, 11706, 12180, 12304,
+  12350, 12640, 13116, 13118, 13686, 14240, 14266, 14292, 14342, 14960. They keep state machines or
+  move the pet themselves, or were not read. 7384 is in `OWN_RENDERER` too but is not a pet.
+- 16384 Shadow-You: its file draws a copy of the avatar (`RenderClone`).
+- The Food Replicator's clouds and the Avocado Advocate's punch effects.
+- The shadow pet's trail (particle 0x7f): `Particles::shadows()` gives owner, position and opacity,
+  but `pets.rs` has no draw call taking them.
 
-Hooks elsewhere:
-
-- `network/session.rs`, `OnSetClothing`: keep the x value of the fifth argument on the player,
-  checked like the other ids; `Owner::of` copies it to `ances`.
-- `network/session.rs`, after `Owner::of`: set `chair` once the client tracks sitting.
-- The shadow pet's trail (particle 0x7f): `particles.rs` `Particles::shadows()` gives owner,
-  position and opacity, but `pets.rs` has no draw call taking them, so the trail is not drawn.
-
-## Findings not in code
+## Findings
 
 **Silkworm** (`140406bb8`-`140406cf0` inside `RenderAPet` `1404056a0`; `DrawSilkworm` `14045c460`)
 
@@ -68,8 +50,26 @@ Hooks elsewhere:
   |steps[0].speed.x| > 0.1.
 - Always: owner speed.y > 0.1 resets the timer to FlightDuration (`140a97bf4`).
 
-**Render objects** (5.43): 32x32 cells of `extra_file`, bottom centre at the pet, scale 1. With
-`plain()`, bounce, rotation and force colour apply too.
+**`SetPetFlySit`** (`140a97710`; body read in 5.43)
+
+- Until the timer reaches FlyTime the pet flies as class 1 does. Then each axis moves toward the
+  owner + (dir x Offset.x, Offset.y) at Speed; within one pixel it stops and faces as its owner.
+- An owner action other than 0 restarts the timer.
+
+**`ItemConfigRenderObject::RenderPet`** (`1402246a0`)
+
+- `UsePetForceFaceTime`: without a forced side the pet faces as steps[0].
+- `PetUpdatesFacing` (not in 5.43) mirrors the file's movements by the pet's side, not the owner's.
+- The twin hat's second pet comes first, at the pet + `PetOffsetDuplication`, negated when the
+  owner faces left. It does not lag behind.
+- `UpdatePet` runs only for class 0x26 (5.43). `distanceToPet` is the distance from the owner's to
+  the pet's bottom centre (`140a959b0`).
+
+**Pet battles** (5.43): `ClientPetBattle` calls `PetRenderer::Render`, which knows neither render
+objects nor files, so every pet shows its item's sheet by class, or its `BattleAnimation`.
+
+**Render objects** (5.43): 32x32 cells, bottom centre at the pet, scale 1. The cell tables also
+found in 5.63 are listed in the headers of `pet_objects.rs` and `pet_sprites.rs`.
 
 **UFO pet** (`140443e50`, after 2 s idle): asleep, the centre of the tile under the owner, y - 6;
 sitting, chair y - 40 and chair x - 10 facing right or - 2 facing left.
@@ -95,22 +95,13 @@ then:
 **Battle emitters**: 6 of the 398 V2 particle fields in `BattlePets.xml` are not 0 (1 twice, 11,
 47, 53, 206). Start them beside `Reply::launch` in `pet_battle.rs` once the emitter system exists.
 
-## XML pets the reader refuses
-
-- MightyEagle and Slayer7sNevermore use `SetPetFlySit`.
-- ShadowYou uses `RenderClone` and `SetTint`.
-- CinderSprites does vector arithmetic inside `RenderPet`.
-- MechasaurusRex mirrors its gun after a turn.
-- BloatedBullfrogBalloon and LanternsChronoReaper have no `RenderPet`.
-
 ## Unsure
 
-- The render objects' rules and most XML rules come from 5.43; cell tables of eight objects were
-  also found in 5.63.
 - Assumed for XML: `StopIf` and untyped conditions mean "or"; `UsePetForceFaceTime` defaults to
   true; curve scale multiplies the sprite's scale; a state change in any machine restarts every
   matching animation.
-- Ignored: `PetUpdatesFacing`, `IsPetWithLight`, `IsPetBehind`. It is not known which two points
-  `distanceToPet` measures.
-- DiscoballPet (15278): movement class not decoded.
-- The other 51 `OWN_RENDERER` pets are not started.
+- Ignored: `IsPetWithLight`, `IsPetBehind`, and a `StopIf` before a movement in `UpdatePet`
+  (Hugo, 14710, keeps moving while its owner is transformed by an item).
+- Item tags come only from the pet's own file. Wings of Ahool (14632) asks for tags no file sets.
+- The clothes' own player of a pet's file (`clothing/render.rs`) does not know the pet's speed and
+  side, so what `Update` starts there may follow the wrong state.

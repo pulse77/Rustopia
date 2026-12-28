@@ -1,8 +1,8 @@
 //! Reader and player for the installed game's `GameData/ItemRenderers` XML files, which describe
 //! how worn items and some pets look: sprites, animations, state machines, variables, options
 //! and one list of rules per part of the avatar. The files are read in place and never copied.
-//! `clothing_render.rs` applies them to an avatar. Particle systems are only reported
-//! (`Emission`); see `docs/research/parked-particle-v2.md`.
+//! `clothing/render.rs` applies them to an avatar. Which particle systems run is reported as
+//! `Emission`; `item_particles.rs` reads the systems themselves.
 //!
 //! Evidence. Read in 5.63: `ItemRenderDataInfoCache::LoadData` 140a1d000 (ItemInfo +0x700 is the
 //! file name, below `GameData/ItemRenderers/`), `ItemRenderData::Update` 140a14280 and
@@ -14,31 +14,32 @@ use crate::{
     assets::TextureData,
     avatar::Camera,
     emotes::Rand,
+    item_particles::{Shared, Systems},
     render::{Canvas, Rect},
 };
 use std::{
     collections::HashMap,
     path::Path,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 // ---------------------------------------------------------------- xml
 
 #[derive(Debug, Default)]
-struct Node {
-    tag: String,
+pub(crate) struct Node {
+    pub(crate) tag: String,
     attributes: Vec<(String, String)>,
-    text: String,
-    children: Vec<Node>,
+    pub(crate) text: String,
+    pub(crate) children: Vec<Node>,
 }
 impl Node {
-    fn get(&self, name: &str) -> Option<&str> {
+    pub(crate) fn get(&self, name: &str) -> Option<&str> {
         self.attributes.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
-    fn need(&self, name: &str) -> Result<&str, String> {
+    pub(crate) fn need(&self, name: &str) -> Result<&str, String> {
         self.get(name).ok_or_else(|| format!("{} without {name}", self.tag))
     }
-    fn child(&self, tag: &str) -> Option<&Node> {
+    pub(crate) fn child(&self, tag: &str) -> Option<&Node> {
         self.children.iter().find(|n| n.tag == tag)
     }
     /// Every element of this name below here.
@@ -50,7 +51,7 @@ impl Node {
             child.all(tag, out);
         }
     }
-    fn found(&self, tag: &str) -> Vec<&Node> {
+    pub(crate) fn found(&self, tag: &str) -> Vec<&Node> {
         let mut out = Vec::new();
         self.all(tag, &mut out);
         out
@@ -60,7 +61,7 @@ fn unescape(text: &str) -> String {
     text.replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 }
 /// Elements, attributes, text and comments: all these files use.
-fn parse(xml: &str) -> Result<Node, String> {
+pub(crate) fn parse(xml: &str) -> Result<Node, String> {
     const DEPTH: usize = 64;
     let mut rest = xml.trim_start_matches('\u{feff}');
     let mut open = vec![Node::default()];
@@ -122,7 +123,7 @@ fn parse(xml: &str) -> Result<Node, String> {
     Ok(root.children.remove(0))
 }
 /// The number a text starts with, or 0, as `atof` reads it.
-fn number(text: &str) -> f32 {
+pub(crate) fn number(text: &str) -> f32 {
     let text = text.trim();
     let part = |c: char| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E');
     let mut end = text.find(|c| !part(c)).unwrap_or(text.len());
@@ -134,12 +135,12 @@ fn number(text: &str) -> f32 {
     }
     0.
 }
-fn numbers<const N: usize>(text: &str) -> Result<[f32; N], String> {
+pub(crate) fn numbers<const N: usize>(text: &str) -> Result<[f32; N], String> {
     let values: Vec<_> = text.split(',').map(number).collect();
     values.try_into().map_err(|_| format!("{text} needs {N} numbers"))
 }
 /// pugixml's `as_bool`: only the first letter counts.
-fn flag(text: &str) -> bool {
+pub(crate) fn flag(text: &str) -> bool {
     text.trim().starts_with(['1', 't', 'T', 'y', 'Y'])
 }
 fn plain(text: &str) -> bool {
@@ -151,11 +152,11 @@ fn plain(text: &str) -> bool {
 /// One to four numbers; a flag is 0 or 1.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Value {
-    v: [f32; 4],
-    len: usize,
+    pub(crate) v: [f32; 4],
+    pub(crate) len: usize,
 }
 impl Value {
-    fn read(text: &str) -> Self {
+    pub(crate) fn read(text: &str) -> Self {
         let text = text.trim();
         if text.starts_with(['t', 'T']) {
             return Self::of(&[1.]);
@@ -167,13 +168,13 @@ impl Value {
         }
         out
     }
-    fn of(values: &[f32]) -> Self {
+    pub(crate) fn of(values: &[f32]) -> Self {
         let mut out = Self { v: [0.; 4], len: values.len().min(4) };
         out.v[..out.len].copy_from_slice(&values[..out.len]);
         out
     }
     /// Component `i`; a single number stands for every one.
-    fn at(&self, i: usize) -> f32 {
+    pub(crate) fn at(&self, i: usize) -> f32 {
         if self.len == 1 { self.v[0] } else { self.v[i] }
     }
 }
@@ -282,7 +283,7 @@ impl Property {
     }
 }
 /// Time and values.
-type Key = (f32, Value);
+pub(crate) type Key = (f32, Value);
 #[derive(Debug)]
 struct Pulse {
     property: Property,
@@ -506,7 +507,9 @@ enum Rule {
     Aim([f32; 2]),
     Line { ends: [Ref; 2], world: [bool; 2], color: [u8; 4] },
     Pose(Pose),
-    Emit(String),
+    /// Runs a system of `Renderer::systems`, and what ends it.
+    Emit(usize),
+    EmitOff(usize),
     Legacy(i32),
     /// Understood but not drawn: see `Renderer::missing`.
     Nothing,
@@ -583,6 +586,15 @@ pub struct Renderer {
     /// Where the twin hat's second pet stands, for an owner facing right.
     pub twin: [f32; 2],
     pub force_face: bool,
+    /// `PetUpdatesFacing`: `RenderPet` mirrors its movements by the pet's side, not its owner's.
+    pub pet_faces: bool,
+    /// The states `motion` works in; any if there are none.
+    moves_on: Vec<StateRef>,
+    /// The file's own particle systems, and the variables they share with the rules.
+    pub systems: Arc<Systems>,
+    shared: Vec<(String, Ref)>,
+    /// Each `ParticleSystemRender` and its list.
+    drawing: Vec<(String, String)>,
 }
 
 // ---------------------------------------------------------------- reader
@@ -594,6 +606,8 @@ struct Reader {
     clocks: usize,
     missing: Vec<&'static str>,
     motion: Motion,
+    moves_on: Vec<StateRef>,
+    systems: Systems,
 }
 fn colour(text: &str) -> Option<[u8; 4]> {
     let parts: Vec<_> = text.split(',').map(|v| number(v).clamp(0., 255.) as u8).collect();
@@ -603,7 +617,7 @@ fn colour(text: &str) -> Option<[u8; 4]> {
         _ => None,
     }
 }
-fn keys(node: &Node) -> Result<Vec<Key>, String> {
+pub(crate) fn keys(node: &Node) -> Result<Vec<Key>, String> {
     let list: Vec<Key> = node
         .children
         .iter()
@@ -795,16 +809,12 @@ impl Reader {
                 world: ["StartIsWorldPos", "EndIsWorldPos"].map(|a| n.get(a).is_some_and(flag)),
                 color: colour(n.need("color")?).ok_or("bad line colour")?,
             },
-            "ParticleSystemUpdate" => {
-                self.note("particle systems");
-                Rule::Emit(n.need("name")?.to_owned())
-            }
+            // A system the file does not have does nothing.
+            "ParticleSystemUpdate" => self.systems.find(n.need("name")?).map_or(Rule::Nothing, Rule::Emit),
+            "ParticleSystemOff" => self.systems.find(n.need("name")?).map_or(Rule::Nothing, Rule::EmitOff),
             "ParticleSystemLegacy" => Rule::Legacy(number(n.need("type")?) as i32),
-            // Drawing and ending what `ParticleSystemUpdate` starts.
-            "ParticleSystemRender" | "ParticleSystemOff" => {
-                self.note("particle systems");
-                Rule::Nothing
-            }
+            // Where the particles lie among the parts; `Renderer::behind` keeps the layer.
+            "ParticleSystemRender" => Rule::Nothing,
             "MusicSource" => {
                 self.note("music");
                 Rule::Nothing
@@ -817,6 +827,9 @@ impl Reader {
         })
     }
     fn context(&mut self, n: &Node) -> Result<Rule, String> {
+        if n.get("type").is_some_and(|t| t.starts_with("SetPet")) {
+            self.moves_on = self.states(n, "onState");
+        }
         let get = |name: &str| setting(n, name);
         let need = |name: &str| setting(n, name).ok_or(format!("ContextUpdate without {name}"));
         Ok(match n.need("type")? {
@@ -1156,7 +1169,14 @@ impl Renderer {
             clocks: 0,
             missing: Vec::new(),
             motion: Motion::Class,
+            moves_on: Vec::new(),
+            systems: Systems::default(),
         };
+        // An effect nobody understands does not cost the item its look.
+        match Systems::of(data) {
+            Ok(systems) => reader.systems = systems,
+            Err(_) => reader.note("particle systems"),
+        }
         for n in data.found("Sprite") {
             // Those with `fname` belong to tile stamps.
             let (Some(name), Some(file), Some(size)) = (n.get("name"), n.get("fileName"), n.get("textureSize")) else {
@@ -1194,6 +1214,19 @@ impl Renderer {
             };
             sets.push(set);
         }
+        // `updateStage` puts a system at the end of that list by itself (5.43
+        // `ItemRenderDataInfo::LoadData` 14103a530).
+        for (i, system) in reader.systems.list.iter().enumerate() {
+            let Some(stage) = &system.update_stage else { continue };
+            let on = system.update_state.iter().map(|s| reader.state(s)).collect();
+            let gated = Gated { on, acts: Vec::new(), rule: Rule::Emit(i) };
+            match sets.iter_mut().find(|s| s.name == *stage) {
+                Some(set) => set.rules.push(gated),
+                None => sets.push(Set { name: stage.clone(), place: Place::Part, generic: false, rules: vec![gated] }),
+            }
+        }
+        let shared = reader.systems.customs().into_iter();
+        let shared = shared.filter_map(|name| Some((name.to_owned(), reader.variable(name)?))).collect();
         let (mut always, mut on_action, mut on_state) = (Options::new(), Vec::new(), Vec::new());
         for n in data.found("RenderOptions").iter().flat_map(|n| &n.children) {
             match n.tag.as_str() {
@@ -1208,6 +1241,7 @@ impl Renderer {
         let find = |name: &str| always.iter().find(|o| o.0 == name).map(|o| o.1.as_str());
         let twin = find("PetOffsetDuplication").map_or(Ok([32., 0.]), numbers::<2>)?;
         let force_face = find("UsePetForceFaceTime").is_none_or(flag);
+        let pet_faces = find("PetUpdatesFacing").is_some_and(flag);
         Ok(Self {
             sprites: reader.sprites,
             clips,
@@ -1220,8 +1254,18 @@ impl Renderer {
             clocks: reader.clocks,
             missing: reader.missing,
             motion: reader.motion,
+            moves_on: reader.moves_on,
             twin,
             force_face,
+            pet_faces,
+            systems: Arc::new(reader.systems),
+            shared,
+            drawing: rules
+                .children
+                .iter()
+                .flat_map(|list| list.found("ParticleSystemRender").into_iter().map(move |n| (n, list)))
+                .filter_map(|(n, list)| Some((n.get("name")?.trim().to_owned(), list.tag.clone())))
+                .collect(),
         })
     }
     pub fn load(path: &Path) -> Result<Self, String> {
@@ -1239,6 +1283,25 @@ impl Renderer {
     /// Whether it replaces a pet (`NeedRenderPet`).
     pub fn draws_pet(&self) -> bool {
         self.options.iter().any(|o| o.0 == "NeedRenderPet" && flag(&o.1))
+    }
+    /// Whether the particles of a system with a place of their own among the parts lie behind the
+    /// avatar: in the original they are drawn by the list that names them.
+    pub fn behind(&self, system: usize) -> bool {
+        const BEHIND: [&str; 8] = [
+            "RenderAura",
+            "RenderBehind",
+            "RenderBackpack",
+            "RenderBackHat",
+            "RenderBackHair",
+            "RenderChestBackItem",
+            "RenderBackArm",
+            "RenderBackHandItem",
+        ];
+        let system = &self.systems.list[system];
+        system.render_stage.as_deref().or(self.drawn_by(&system.name)).is_some_and(|list| BEHIND.contains(&list))
+    }
+    fn drawn_by(&self, system: &str) -> Option<&str> {
+        self.drawing.iter().find(|d| d.0 == system).map(|d| d.1.as_str())
     }
     fn set(&self, name: &str) -> Option<&Set> {
         self.sets.iter().find(|s| s.name == name)
@@ -1287,6 +1350,10 @@ pub struct Input {
     pub action: u8,
     /// The punch's target while the owner punches.
     pub punch: Option<[f32; 2]>,
+    /// A punch began since the last update, even if one was still going on.
+    pub struck: bool,
+    /// Something held is open or running, such as an umbrella.
+    pub hand_open: bool,
     pub speed: [f32; 2],
     /// The pet's.
     pub velocity: [f32; 2],
@@ -1322,7 +1389,7 @@ pub struct Input {
     pub bob: [f32; 2],
     pub respawn: [f32; 2],
     /// What the server's settings change on named sprites, without and in a shadow pass.
-    pub gates: Vec<(&'static str, [crate::custom_items::Gate; 2])>,
+    pub gates: Vec<(&'static str, [crate::clothing::custom::Gate; 2])>,
 }
 impl Input {
     fn side(&self) -> f32 {
@@ -1421,14 +1488,26 @@ pub struct Layer {
     /// Placed in the world and not on the avatar.
     pub fixed: bool,
 }
-/// An emitter of the file's `ParticleSystems` that runs this frame.
+/// What the rules ask of one of the file's particle systems this frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wish {
+    /// `ParticleSystemUpdate`.
+    Run,
+    /// The same rule while its states and actions do not hold.
+    Rest,
+    /// `ParticleSystemOff`.
+    Off,
+}
+/// One of `Renderer::systems` and where the rules have it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Emission {
-    pub system: &'static str,
+    pub system: usize,
+    pub wish: Wish,
     pub at: [f32; 2],
     pub angle: f32,
     pub left: bool,
-    pub target: Option<[f32; 2]>,
+    pub target: [f32; 2],
+    pub tint: [u8; 4],
 }
 /// What `AvatarTransform` asks of the avatar's own pose.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1552,14 +1631,14 @@ impl Pen {
     }
 }
 /// 5.43 `SinPulseByMS`.
-fn pulse(ms: u64, period: f32) -> f32 {
+pub(crate) fn pulse(ms: u64, period: f32) -> f32 {
     let whole = period.abs() as u64;
     if whole == 0 {
         return 0.;
     }
     ((ms % whole) as f32 / period * std::f32::consts::TAU).sin()
 }
-fn curve(keys: &[Key], time: f32) -> Value {
+pub(crate) fn curve(keys: &[Key], time: f32) -> Value {
     let next = keys.iter().position(|k| k.0 >= time).unwrap_or(keys.len() - 1);
     let (a, b) = (keys[next.saturating_sub(1)], keys[next]);
     let share = if b.0 > a.0 { ((time - a.0) / (b.0 - a.0)).clamp(0., 1.) } else { 1. };
@@ -1569,7 +1648,7 @@ fn curve(keys: &[Key], time: f32) -> Value {
     }
     out
 }
-fn turned([x, y]: [f32; 2], degrees: f32) -> [f32; 2] {
+pub(crate) fn turned([x, y]: [f32; 2], degrees: f32) -> [f32; 2] {
     let (sin, cos) = degrees.to_radians().sin_cos();
     [cos * x - sin * y, sin * x + cos * y]
 }
@@ -1577,7 +1656,7 @@ fn unwind(degrees: f32) -> f32 {
     (degrees + 180.).rem_euclid(360.) - 180.
 }
 /// `AngleBetweenPointsInDegrees`.
-fn towards(from: [f32; 2], to: [f32; 2]) -> f32 {
+pub(crate) fn towards(from: [f32; 2], to: [f32; 2]) -> f32 {
     (to[1] - from[1]).atan2(to[0] - from[0]).to_degrees()
 }
 
@@ -1976,7 +2055,7 @@ impl Play {
         let punching = input.punch.is_some();
         let before = std::mem::replace(&mut self.punching, punching);
         let mut lists = vec!["FixedUpdate", "Update"];
-        if punching && !before {
+        if punching && (!before || input.struck) {
             lists.extend(["OnPunchBegin", "OnPunchStart"]);
         }
         if punching {
@@ -2003,6 +2082,28 @@ impl Play {
         self.run(&set.rules, &mut pen, input, rand, out);
         Some(pen)
     }
+    /// Takes over what the particle systems wrote to the file's variables.
+    pub fn take_shared(&mut self, shared: &Shared) {
+        if self.renderer.shared.is_empty() {
+            return;
+        }
+        let shared = shared.lock().unwrap_or_else(|e| e.into_inner());
+        for (name, r) in &self.renderer.shared {
+            if let Some(value) = shared.get(name) {
+                self.change(*r, |i, _| value.at(i));
+            }
+        }
+    }
+    /// Shows the particle systems the file's variables.
+    pub fn give_shared(&self, shared: &Shared) {
+        if self.renderer.shared.is_empty() {
+            return;
+        }
+        let mut shared = shared.lock().unwrap_or_else(|e| e.into_inner());
+        for (name, r) in &self.renderer.shared {
+            shared.insert(name.clone(), self.get(*r));
+        }
+    }
     /// Tells the file where the hand holds something (`handSpotVariable`).
     pub fn hold(&mut self, at: [f32; 2]) {
         self.put("handSpotVariable", &[at[0], at[1], 0.]);
@@ -2010,6 +2111,22 @@ impl Play {
     /// Returns false when a rule ended the list.
     fn run(&mut self, rules: &'static [Gated], pen: &mut Pen, input: &Input, rand: &mut Rand, out: &mut Output) -> bool {
         for Gated { on, acts, rule } in rules {
+            // Any of the states or actions will do for a particle system (5.43
+            // `StateRenderAction::Execute` 1410bc7a0).
+            if let Rule::Emit(system) | Rule::EmitOff(system) = rule {
+                let holds = on.is_empty() && acts.is_empty() || self.within(on) || acts.contains(&input.action);
+                let wish = match (rule, holds) {
+                    (Rule::Emit(_), true) => Wish::Run,
+                    (Rule::Emit(_), false) => Wish::Rest,
+                    (_, true) => Wish::Off,
+                    (_, false) => continue,
+                };
+                if !input.shadow() {
+                    let (at, angle, left, target) = (pen.at, pen.angle, input.owner_left, pen.target);
+                    out.emissions.push(Emission { system: *system, wish, at, angle, left, target, tint: pen.tint });
+                }
+                continue;
+            }
             if !(on.is_empty() || self.within(on)) || !(acts.is_empty() || acts.contains(&input.action)) {
                 continue;
             }
@@ -2139,15 +2256,8 @@ impl Play {
                     });
                 }
                 Rule::Pose(pose) => self.pose(pose, pen, input, &mut out.changes),
-                Rule::Emit(system) => out.emissions.push(Emission {
-                    system,
-                    at: pen.at,
-                    angle: pen.angle,
-                    left: pen.flip[0],
-                    target: input.punch,
-                }),
                 Rule::Legacy(kind) => out.legacy.push((*kind, pen.at)),
-                Rule::Nothing => {}
+                Rule::Emit(_) | Rule::EmitOff(_) | Rule::Nothing => {}
             }
         }
         true
@@ -2259,31 +2369,39 @@ impl Play {
 
     // The pets' side: `at` is the pet's bottom centre.
 
-    /// Moves the file on by `dt`. Returns the `ParticleSystem` types the pet adds.
-    pub fn update(&mut self, input: &Input, at: [f32; 2], dt: f32, rand: &mut Rand) -> Vec<(i32, [f32; 2])> {
-        let input = Input { dt, ..input.clone() };
-        let mut legacy = self.step(&input, rand).legacy;
-        legacy.extend(self.pet(&input, at, 0., false).legacy);
-        legacy
+    /// Whether the file's own `motion` works now.
+    pub fn moves(&self) -> bool {
+        self.renderer.moves_on.is_empty() || self.within(&self.renderer.moves_on)
     }
-    fn pet(&self, input: &Input, at: [f32; 2], angle: f32, shadow: bool) -> Output {
+    /// One frame: the file's time, `UpdatePet` for a pet the file moves itself (class 38), and
+    /// `RenderPet` for what it leaves in the world. What `Update` and the punch lists leave there
+    /// is not in the output, since the wardrobe plays them for every worn item.
+    pub fn step_pet(&mut self, input: &Input, at: [f32; 2], angle: f32, own: bool, rand: &mut Rand) -> Output {
+        self.step(input, rand);
+        let mut out = Output::default();
+        if own {
+            self.play_list("UpdatePet", Pen::new(input, input.center, 0., false), input, rand, &mut out);
+        }
+        let (input, pen) = self.pet_pen(input, at, angle);
+        self.play_list("RenderPet", pen, &input, rand, &mut out);
+        out
+    }
+    /// 5.63 `ItemConfigRenderObject::RenderPet` 1402246a0.
+    fn pet_pen(&self, input: &Input, at: [f32; 2], angle: f32) -> (Input, Pen) {
         let mut input = input.clone();
-        if shadow {
-            input.mods |= PLAYER_SHADOW;
+        if self.renderer.pet_faces {
+            input.owner_left = input.pet_left;
         }
         let mut pen = Pen::new(&input, at, angle, false);
         pen.flip[0] = input.pet_left;
-        let mut out = Output::default();
-        self.clone().play_list("RenderPet", pen, &input, &mut Rand::seeded(input.ms as u32), &mut out);
-        out
+        (input, pen)
     }
     /// The sprites of `RenderPet`, back to front.
-    pub fn layers(&self, input: &Input, at: [f32; 2], angle: f32, shadow: bool) -> Vec<Layer> {
-        self.pet(input, at, angle, shadow).layers
-    }
-    /// The emitters `RenderPet` runs this frame.
-    pub fn emissions(&self, input: &Input, at: [f32; 2], angle: f32) -> Vec<Emission> {
-        self.pet(input, at, angle, false).emissions
+    pub fn layers(&self, input: &Input, at: [f32; 2], angle: f32) -> Vec<Layer> {
+        let (input, pen) = self.pet_pen(input, at, angle);
+        let mut out = Output::default();
+        self.clone().play_list("RenderPet", pen, &input, &mut Rand::seeded(input.ms as u32), &mut out);
+        out.layers
     }
 }
 

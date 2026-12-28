@@ -60,9 +60,9 @@ inline bool eaten(Session& thrower,Session& t,uint16_t id) {
     const auto throw_fruit=[&] { consumable_items::all(consumable_items::throw_at_player(thrower.id,t.id,id)); };
     if(!is(pineapple)) { playmod_manager::play(t,"audio/eat.wav"); consumable_items::talk_and_log(t,":D`#YUM!``"); throw_fruit(); return true; }
     const bool super=id==super_fruit;
-    auto now=stat(t,pineapples_now);
+    auto now=get_stat(t,pineapples_now);
     const auto have=level(t);
-    const auto add=[&](uint32_t n) { now+=n; set_stat(t,pineapples_today,stat(t,pineapples_today)+n); set_stat(t,pineapples_now,now); count_eaten(n); };
+    const auto add=[&](uint32_t n) { now+=n; set_stat(t,pineapples_today,get_stat(t,pineapples_today)+n); set_stat(t,pineapples_now,now); count_eaten(n); };
     if(have==3) {
         if(&t==&thrower) { side::bubble(playmod_manager::peer_of(t),t.id,"`2I can't stomach another one...``"); return false; }
         add(super?(now<20?20-now:0):1);
@@ -114,7 +114,7 @@ inline void second(ENetPeer* peer,Session& s) {
     for(uint16_t mod=109;mod<=111;++mod) if(playmod_manager::timed(s,mod)) playmod_manager::apply(peer,s,playmod_manager::remove(s,mod));
 }
 inline std::string wrench_line(const Session& s) {
-    return is(pineapple)?"add_textbox|`9Pineapples consumed: `2"+std::to_string(stat(s,pineapples_today))+"``|left|\n":"";
+    return is(pineapple)?"add_textbox|`9Pineapples consumed: `2"+std::to_string(get_stat(s,pineapples_today))+"``|left|\n":"";
 }
 inline const late::Register names({{2734,"Pineapple"},{2735,"Pineapple Seed"},{4752,"Super Pineapple"},{4753,"Super Pineapple Seed"},{2732,"Pineapple Block"},{2738,"Fruity Hat"}});
 } // namespace pineapples

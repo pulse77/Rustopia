@@ -1,8 +1,11 @@
 //! What NPC event 5 does to a player: popcorn, puke, burps and swimming.
 //! HandleNPCEvent (5.43 `140bb3600`, 5.63 `140550390`). Names from 5.43.
 
+use crate::avatar::Player;
 use crate::avatar_animation::{AnimationState, PlayerAnimation, approach_angle};
 use crate::emotes::{Emote, EmoteEffect, Mood};
+use crate::npcs::{Event, MINION, NpcList, TRICKSTER, TURKEY};
+use crate::particle_v2::Emit;
 
 /// Particle types.
 const POPCORN: i32 = 0xce;
@@ -39,6 +42,37 @@ pub fn receive(pose: &mut PlayerAnimation, kind: u8, amount: u8) -> bool {
         }
     }
     false
+}
+
+/// The Turkey Sucker and its punch type.
+const TURKEY_SUCKER: u16 = 10292;
+const SUCKER_PUNCH: u8 = 177;
+
+/// The emitters of turkeys and tricksters for an event that `npcs` has not taken yet:
+/// ClientNPCList::Die (5.63 `140820770`, event 7) and ClientNPC::GotPacket (`140820fc0`, event 9).
+pub fn emitters(event: &Event, npcs: &NpcList, local: Option<&Player>) -> Vec<Emit> {
+    let Some(npc) = npcs.get(event.npc.id) else { return Vec::new() };
+    let at = event.npc.pos;
+    match (event.event, npc.kind) {
+        (7, TURKEY | MINION) => {
+            let mut all = vec![Emit { angle: 5., ..Emit::new(0x80, at) }];
+            if let Some(player) = local.filter(|p| p.looks()[5] == TURKEY_SUCKER) {
+                let away = (player.position[0] - at[0]).hypot(player.position[1] - at[1]);
+                if away <= 32. * std::f32::consts::SQRT_2 {
+                    // It went into the sucker.
+                    let x = player.position[0] + player.size[0] * 0.5;
+                    let y = player.position[1] + player.size[1] - 16.;
+                    all.extend([0x222, 0x223].map(|kind| Emit::new(kind, [x, y])));
+                }
+            }
+            all
+        }
+        (7, TRICKSTER) => vec![Emit::new(0xb2, at), Emit::new(0xdf, at)],
+        (9, TURKEY | MINION) if local.is_none_or(|p| p.extra.punch_type != SUCKER_PUNCH) => {
+            vec![Emit::new(0x80, at)]
+        }
+        _ => Vec::new(),
+    }
 }
 
 impl PlayerAnimation {

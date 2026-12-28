@@ -211,3 +211,77 @@ fn hoverboard_pieces_fly_the_way_they_were_thrown() {
         assert!(vel[1 - axis].abs() < 0.01);
     }
 }
+
+/// The emitters asked for since the last call; those that go through a recipe are mirrored.
+fn emitters(p: &mut Player) -> Vec<(u32, [f32; 2])> {
+    let outbox = std::mem::take(&mut p.v2);
+    let mut all: Vec<_> = outbox.once.iter().map(|e| (e.kind, e.at)).collect();
+    for order in outbox.orders() {
+        let crate::particle_v2::Order::Emit(recipe, emit) = order else { panic!("nothing is held here") };
+        let mut vars = crate::particle_v2::settings::EmitterVars::default();
+        (recipe.emitter)(&mut vars, &mut Rand::seeded(1));
+        assert_eq!((recipe.kind, vars.scale_modifier), (emit.kind, [-1., 1.]));
+        all.push((emit.kind, emit.at));
+    }
+    all
+}
+fn emitter_kinds(p: &mut Player) -> Vec<u32> {
+    emitters(p).into_iter().map(|(kind, _)| kind).collect()
+}
+
+#[test]
+fn two_items_die_as_an_emitter() {
+    let mut p = wearing(HAND, 7392);
+    die(&mut p);
+    let feet = [p.position[0] + p.size[0] * 0.5, p.position[1] + p.size[1]];
+    assert_eq!(emitters(&mut p), [(0x8a, feet)]);
+    let mut p = wearing(HAT, 5278);
+    die(&mut p);
+    let middle = Area::of(&p).middle();
+    assert_eq!(emitters(&mut p), [(0x25, middle)]);
+    // Once per death, and nothing in the maw.
+    frames(&mut p, 20);
+    assert!(emitters(&mut p).is_empty());
+    let mut p = wearing(HAT, 5278);
+    p.deaths.maw = true;
+    die(&mut p);
+    assert!(emitters(&mut p).is_empty());
+}
+
+#[test]
+fn gauntlets_burst_when_they_die_and_the_best_one_on_return() {
+    for (id, back) in [(6874, 0), (6876, 0), (6878, 6)] {
+        let mut p = wearing(HAND, id);
+        die(&mut p);
+        assert_eq!(emitter_kinds(&mut p), [0x5d, 0x58, 0x59, 0x5b, 0x5a, 0x5c, 0x5e]);
+        p.dead = false;
+        p.facing_left = true;
+        frames(&mut p, 1);
+        assert_eq!(p.v2.orders().len(), usize::from(back > 0));
+        assert_eq!(emitter_kinds(&mut p).len(), back, "gauntlet {id}");
+    }
+}
+
+#[test]
+fn bought_animations_send_out_their_emitters() {
+    for (id, expected) in [(1, vec![0x197, 0x198]), (2, vec![0x19a, 0x19b]), (3, vec![0x19d, 0x19e, 0x19f]), (4, vec![])] {
+        let mut p = wearing(HAT, 0);
+        p.extra.death_anim = id;
+        assert!(die(&mut p).is_empty());
+        assert_eq!(emitter_kinds(&mut p), expected, "death {id}");
+    }
+    for (id, expected) in [
+        (1, vec![0x193, 0x194, 0x196]),
+        (2, vec![0x1a0, 0x1a3, 0x1a2, 0x1a1]),
+        (3, (0x1a4..=0x1ac).collect()),
+        (9, vec![]),
+    ] {
+        let mut p = wearing(HAT, 0);
+        p.extra.respawn_anim = id;
+        die(&mut p);
+        assert!(emitters(&mut p).is_empty());
+        p.dead = false;
+        frames(&mut p, 1);
+        assert_eq!(emitter_kinds(&mut p), expected, "return {id}");
+    }
+}

@@ -5,10 +5,13 @@
 use crate::{
     avatar::{Camera, Player},
     dialog::{Dialog, Record},
+    items::ItemDatabase,
+    particle_v2::{Emit, Recipe, System},
     render::{Canvas, Rect},
 };
 use std::{
     collections::{BTreeMap, VecDeque},
+    sync::Arc,
     time::Duration,
 };
 
@@ -56,6 +59,24 @@ pub struct Emitter {
     pub at: [f32; 2],
     /// The item whose sheet cell the emitter shows (card or battle pet).
     pub item: Option<i32>,
+}
+impl Emitter {
+    pub fn show(&self, system: &mut System, items: &ItemDatabase) {
+        let Ok(kind) = u32::try_from(self.kind) else { return };
+        let emit = Emit::new(kind, self.at);
+        let Some(cell) = self.cell(items) else {
+            system.add(emit);
+            return;
+        };
+        let recipe = Recipe { emitter: Box::new(move |vars, _| vars.particles_frames = cell), ..Recipe::new(kind) };
+        system.add_recipe(&Arc::new(recipe), emit);
+    }
+    /// PvpCardCardAction::DoAction (5.63 140832570) sets the cell of the emitter that it added.
+    /// An item that does not exist leaves the kind's own cell.
+    fn cell(&self, items: &ItemDatabase) -> Option<[i32; 2]> {
+        let item = items.records.get(usize::try_from(self.item?).ok()?)?;
+        Some([i32::from(item.texture_x), i32::from(item.texture_y)])
+    }
 }
 
 /// What a battle asks the rest of the client to do.

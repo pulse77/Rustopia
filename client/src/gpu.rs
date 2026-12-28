@@ -1,11 +1,15 @@
 //! Draws a recorded `Frame` with wgpu into an RGBA8 image. Colours stay raw bytes (no sRGB
 //! conversion), as the CPU canvas blends them.
-use crate::gpu_list::{Blend, Frame, PASTE, Quad, TextureOp};
-use wgpu::util::DeviceExt;
+use crate::{
+    gpu_list::{Blend, Frame, PASTE, Quad, TextureOp},
+    gpu_sheets::{Place, Sheets, Source},
+};
 
 /// The format drawn into; an sRGB image is drawn through a view of this format.
 pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-const STRIDE: u64 = 72;
+const STRIDE: u64 = 80;
+/// The shader's `mode` carries the page above these bits.
+const PAGE_SHIFT: u32 = 8;
 
 fn blend(src_factor: wgpu::BlendFactor, dst_factor: wgpu::BlendFactor, additive: bool) -> wgpu::BlendState {
     use wgpu::BlendFactor::{One, OneMinusSrcAlpha, Zero};
@@ -24,10 +28,9 @@ fn blend(src_factor: wgpu::BlendFactor, dst_factor: wgpu::BlendFactor, additive:
 /// The pipelines and textures; the device belongs to the caller.
 pub struct Painter {
     pipelines: [wgpu::RenderPipeline; 3],
-    sheets: wgpu::BindGroupLayout,
+    sheets: Sheets,
     screen: wgpu::BindGroup,
     uniform: wgpu::Buffer,
-    textures: Vec<Option<wgpu::BindGroup>>,
     layer: Option<([u32; 2], wgpu::TextureView, wgpu::BindGroup)>,
     quads: wgpu::Buffer,
     bytes: Vec<u8>,
@@ -54,7 +57,7 @@ impl Painter {
             label: None,
             entries: &[entry(wgpu::BindingType::Texture {
                 sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                view_dimension: wgpu::TextureViewDimension::D2,
+                view_dimension: wgpu::TextureViewDimension::D2Array,
                 multisampled: false,
             })],
         });
@@ -64,7 +67,8 @@ impl Painter {
             push_constant_ranges: &[],
         });
         let attributes = wgpu::vertex_attr_array![
-            0 => Uint32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Uint8x4, 5 => Uint32
+            0 => Uint32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Uint8x4, 5 => Uint32,
+            6 => Uint16x4
         ];
         use wgpu::BlendFactor::{One, OneMinusSrcAlpha, SrcAlpha};
         let pipelines = [
@@ -116,10 +120,9 @@ impl Painter {
         });
         Self {
             pipelines,
-            sheets,
+            sheets: Sheets::new(sheets),
             screen,
             uniform,
-            textures: Vec::new(),
             layer: None,
             quads: Self::buffer(device, 1024 * STRIDE),
             bytes: Vec::new(),
@@ -135,39 +138,9 @@ impl Painter {
         })
     }
 
-    fn bind(&self, device: &wgpu::Device, view: &wgpu::TextureView) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &self.sheets,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) }],
-        })
-    }
-
     /// Adds and frees textures, in order.
     pub fn textures(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, ops: Vec<TextureOp>) {
-        for TextureOp { id, upload } in ops {
-            if id >= self.textures.len() {
-                self.textures.resize_with(id + 1, || None);
-            }
-            self.textures[id] = upload.map(|upload| {
-                let texture = device.create_texture_with_data(
-                    queue,
-                    &wgpu::TextureDescriptor {
-                        label: None,
-                        size: wgpu::Extent3d { width: upload.width, height: upload.height, depth_or_array_layers: 1 },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: FORMAT,
-                        usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                        view_formats: &[],
-                    },
-                    Default::default(),
-                    &upload.rgba,
-                );
-                self.bind(device, &texture.create_view(&Default::default()))
-            });
-        }
+        self.sheets.apply(device, queue, ops);
     }
 
     /// Submits the frame's drawing into `target`, a `FORMAT` view of `size` pixels. The
@@ -184,7 +157,7 @@ impl Painter {
         queue.write_buffer(&self.uniform, 0, &uniform);
         self.bytes.clear();
         for q in &frame.quads {
-            write(&mut self.bytes, q);
+            write(&mut self.bytes, q, self.sheets.place(q.texture));
         }
         if self.bytes.len() as u64 > self.quads.size() {
             self.quads = Self::buffer(device, (self.bytes.len() as u64).next_power_of_two());
@@ -201,9 +174,8 @@ impl Painter {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             });
-            let view = texture.create_view(&Default::default());
-            let bind = self.bind(device, &view);
-            self.layer = Some((size, view, bind));
+            let bind = self.sheets.bind(device, &texture);
+            self.layer = Some((size, texture.create_view(&Default::default()), bind));
         }
         let mut encoder = device.create_command_encoder(&Default::default());
         let mut draws = 0;
@@ -242,8 +214,9 @@ impl Painter {
         pass.set_vertex_buffer(0, self.quads.slice(..));
         let mut draws = 0;
         let mut start = range.start as u32;
+        let source = |q: &Quad| self.sheets.place(q.texture).map(|place| place.source);
         let same = |a: &Quad, b: &Quad| {
-            a.blend == b.blend && a.texture == b.texture && (a.mode == PASTE) == (b.mode == PASTE)
+            a.blend == b.blend && (a.mode == PASTE) == (b.mode == PASTE) && source(a) == source(b)
         };
         for run in frame.quads[range].chunk_by(same) {
             let end = start + run.len() as u32;
@@ -251,7 +224,7 @@ impl Painter {
             let sheet = if run[0].mode == PASTE {
                 self.layer.as_ref().map(|(_, _, bind)| bind)
             } else {
-                self.textures.get(run[0].texture).and_then(Option::as_ref)
+                source(&run[0]).and_then(|source| self.sheets.binding(source))
             };
             if let Some(sheet) = sheet {
                 let pipeline = match run[0].blend {
@@ -270,11 +243,13 @@ impl Painter {
     }
 }
 
-fn write(bytes: &mut Vec<u8>, q: &Quad) {
+fn write(bytes: &mut Vec<u8>, q: &Quad, place: Option<Place>) {
+    let place = place.unwrap_or(Place { source: Source::Pages, page: 0, area: [0; 4] });
     bytes.extend(q.bounds.iter().flat_map(|v| v.to_le_bytes()));
     for group in [q.dst, q.src, q.turn] {
         bytes.extend(group.iter().flat_map(|v| v.to_le_bytes()));
     }
     bytes.extend(q.tint);
-    bytes.extend(q.mode.to_le_bytes());
+    bytes.extend((q.mode | place.page << PAGE_SHIFT).to_le_bytes());
+    bytes.extend(place.area.iter().flat_map(|v| v.to_le_bytes()));
 }

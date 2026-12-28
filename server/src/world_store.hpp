@@ -182,12 +182,7 @@ inline void write_snapshot(const std::filesystem::path& file, const wire::Bytes&
         output.exceptions(std::ios::failbit | std::ios::badbit);
         output.write(reinterpret_cast<const char*>(data.data()),std::streamsize(data.size()));
         output.close();
-#ifdef _WIN32
-        if (!MoveFileExW(temp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
-            throw std::system_error(int(GetLastError()),std::system_category(),"replace snapshot");
-#else
-        std::filesystem::rename(temp,file);
-#endif
+        platform::replace_file(temp,file);
     } catch (...) {
         std::error_code ignored;
         std::filesystem::remove(temp,ignored);

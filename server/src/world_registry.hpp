@@ -29,10 +29,9 @@ struct WorldRegistry {
     Room lobby;
     Room* active=&lobby;
     std::filesystem::path root;
-    HANDLE lease=INVALID_HANDLE_VALUE;
+    platform::FileLease lease;
     uint32_t next_id=200000, reserved=200000;
     bool generate=true; // --flat-worlds keeps the fixed fixture layout
-    ~WorldRegistry() { if(lease!=INVALID_HANDLE_VALUE) CloseHandle(lease); }
 
     void configure(const wire::Items& items) {
         base.item_actions=items.actions;
@@ -52,9 +51,7 @@ struct WorldRegistry {
         if(directory.empty()) throw std::runtime_error("Provide --data <directory>");
         root=std::filesystem::absolute(directory);
         std::filesystem::create_directories(root);
-        lease=CreateFileW((root/"server.lock").c_str(),GENERIC_WRITE,0,nullptr,
-                          OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
-        if(lease==INVALID_HANDLE_VALUE) throw std::runtime_error("Server data directory is busy or unwritable");
+        if(!lease.take(root/"server.lock")) throw std::runtime_error("Server data directory is busy or unwritable");
         for(auto& entry:std::filesystem::directory_iterator(root)) {
             auto path=entry.path();
             if(path.extension()!=".gtw" || path.stem().string().rfind("world-",0)!=0) continue;
@@ -82,8 +79,7 @@ struct WorldRegistry {
             out.exceptions(std::ios::failbit|std::ios::badbit);
             out<<reserved+1024;
             out.close();
-            if(!MoveFileExW(tmp.c_str(),(root/"next-id").c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
-                throw std::runtime_error("Cannot reserve player IDs");
+            platform::replace_file(tmp,root/"next-id");
             reserved+=1024;
         }
         return next_id++;

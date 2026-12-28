@@ -2,14 +2,29 @@
 
 The F1 menu's **Lua** tab runs [Luau](https://luau.org) scripts that control the client.
 
+## The editor
+
+"Edit", "New script" and "Editor" in the Lua tab open a code editor over the game. It lists the
+scripts folder, highlights Luau, and shows the open script's log lines under the code.
+
+- **Save** is Ctrl+S. As with any change on disk, a running script restarts.
+- **Run** is Ctrl+Enter; it saves first.
+- **Revert** drops unsaved changes. Opening another script asks what to do with them, and
+  closing the editor or the menu keeps them until the client exits.
+- A file changed outside the editor is reloaded, unless you have unsaved changes: then it asks.
+
+While the editor has the keyboard or the pointer, the game and the menu get neither, apart
+from F1 to F12. It has no autocomplete, find or tabs.
+
 ## Writing and running scripts
 
 Scripts are plain `.luau` or `.lua` files in `%LOCALAPPDATA%\GrowtopiaRewrite\scripts`.
 
-1. Press **New script**, or copy a file into the folder (**Open folder** shows it). Share
-   a script by sharing its file.
-2. Press **Edit**. The script opens in the program Windows uses for that file type.
-3. Save it there. A running script restarts on its own; otherwise press **Run**.
+1. Press **New script** and name it, or copy a file into the folder (**Open folder** shows
+   it on Windows). Share a script by sharing its file.
+2. Press **Edit** to open it in the editor. On Windows, **Open externally** there hands it to
+   your own program.
+3. Press **Run**, or save it elsewhere: a running script restarts on its own.
 
 **Auto** starts a script together with the client. The **Console** runs one line and keeps
 its variables, so `x = 5` and then `x * 2` prints 10. Errors show in the log in red.
@@ -56,7 +71,7 @@ Tiles count from 0,0 in the top left corner. `false` from `world.punch`, `world.
 | `dialog` | `set` `check` `click` `submit` `close` | `current` `wait` |
 | `trade` | `start` `offer` `remove` `accept` `lock` `cancel` | `state` |
 | `net` | `send_text` `send_raw` `send_packet` `inject` | `status` |
-| `mods` | `set` `set_value` `farm_area` `clear_farm` `add_waypoint` `remove_waypoint` `recorder` | `get` `waypoints` |
+| `mods` | `set` `set_value` `farm_area` `farm_cycle` `clear_farm` `add_waypoint` `remove_waypoint` `recorder` | `get` `farm_status` `waypoints` |
 | `items` | | `get` `find` |
 | `script` | | `log` `error` `wait` `wait_for` `spawn` `on` `storage` |
 
@@ -88,11 +103,25 @@ A new scripts folder gets these ([source](src/mod_menu/lua/examples)):
 | `example_break_area` | Breaks the blocks beside the player |
 | `example_place_and_break` | Places and breaks the selected block ten times |
 | `example_harvest` | Harvests every ready tree |
+| `example_farm_cycle` | Farms the selected block around the player with the full cycle |
 | `example_collect_drops` | Walks to every dropped item |
 | `example_auto_reply` | Answers `!ping`, counting the answers in storage |
 | `example_count_blocks` | Lists the most common blocks (any server) |
 | `example_chat_log` | Logs chat and players (any server) |
 | `example_packet_log` | Logs packets (any server) |
+
+## Farming
+
+`mods.farm_cycle(x1, y1, x2, y2, item, keep_seeds)` sets up the full cycle in an area and
+`mods.set("AutoFarm", true)` starts it. The client then harvests, collects, places, breaks and
+replants by itself, also while the script waits. `mods.farm_status()` tells what it is doing or
+waiting for, and the totals. See [README.md](README.md#admin-menu-mod-menu) for its rules.
+
+```lua
+local x, y = player.tile()
+mods.farm_cycle(x - 5, y, x + 5, y, items.find("Dirt")[1].id, 10)
+mods.set("AutoFarm", true)
+```
 
 ## Limits
 

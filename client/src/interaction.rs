@@ -649,6 +649,10 @@ pub fn tile_damage(
     }
     if switch && switches_on_hit(item.action, id, first) {
         tile.flags ^= 0x40;
+        // 5.43 Tile::ApplyDamage: the fountain's big splash waits for the next drawn frame.
+        if id == crate::tile_emitters::FOUNTAIN && tile.flags & 0x40 != 0 {
+            tile.effect_timer = now + std::time::Duration::from_millis(1);
+        }
     }
     if tile.foreground != 0 {
         match item.action {

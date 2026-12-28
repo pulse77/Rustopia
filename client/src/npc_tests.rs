@@ -189,3 +189,35 @@ fn a_hit_pinata_drops_confetti_and_a_dead_one_bursts() {
     assert_eq!((count(&p, 0x60), l.0.len()), (8, 0));
     assert_eq!(p.sounds, [("audio/bigboom.wav", at)]);
 }
+
+#[test]
+fn xml_npcs_take_the_file_the_server_numbered() {
+    let names = b"Chest|HiddenObject|Portal";
+    assert_eq!([1, 2, 3].map(|id| file_name(id, names, 0)), ["Chest", "HiddenObject", "Portal"]);
+    // 0 is no type, and before protocol 214 only the server's list counts.
+    assert_eq!([0, 4].map(|id| file_name(id, names, 213)), ["", ""]);
+    assert_eq!(file_name(1, b"", 213), "");
+    let at = [100., 100.];
+    // Only the low byte of the first integer is the number.
+    let (mut l, mut p) = list(&[
+        event(2, XML, 1, at, at, [0x102, 98], 0.),
+        event(2, XML, 2, at, at, [1, 98], 0.),
+        event(2, XML, 3, at, at, [2, -1], 0.),
+        event(2, PINATA, 4, at, at, [2, 98], 0.),
+    ]);
+    assert_eq!(l.items().count(), 0);
+    assert!(l.name(names, 0));
+    assert_eq!(l.items().collect::<Vec<_>>(), [98]);
+    // A named NPC keeps its file; adding it again looks the number up again.
+    assert!(!l.name(b"Portal|Portal", 0));
+    assert_eq!(l.get(1).unwrap().file.as_deref(), Some("HiddenObject"));
+    l.receive(event(2, XML, 1, at, at, [3, 98], 0.), &mut p, |_| false);
+    assert!(!l.name(names, 0));
+    assert_eq!(l.get(1).unwrap().file.as_deref(), Some("Portal"));
+    // It stays where the packet put it and is hit from half a block away.
+    assert!(l.tick(0.5, None, &mut p).is_empty());
+    assert_eq!((l.get(1).unwrap().pos, l.get(1).unwrap().timer), (at, 0.5));
+    l.0.retain(|n| n.kind == XML);
+    assert!(l.punch([115., 100.], [at, at], [0, 0], 0).is_some());
+    assert!(l.punch([117., 100.], [at, at], [0, 0], 0).is_none());
+}

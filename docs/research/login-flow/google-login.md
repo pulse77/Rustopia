@@ -85,6 +85,18 @@ Two presentation details matter. Growtopia's pages are transparent with white te
 background behind them and white behind other sites. The window stays hidden until a page is ready, and the browser
 must then be toggled visible or it stays paused and blank.
 
+## Linux (2026-12-23)
+
+The same flow runs in a WebKitGTK window (`web_login_linux.rs`). It differs from Windows in the host only:
+
+- GTK needs its own main thread, so the game starts itself again as `growtopia-rs sign-in-window`. The request goes
+  to the helper's stdin and the result comes back on its stdout. Closing the pipe closes the window.
+- WebKitGTK cannot POST a navigation. The helper POSTs the login text over HTTPS with the window's user agent, gives
+  the received cookies to the browser and loads the reply at its final address.
+- `cargo test window_reads -- --ignored` (offline) reads a synthetic success reply. `cargo test live_google --
+  --ignored` reached Google's "Sign in" page from the live dashboard on Arch Linux under Wayland, then cancelled.
+- A complete account sign-in on Linux has not been run.
+
 ## Verified 2026-12-16
 
 - `cargo test web_login -- --ignored --nocapture --test-threads=1` (live, opens a window): the dashboard loads, the

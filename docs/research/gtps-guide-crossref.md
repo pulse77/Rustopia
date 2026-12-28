@@ -83,7 +83,7 @@ Our five captures probably all had zero air jumps and default reach, so they cou
 
 #### Ping reply status (2026-12-17)
 
-Implemented in `client/src/network/modern559_ping.rs` and `session.rs`: byte 2 is the avatar's air-jump record
+Implemented in `client/src/network/session/modern559_ping.rs` and `avatar_updates.rs`: byte 2 is the avatar's air-jump record
 (`Player::air_jump_record`), byte 3 an integrity code (always 0 here), netID the local avatar's state bits, and
 posX/posY (server modifier + 2) × 32. Checked against the October 2026 capture (pid24316):
 

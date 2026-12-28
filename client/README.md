@@ -10,24 +10,29 @@ inventory and ordinary block interactions. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
-Opening the EXE directly defaults to silent **Live** mode, sending game version 5.63
+Opening the EXE directly defaults to **Live** mode with sound (`--no-audio` turns it off),
+sending game version 5.63
 (wire protocol 228; the recovered behavior is from 5.62). If the server answers
 "update required" with a newer version, the client retries once with it and saves
 the accepted version in `%LOCALAPPDATA%\GrowtopiaRewrite\game-version.txt`.
 `--game-version V` overrides both.
 In the Online menu, open **Server** and choose **Custom** to enter an IP and port.
-After the live game server confirms sign-in, Windows Credential Manager stores
+After the live game server confirms sign-in, Windows Credential Manager (on Linux,
+the Secret Service keyring, such as GNOME Keyring or KWallet) stores
 the last Grow ID and password under `growtopia-rs/live/GrowID`. Opening Live
 again fills both fields. You still press Connect to sign in. Switching to Custom
 clears the fields and keeps the custom address for this run. To forget the saved
-login, log out in Live or remove the entry in Windows Credential Manager.
-Anyone using your Windows account can use the remembered login.
+login, log out in Live or remove the entry in the system password store.
+Anyone using your OS account can use the remembered login.
 
 **Google / Apple** opens Growtopia's official login page in its own window, the
-way the original client does. It needs the Microsoft Edge WebView2 Runtime, which
-Windows 11 includes. You type your details into the provider's page; this client
+way the original client does. On Windows it needs the Microsoft Edge WebView2
+Runtime, which Windows 11 includes. On Linux it needs GTK 3 and WebKitGTK 4.1
+(Arch: `webkit2gtk-4.1`; Debian and Ubuntu: `libgtk-3-dev`, `libdbus-1-dev` and
+`libwebkit2gtk-4.1-dev`), both to build the client and to run it. You type your details into the provider's page; this client
 only receives the game token. The window's title names the site you are on.
 Google may remember you in `%LOCALAPPDATA%\GrowtopiaRewrite\sign-in-browser`;
+(on Linux, `~/.local/share/GrowtopiaRewrite/sign-in-browser`);
 logging out in Live deletes that folder. The token itself is never saved, so you
 sign in again after a restart. See
 [Google sign-in](../docs/research/login-flow/google-login.md).
@@ -130,6 +135,17 @@ service, captcha, or Google/Apple/Ubisoft identity providers.
 entry, logout, account switching, reconnection, cancellation, and
 unconfirmed/mismatched identity rejection. They use only the synthetic fixture
 accounts.
+
+The cancel and dismiss checks need a sign-in page that takes its time. Send
+`delay_ms=5000` to the test server's `/mock-auth/control` first. The window must
+have the keyboard focus. `--smoke-test` plays through the menus; with
+`--server` it also walks, breaks, picks up and places in the world TEST, which
+needs a server started with `--flat-worlds`.
+
+## Dialogs
+
+Enter presses the confirm button (OK, Yes) of a dialog or message, also while typing in one of
+its fields. Escape cancels. On the login page Enter presses Connect.
 
 ## Chat
 
@@ -281,7 +297,27 @@ native replay tests run unchanged with the menu idle.
   scroll bar can be dragged. Place and size are remembered.
 - **Move:** fly (arrows/WASD, S or Down descends), noclip, extra or infinite air
   jumps, surface overrides, freecam, teleport (Shift+click), the pathfinder
-  (Ctrl+click; fly routes or simulated walk/jump routes) and per-world waypoints.
+  (Ctrl+click) and per-world waypoints. Fly routes jump from block to block. Walk routes
+  use only what the avatar can do itself: every move is tried out with the game's own
+  physics first, then played back exactly. They follow the switches that are on, such as
+  god mode or extra jumps, and end as close as possible if there is no way.
+  - **Grab drops from afar:** hold G over a drop and click. The avatar flies there, picks up
+    everything in that tile and flies back, all sent at once. The border shows what a click
+    would do: green comes back, orange has no way back and stays there, red does not work,
+    white is still planning. Scripts use `player.grab(x, y)`.
+  - **Door-hopper:** hold H over a door or an empty tile and click. The client joins the world it
+    is in as `WORLD|ID`, and the server moves the avatar to that door without a reload. An empty tile gets a Door, or a
+    Screen Door, first. A door without an ID gets a random one, about 2 seconds after
+    it was placed or changed, and keeps its label and destination. The border shows what a click would do: green hops, blue places a door
+    first, red does not work. IDs are remembered per world, so those doors work from any
+    distance. Scripts use `player.hop(x, y)`.
+  - **Follow** next to a player repeats each of their movement packets as our own (position,
+    speed, facing, ground, jump) in the network poll that received it. **Head walk** does the
+    same one block higher, and at their real height while a block is in the way there. The
+    pathfinder brings the avatar near first and after a door or respawn.
+  - Punches, builds, chat, hurts and deaths are not copied. Contact with tiles is not
+    checked while copying. A movement key or Cancel route stops it, and so does a server
+    that moves the avatar back three times in a row.
 - **Combat:** god mode ignores only the client's own contact deaths; server kills
   (OnKilled, freeze state 2) still apply. Anti-knockback can still report hurt to
   the server. Anti-bounce covers bumpers and springs/launchers separately.
@@ -292,6 +328,20 @@ native replay tests run unchanged with the menu idle.
   inspector, item/player info, layer and weather hiding, minimap and tile search.
 - **Auto:** auto-harvest, auto-farm over an Alt+dragged area, and a recorder that
   stores game actions (movement input, edits, activations, chat), not mouse clicks.
+  Auto-farm breaks, places or plants, or runs the **full cycle** by itself: harvest ready
+  trees, collect the drops, place the blocks and break them, collect again, replant, wait.
+  - The crop is a block and its seed: the item selected at the start, or the one set with
+    **Farm selected item**. Only ordinary foreground blocks can be farmed.
+  - Every free tile above solid ground in the area is used for blocks first, then for a
+    tree. It breaks only blocks it placed itself, and leaves other blocks and trees alone.
+  - It walks, punches and builds with the ordinary reach and delays, and never drops,
+    trashes or trades anything. **Seeds to keep back** are planted only when nothing is
+    left growing. Auto-harvest is ignored while the full cycle is on.
+  - Pressing a movement key pauses it until 3 seconds after the last one. It also waits
+    while a window is open, after a death, while your own route or playback runs, and when
+    the bag is full. Leaving the world clears the area, which stops it.
+  - A tile the server keeps refusing, or a tile or drop it can't reach, is left alone for a
+    minute. The menu shows what it is doing or waiting for, and the totals.
 - **Network/Debug:** packet viewer with credential redaction, raw packets, fake
   incoming packets, simulated latency/jitter/loss, server-correction (desync)
   view, pause/step/time scale and native trace replay.
@@ -302,7 +352,7 @@ Everything here applies immediately, on private servers and on live servers alik
 
 The Lua tab of the F1 menu runs Luau scripts from
 `%LOCALAPPDATA%\GrowtopiaRewrite\scripts`. Scripts work on private and live servers
-alike. See [LUA.md](LUA.md) for the API, the examples, the limits and the gaps.
+alike, and the tab has a code editor. See [LUA.md](LUA.md) for the editor, the API, the examples, the limits and the gaps.
 
 The cargo feature `lua` is on by default and builds the Luau VM from source, so it needs a
 C++ compiler. The iPhone build leaves it out.
@@ -328,9 +378,10 @@ only visible tiles. See [performance measurements and remaining work](../docs/re
 
 ### Saved settings and cache
 
-This client keeps its own files in `%LOCALAPPDATA%\GrowtopiaRewrite` on Windows
-and `Library/Application Support/GrowtopiaRewrite` on iPhone. It never writes to
-the original game's folder.
+This client keeps its own files in `%LOCALAPPDATA%\GrowtopiaRewrite` on Windows,
+`~/.local/share/GrowtopiaRewrite` on Linux (or under `$XDG_DATA_HOME`) and
+`Library/Application Support/GrowtopiaRewrite` on iPhone. It never writes to the
+original game's folder.
 
 | Path | Contents |
 | --- | --- |
@@ -345,7 +396,7 @@ the original game's folder.
   step. If several clients run at once, the last one to change a setting wins.
 - **Passwords.** Our save never holds the Grow ID password, its checksums or the
   Personal Settings password. The live login stays in Windows Credential
-  Manager. The 2.994 password must be typed each session, and a Personal
+  Manager or the Linux keyring. The 2.994 password must be typed each session, and a Personal
   Settings password locks that page only until the client closes. The Personal
   Settings choices themselves are kept. All other records, including unknown
   ones, are preserved.

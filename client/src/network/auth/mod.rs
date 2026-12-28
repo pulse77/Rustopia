@@ -17,7 +17,7 @@ mod provider;
 pub mod state;
 #[cfg(test)]
 mod tests;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) mod web_login;
 
 pub use http::HttpAuthProvider;

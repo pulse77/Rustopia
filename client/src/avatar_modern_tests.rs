@@ -21,6 +21,51 @@ fn recorded_modern_jump_header_matches_all_sixty_one_bytes() {
     assert!(!player.last_packet_reliable());
 }
 
+/// A jump of a flying route is reported at once, once, and restarts the 200 ms timer.
+#[test]
+fn a_position_sent_now_is_an_ordinary_packet_and_is_not_sent_twice() {
+    let (_, _, mut player) = tests::scene();
+    let ms = Duration::from_millis;
+    player.packet_for_profile(ms(0), Modern562).unwrap();
+    player.correct([70., 33.]).unwrap();
+    assert!(player.packet_for_profile(ms(50), Modern562).is_none(), "a change alone waits for the timer");
+    player.send_now();
+    let packet = player.packet_for_profile(ms(60), Modern562).unwrap();
+    assert_eq!(f32::from_le_bytes(packet[28..32].try_into().unwrap()), 70.);
+    assert_eq!(packet[16] & 4, 0, "not marked as a position reset");
+    assert_eq!(packet[36..44], [0; 8], "no speed");
+    for at in [61, 200, 259] {
+        assert!(player.packet_for_profile(ms(at), Modern562).is_none(), "sent again after {at} ms");
+    }
+}
+
+/// Multiple instant-flight hops go out at once with the ASAP flag even inside a movement slot.
+#[test]
+fn blink_packets_carry_flag_800_at_distinct_positions_without_waiting() {
+    let (_, _, mut player) = tests::scene();
+    let ms = Duration::from_millis;
+    player.packet_for_profile(ms(0), Modern562).unwrap();
+    let start = player.position;
+    let hops = [[96., 32.], [192., 32.], [288., 32.]];
+    let mut packets = Vec::new();
+    for hop in hops {
+        let packet = player.blink_packet(ms(50), hop, Modern562).unwrap();
+        assert_eq!(u32::from_le_bytes(packet[16..20].try_into().unwrap()) & 0x800, 0x800);
+        assert_eq!(f32::from_le_bytes(packet[28..32].try_into().unwrap()), hop[0]);
+        assert_eq!(f32::from_le_bytes(packet[32..36].try_into().unwrap()), hop[1]);
+        assert_eq!(packet[36..44], [0; 8], "a hop keeps no speed");
+        assert!(!player.last_packet_reliable());
+        assert_eq!(player.position, start, "intermediate hops leave the local avatar in place");
+        packets.push(packet);
+    }
+    assert_ne!(packets[0], packets[1]);
+    assert_ne!(packets[1], packets[2]);
+    assert_eq!(player.server_position(), Some([288., 32.]));
+    assert!(player.packet_for_profile(ms(50), Modern562).is_none(), "the hops do not schedule another state");
+    player.correct([288., 32.]).unwrap();
+    assert_eq!(player.position, [288., 32.]);
+}
+
 #[test]
 fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
     // 5.63 AvatarPacketSender::OnUpdate 0x1404f2600 and the idle check at 0x14051c3e0.
@@ -200,4 +245,17 @@ fn modern_position_reset_marker_and_death_are_reliable() {
         .unwrap();
     assert_eq!(Movement::read(&death[4..]).unwrap().flags & 0x904, 0x904);
     assert!(player.last_packet_reliable());
+}
+
+/// The server's own idea of our position follows our packets and its corrections, not local moves.
+#[test]
+fn the_server_position_follows_packets_and_corrections() {
+    let (_, _, mut player) = tests::scene();
+    assert_eq!(player.server_position(), None);
+    player.correct([70.5, 33.]).unwrap();
+    assert_eq!((player.server_position(), player.placements()), (None, 0), "a local move is not reported yet");
+    player.packet_for_profile(Duration::ZERO, Modern562).unwrap();
+    assert_eq!(player.server_position(), Some([71., 33.]));
+    player.correct_for_profile([10., 20.], Modern562).unwrap();
+    assert_eq!((player.server_position(), player.placements()), (Some([10., 20.]), 1));
 }

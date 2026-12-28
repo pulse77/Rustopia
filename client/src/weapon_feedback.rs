@@ -2,16 +2,15 @@
 //! `AvatarRenderData::OnDamagedTile` (5.63 `1403bd030`), `OnDestroyedTile` (`1403bf840`), the hit
 //! face of `OnHitVFX` (`14050e110`, `1403b63a0`) and the weapon sound override.
 //!
-//! Only the older particles are here. The cases that use the newer emitters
-//! (`ParticleSystem::AddEmitter` `1409d1650`) keep the ordinary smoke; see
-//! docs/research/rust-client-gaps.md.
+//! Only the older particles of tiles are here; `tile_hit_effects` has the newer emitters
+//! (`ParticleSystem::AddEmitter` `1409d1650`) and decides which hits show these too.
 
 use std::{borrow::Cow, collections::HashMap};
 
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
-    clothing_effects::Spawn,
+    clothing::effects::Spawn,
     emotes::Rand,
     particles::{self, Add, toward},
     render::Canvas,
@@ -115,7 +114,7 @@ pub fn damaged(by: &Hitter, tile: &Struck, rand: &mut Rand) -> Vec<Spawn> {
                     }
                 })
                 .collect(),
-            // The original has an emitter for this one.
+            // `tile_hit_effects` has the emitter of this one.
             10294 => Vec::new(),
             10826 => vec![still(STREAMER, tile.at, 0.); 4],
             _ => vec![still(CONFETTI, tile.at, 0.); 4],

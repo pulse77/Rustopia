@@ -1285,6 +1285,37 @@ fn background_placement_preserves_foreground_and_consumes_only_local_inventory()
 }
 
 #[test]
+fn a_far_pickup_is_checked_first_and_sent_after_the_hops() {
+    let mut session = session();
+    receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 99));
+    let there = session.avatars.local().unwrap().position;
+    let far = [there[0] + 600., there[1]];
+    session.avatars.local_mut().unwrap().position = far;
+    assert!(session.collectable_from(there, &[1]).unwrap().is_empty(), "too fresh");
+    session.clock = Duration::from_millis(630);
+    while session.take_outgoing().is_some() {}
+    assert!(session.collectable_from(far, &[1]).unwrap().is_empty(), "out of reach");
+    // A check sends nothing, moves nothing and can be repeated.
+    for _ in 0..2 {
+        assert_eq!(session.collectable_from(there, &[1]).unwrap(), [1]);
+    }
+    assert_eq!(session.avatars.local().unwrap().position, far);
+    assert!(session.take_outgoing_packet().is_none());
+
+    session.avatars.local_mut().unwrap().position = there;
+    session.collect_after(vec![vec![1], vec![2]], &[1]).unwrap();
+    for hop in [vec![1], vec![2]] {
+        let sent = session.take_outgoing_packet().unwrap();
+        assert_eq!((sent.bytes, sent.reliable), (hop, true));
+    }
+    let pickup = session.take_outgoing_packet().unwrap();
+    assert!(pickup.reliable);
+    assert_eq!(pickup.bytes[4], 11);
+    assert!(session.take_outgoing_packet().is_none());
+    assert!(!session.collect_object(1).unwrap(), "waits before the next try");
+}
+
+#[test]
 fn objects_spawn_modify_and_award_only_local_collection() {
     let mut session = session();
     receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 99));
@@ -1349,6 +1380,19 @@ fn malformed_authoritative_edits_leave_scene_and_inventory_unchanged() {
         assert_eq!(session.inventory, inventory);
         assert_eq!(session.scene_revision, revision);
     }
+}
+
+/// The mod menu's pickup radius reaches items the avatar does not touch.
+#[test]
+fn the_pickup_radius_reaches_items_beside_the_avatar() {
+    let mut session = session();
+    receive(&mut session, &object_packet(-1, 2, 3., [60., 98.], 0));
+    session.tick(Duration::from_millis(630)).unwrap();
+    assert!(!session.collect_object(1).unwrap());
+    session.interaction.pickup_margin = 8.; // the item starts 8 pixels past the avatar's edge
+    assert!(!session.collect_object(1).unwrap());
+    session.interaction.pickup_margin = 9.;
+    assert!(session.collect_object(1).unwrap());
 }
 
 #[test]
@@ -1853,10 +1897,10 @@ fn raymans_fist_sends_one_punch_on_release() {
     let mut s = session();
     s.inventory.select(18);
     s.avatars.local_mut().unwrap().clothing[5] = crate::avatar::RAYMANS_FIST;
-    assert!(s.edit_tile([2, 1]).unwrap());
+    assert!(s.interact_at([80., 48.]).unwrap());
     assert!(s.take_outgoing().is_none(), "the press only starts the charge");
     // The charge bypasses the punch reload, but a press while charging sends nothing.
-    assert!(!s.edit_tile([3, 1]).unwrap());
+    assert!(!s.interact_at([112., 48.]).unwrap());
     assert!(s.take_outgoing().is_none());
     assert!(s.pointer_released().unwrap());
     let packet = s.take_outgoing().expect("release punches");
@@ -1869,6 +1913,15 @@ fn raymans_fist_sends_one_punch_on_release() {
         b
     });
     assert!(!s.pointer_released().unwrap());
+    // A script's edit is a whole click: it lets go by itself, but not of the player's own charge.
+    s.clock += Duration::from_secs(1);
+    assert!(s.edit_tile([2, 1]).unwrap());
+    assert!(s.take_outgoing().is_some());
+    assert!(!s.avatars.local().unwrap().punch_power.charging);
+    s.clock += Duration::from_secs(1);
+    assert!(s.interact_at([80., 48.]).unwrap());
+    assert!(!s.edit_tile([3, 1]).unwrap());
+    assert!(s.avatars.local().unwrap().punch_power.charging);
     // Without the fist item a press punches at once.
     let mut s = session();
     let world = s.world.as_mut().unwrap();

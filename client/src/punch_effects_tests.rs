@@ -76,6 +76,8 @@ fn thrown_weapons_leave_the_hand_and_trolls_aim() {
     let mut p = punching(111, &[(HAND, 0x1e38)]);
     assert!(!hides_hand(&p));
     assert!(start(&mut p, &db).is_empty(), "a ParticleV2 emitter");
+    let sent: Vec<_> = p.v2.once.iter().map(|e| (e.kind, e.single)).collect();
+    assert_eq!(sent, [(193, true)]);
     assert!(hides_hand(&p));
     let db = describe(0x2490, "ONPUNCHSTART;op_particle1:143;op_params:16,-28;UPDATEPUNCH;up_face:4;OP_ARM2TARGET");
     for left in [false, true] {
@@ -161,6 +163,11 @@ fn streamers_sometimes_send_a_firework_up() {
         }
     }
     assert!((20..120).contains(&fired), "{fired}");
+    let mut p = punching(109, &[]);
+    for _ in 0..100 {
+        begin(&mut p, &db, 109, &mut rand);
+    }
+    assert!((80..100).contains(&p.v2.once.len()) && p.v2.once.iter().all(|e| e.kind == 0xb7));
 }
 
 #[test]

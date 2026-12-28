@@ -62,7 +62,7 @@ impl Controller {
     }
 
     /// Sign in on the official login page, with Google for example.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub fn begin_web(&mut self) {
         self.cancel();
         self.start(Attempt::begin_web(self.attempt.wrapping_add(1)));
@@ -72,7 +72,7 @@ impl Controller {
     /// Reconnect after a web sign-in: rerun server discovery and keep the current
     /// session token, as 5.63 keeps it for its validate-token path. The window is
     /// not reopened. Fails when no unexpired session token is left.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub fn begin_reconnect(&mut self) -> Result<(), String> {
         let session = self
             .state

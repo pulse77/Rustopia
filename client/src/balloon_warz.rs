@@ -7,17 +7,17 @@
 //! `1403a90f0`, char-flag particles `1403a85d0`, OnParticleEffectV2 `14055ba10`,
 //! ParticleEmitter::Init `140862b80`, Update `1409cda40`, EmitParticle `140862070` and
 //! SetInitParticleInfo_Part2 `1408c8110`, and the name label `140506950`.
-use crate::assets::TextureData;
-use crate::avatar::{Camera, Player};
+use crate::avatar::Player;
+use crate::particle_v2::{Emit, System};
 use crate::render::{Canvas, Rect, Resources};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::time::Duration;
 
-const SHEET: &str = "game/particles.rttex";
-const TEA_SHEET: &str = "game/particles5.rttex";
 const ICONS: &str = "interface/flags/faction_icons.rttex";
-/// ParticleSystem::AddV2 keeps this many particles.
-const LIMIT: usize = 512;
+/// Effect slots; those of items start at 16.
+const HIT_SLOT: u32 = 1;
+const SOAKED_SLOT: u32 = 2;
+const SHIELD_SLOT: u32 = 3;
 /// charFlags bits read by AddCharFlagParticles.
 const SHIELDED: u32 = 0x400_0000;
 const SOAKED: u32 = 0x800_0000;
@@ -55,67 +55,6 @@ impl Faction {
     }
 }
 
-/// One ParticleV2: colour, alpha and scale move from the first value to the second.
-#[derive(Clone, Debug)]
-struct Particle {
-    sheet: &'static str,
-    cell: [u32; 2],
-    at: [f32; 2],
-    /// Start and end velocity.
-    velocity: [[f32; 2]; 2],
-    gravity: f32,
-    alpha: [f32; 2],
-    scale: [f32; 2],
-    tint: [f32; 3],
-    /// Fixed angle in degrees; `None` follows the velocity.
-    angle: Option<f32>,
-    life: f32,
-    duration: f32,
-}
-impl Particle {
-    fn progress(&self) -> f32 {
-        (self.life / self.duration).clamp(0., 1.)
-    }
-    fn speed(&self) -> [f32; 2] {
-        let t = self.progress();
-        let [from, to] = self.velocity;
-        // Gravity adds to the velocity by age; it is not accumulated.
-        [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t + self.gravity * self.life]
-    }
-    fn advance(&mut self, dt: f32) -> bool {
-        self.life += dt;
-        let speed = self.speed();
-        self.at = [self.at[0] + speed[0] * dt, self.at[1] + speed[1] * dt];
-        self.life < self.duration
-    }
-    fn draw(&self, canvas: &mut Canvas, textures: &HashMap<String, TextureData>, camera: &Camera) {
-        let Some(texture) = textures.get(self.sheet) else { return };
-        let t = self.progress();
-        let mix = |[a, b]: [f32; 2]| a + (b - a) * t;
-        let byte = |v: f32| (v.clamp(0., 1.) * 255.) as u8;
-        let [r, g, b] = self.tint.map(byte);
-        let speed = self.speed();
-        let angle = self.angle.unwrap_or_else(|| speed[1].atan2(speed[0]).to_degrees());
-        let tint = [r, g, b, byte(mix(self.alpha))];
-        crate::particles::sprite(canvas, texture, camera, self.cell, self.at, [mix(self.scale); 2], tint, angle, false);
-    }
-}
-
-/// The two particle-6 emitters an avatar can carry, as the time left to the next drop.
-#[derive(Clone, Copy, Debug)]
-struct Drips {
-    /// Clothing emitter 1, from a balloon hit, and its colour.
-    hit: Option<f32>,
-    tint: [f32; 3],
-    /// The emitter of char flag bit 27.
-    soaked: Option<f32>,
-}
-impl Default for Drips {
-    fn default() -> Self {
-        Self { hit: None, tint: [1.; 3], soaked: None }
-    }
-}
-
 /// An avatar as the emitters see it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wearer {
@@ -139,133 +78,36 @@ impl Wearer {
     }
 }
 
+/// The emitters of a wet or shielded avatar: kinds 6 and 7 of the effects system, which also
+/// has the splashes, kinds 1 to 5.
 #[derive(Clone, Debug, Default)]
 pub struct BalloonWarz {
-    particles: Vec<Particle>,
-    drips: BTreeMap<i32, Drips>,
-    /// Shielded avatars: the shield follows them.
-    shields: Vec<[f32; 2]>,
-    rand: crate::emotes::Rand,
+    /// The colour each wet avatar drips in.
+    tints: BTreeMap<i32, [f32; 3]>,
 }
 impl BalloonWarz {
-    fn push(&mut self, particle: Particle) {
-        if self.particles.len() < LIMIT {
-            self.particles.push(particle);
-        }
-    }
-
-    /// OnParticleEffectV2 for kinds 1 to 5, the red, green, blue, yellow and white splashes:
-    /// ten drops at once. Returns the sound when `loud`. Other kinds are not handled.
-    pub fn splash(&mut self, kind: i32, at: [f32; 2], angle: f32, loud: bool) -> Option<&'static str> {
-        let tint = match kind {
-            1 => [1., 0., 0.],
-            2 => [0., 1., 0.],
-            3 => [0., 0., 1.],
-            4 => [1., 1., 0.],
-            5 => [1.; 3],
-            _ => return None,
-        };
-        if !angle.is_finite() || at.iter().any(|v| !v.is_finite()) {
-            return None;
-        }
-        for _ in 0..10 {
-            let (sin, cos) = (angle + self.rand.float(-180., 180.)).to_radians().sin_cos();
-            let speed = self.rand.float(25., 50.);
-            let away = self.rand.float(8., 16.);
-            self.push(Particle {
-                sheet: SHEET,
-                cell: [15, 11],
-                at: [at[0] + cos * away, at[1] + sin * away],
-                velocity: [[cos * speed, sin * speed]; 2],
-                gravity: 30.,
-                alpha: [1., 0.],
-                scale: [1., 0.25],
-                tint,
-                angle: None,
-                life: 0.,
-                duration: 1.,
-            });
-        }
-        loud.then_some("audio/squish.wav")
-    }
-
-    /// Particle 6, a drop falling off an avatar.
-    fn drop_from(&mut self, feet: [f32; 2], sheet: &'static str, cell: [u32; 2], tint: [f32; 3]) {
-        let x = feet[0] + self.rand.float(-8., 8.);
-        let y = feet[1] - 16. + self.rand.float(-8., 8.);
-        self.push(Particle {
-            sheet,
-            cell,
-            at: [x, y],
-            velocity: [[0.; 2], [0., 50.]],
-            gravity: 0.,
-            alpha: [0.7; 2],
-            scale: [1., 0.],
-            tint,
-            angle: Some(90.),
-            life: 0.,
-            duration: 0.4,
-        });
-    }
-
-    /// One frame: moves the drops and lets the wet avatars drip every 0.1 s.
-    pub fn advance(&mut self, dt: f32, wearers: &[Wearer]) {
-        if !dt.is_finite() || dt <= 0. {
-            return;
-        }
-        self.particles.retain_mut(|p| p.advance(dt));
-        self.drips.retain(|id, _| wearers.iter().any(|w| w.net_id == *id));
-        self.shields.clear();
+    /// One frame: keeps the emitters of these avatars running.
+    pub fn advance(&mut self, effects: &mut System, wearers: &[Wearer]) {
+        self.tints.retain(|id, _| wearers.iter().any(|w| w.net_id == *id && w.faction.wet != 0));
         for w in wearers {
+            let emit = |kind| Emit { net_id: w.net_id, ..Emit::new(kind, w.feet) };
             if w.char_flags & SHIELDED != 0 {
-                self.shields.push([w.feet[0], w.feet[1] - 20.]);
+                effects.hold((w.net_id, SHIELD_SLOT), emit(7));
             }
-            let (wet, soaked) = (w.faction.wet != 0, w.char_flags & SOAKED != 0);
-            if !wet && !soaked {
-                self.drips.remove(&w.net_id);
-                continue;
+            if w.faction.wet != 0 {
+                let tint = self.tints.entry(w.net_id).or_insert([1.; 3]);
+                if let hit @ 1..=3 = w.faction.hit {
+                    *tint = std::array::from_fn(|i| f32::from(u8::from(i as i32 == hit - 1)));
+                }
+                effects.hold((w.net_id, HIT_SLOT), Emit { tint: *tint, ..emit(6) });
             }
-            let mut drips = self.drips.get(&w.net_id).copied().unwrap_or_default();
-            if !wet {
-                // InitVars puts the emitter's colour back to white.
-                drips.tint = [1.; 3];
-            } else if let hit @ 1..=3 = w.faction.hit {
-                drips.tint = std::array::from_fn(|i| f32::from(u8::from(i as i32 == hit - 1)));
-            }
-            if due(&mut drips.hit, wet, dt) {
-                self.drop_from(w.feet, SHEET, [10, 9], drips.tint);
-            }
-            if due(&mut drips.soaked, soaked, dt) {
-                // The emitter's angle, 720 or 200, picks the picture.
-                let (sheet, cell) = if w.tea { (TEA_SHEET, [5, 14]) } else { (SHEET, [7, 2]) };
-                self.drop_from(w.feet, sheet, cell, [1.; 3]);
-            }
-            self.drips.insert(w.net_id, drips);
-        }
-    }
-
-    pub fn draw(&self, canvas: &mut Canvas, textures: &HashMap<String, TextureData>, camera: &Camera) {
-        for particle in &self.particles {
-            particle.draw(canvas, textures, camera);
-        }
-        // Particle 7: a still picture at twice its size.
-        if let Some(texture) = textures.get(SHEET) {
-            for &at in &self.shields {
-                crate::particles::sprite(canvas, texture, camera, [0, 1], at, [2.; 2], [255; 4], 0., false);
+            if w.char_flags & SOAKED != 0 {
+                // The emitter's angle picks the picture.
+                let angle = if w.tea { 200. } else { 720. };
+                effects.hold((w.net_id, SOAKED_SLOT), Emit { angle, ..emit(6) });
             }
         }
     }
-}
-
-/// ParticleEmitter::Update: the first drop comes at once, the next ones 0.1 s apart.
-fn due(timer: &mut Option<f32>, on: bool, dt: f32) -> bool {
-    if !on {
-        *timer = None;
-        return false;
-    }
-    let left = timer.unwrap_or(0.) - dt;
-    *timer = Some(if left <= 0. { 0.1 } else { left });
-    left <= 0.
 }
 
 /// The badge beside a name: frame, alpha and angle in degrees.
@@ -346,78 +188,47 @@ mod tests {
     }
 
     #[test]
-    fn a_splash_throws_ten_drops_that_slow_fade_and_end_after_a_second() {
-        let mut b = BalloonWarz { rand: crate::emotes::Rand::seeded(7), ..Default::default() };
-        assert_eq!(b.splash(3, [50., 60.], 0., true), Some("audio/squish.wav"));
-        assert_eq!(b.particles.len(), 10);
-        for p in &b.particles {
-            let away = (p.at[0] - 50.).hypot(p.at[1] - 60.);
-            let speed = p.velocity[0][0].hypot(p.velocity[0][1]);
-            assert!((7.99..16.01).contains(&away), "{away}");
-            assert!((24.99..50.01).contains(&speed), "{speed}");
-            assert_eq!((p.cell, p.tint, p.scale), ([15, 11], [0., 0., 1.], [1., 0.25]));
-        }
-        let before = b.particles[0].clone();
-        b.advance(0.5, &[]);
-        let after = &b.particles[0];
-        // Velocity plus gravity times age, for this frame.
-        assert!((after.at[1] - before.at[1] - (before.velocity[0][1] + 15.) * 0.5).abs() < 1e-3);
-        b.advance(0.5, &[]);
-        assert!(b.particles.is_empty());
-    }
-
-    #[test]
-    fn only_the_first_splash_sounds_and_other_kinds_do_nothing() {
-        let mut b = BalloonWarz::default();
-        assert_eq!(b.splash(1, [0.; 2], 90., false), None);
-        assert_eq!(b.particles.len(), 10);
-        for kind in [-1, 0, 6, 7, 0x71b] {
-            assert_eq!(b.splash(kind, [0.; 2], 0., true), None);
-        }
-        assert_eq!(b.splash(1, [f32::NAN, 0.], 0., true), None);
-        assert_eq!(b.particles.len(), 10);
-        for _ in 0..100 {
-            b.splash(5, [0.; 2], 0., false);
-        }
-        assert_eq!(b.particles.len(), LIMIT);
-    }
-
-    #[test]
     fn a_wet_avatar_drips_in_the_colour_of_the_balloon_until_it_dries() {
-        let mut b = BalloonWarz::default();
+        let (mut b, mut effects) = (BalloonWarz::default(), System::seeded(3));
+        let mut frame = |w: &[Wearer], dt: f32| {
+            b.advance(&mut effects, w);
+            effects.advance(dt);
+            (effects.particles().map(|p| (p.settings.initial_rgb, p.settings.life_time)).collect::<Vec<_>>(), b.tints.len())
+        };
         let wet = wearer(Faction { hit: 2, wet: 1, ..Default::default() }, 0);
-        b.advance(0.05, &[wet]);
-        assert_eq!(b.particles.len(), 1);
-        let p = &b.particles[0];
-        assert_eq!((p.cell, p.tint, p.duration), ([10, 9], [0., 1., 0.], 0.4));
-        assert!((p.at[0] - 100.).abs() <= 8. && (p.at[1] - 184.).abs() <= 8.);
-        b.advance(0.06, &[wet]);
-        assert_eq!(b.particles.len(), 1);
-        b.advance(0.06, &[wet]);
-        assert_eq!(b.particles.len(), 2);
-        b.advance(0.06, &[wearer(Faction::default(), 0)]);
-        assert_eq!(b.particles.len(), 2);
-        assert!(b.drips.is_empty());
+        assert_eq!(frame(&[wet], 0.05), (vec![([0., 1., 0.], 0.4)], 1));
+        assert_eq!(frame(&[wet], 0.06).0.len(), 1);
+        assert_eq!(frame(&[wet], 0.06).0.len(), 2);
+        // The colour stays when only the wetness is left of the hit.
+        let still = wearer(Faction { wet: 1, ..Default::default() }, 0);
+        assert!(frame(&[still], 0.1).0.iter().all(|p| p.0 == [0., 1., 0.]));
+        assert_eq!(frame(&[wearer(Faction::default(), 0)], 0.5), (vec![], 0));
         // Being wet without a known faction drips without a colour.
-        b.advance(0.05, &[wearer(Faction { wet: 1, ..Default::default() }, 0)]);
-        assert_eq!(b.particles.last().unwrap().tint, [1.; 3]);
+        assert_eq!(frame(&[still], 0.05).0, [([1.; 3], 0.4)]);
     }
 
     #[test]
     fn char_flags_bring_the_shield_and_the_other_drops() {
-        let mut b = BalloonWarz::default();
-        b.advance(0.05, &[wearer(Faction::default(), SHIELDED | SOAKED)]);
-        assert_eq!(b.shields, [[100., 180.]]);
-        assert_eq!((b.particles[0].sheet, b.particles[0].cell), (SHEET, [7, 2]));
+        let (mut b, mut effects) = (BalloonWarz::default(), System::seeded(3));
+        let both = wearer(Faction::default(), SHIELDED | SOAKED);
+        b.advance(&mut effects, &[both]);
+        effects.advance(0.05);
+        b.advance(&mut effects, &[both]);
+        effects.advance(0.05);
+        let cells = |e: &System| -> Vec<_> { e.particles().map(|p| p.settings.anim_frames[0]).collect() };
+        assert_eq!(cells(&effects), [[0, 1], [7, 2]]);
+        let shield = effects.particles().next().unwrap();
+        assert_eq!((shield.at, shield.scale), ([100., 180.], [2.; 2]));
         let mut tea = wearer(Faction::default(), SOAKED);
         tea.tea = true;
-        b.advance(0.11, &[tea]);
-        assert!(b.shields.is_empty());
-        let last = b.particles.last().unwrap();
-        assert_eq!((last.sheet, last.cell), (TEA_SHEET, [5, 14]));
-        // An avatar that left takes its emitters along.
-        b.advance(0.01, &[]);
-        assert!(b.drips.is_empty());
+        b.advance(&mut effects, &[tea]);
+        effects.advance(0.11);
+        // The shield goes with its emitter, and the new drop is tea.
+        assert!(!cells(&effects).contains(&[0, 1]) && cells(&effects).contains(&[5, 14]));
+        assert_eq!(
+            effects.particles().find(|p| p.settings.anim_frames[0] == [5, 14]).unwrap().settings.texture.as_deref(),
+            Some("game/particles5.rttex"),
+        );
     }
 
     #[test]
@@ -476,10 +287,14 @@ mod tests {
         }
         let wearers: Vec<_> = players.actors.values().map(|p| Wearer::new(p, false)).collect();
         for _ in 0..20 {
-            players.balloon_warz.advance(1. / 60., &wearers);
+            players.balloon_warz.advance(&mut players.v2, &wearers);
+            players.v2.advance(1. / 60.);
         }
-        players.balloon_warz.splash(3, [544., 160.], 0., true);
-        players.balloon_warz.advance(0.2, &wearers);
+        players.v2.add(Emit::new(3, [544., 160.]));
+        for _ in 0..12 {
+            players.balloon_warz.advance(&mut players.v2, &wearers);
+            players.v2.advance(1. / 60.);
+        }
         let mut data = Vec::new();
         for (net_id, life) in [(1i32, 60i32), (2, 100)] {
             data.extend(0u16.to_le_bytes());
@@ -495,6 +310,7 @@ mod tests {
         for id in clothes {
             renderer.load_item(id, &db, &root, &root.join("cache")).unwrap();
         }
+        renderer.load_effects(&players.v2, &root, &root.join("cache"));
         let mut hud = crate::world_hud::Hud::default();
         hud.inventory_y = 900.;
         hud.console_open = false;
