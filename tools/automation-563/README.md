@@ -35,8 +35,8 @@ tools\automation\.venv\Scripts\python.exe tools\automation-563\server.py
 - Play Online also needs the private server and the mock login page.
 - A visible label wins over an internal name, and an RmlUi button under a popup is ignored.
 - "covered or off screen" usually means a dialog is open: list `gt563_screen` and press Continue.
-- Exit World is refused by the tutorial check, Enter does not send chat, and older screens show
-  black areas. See the open issues in the document above.
+- Enter does not send chat, and older screens show black areas. See the open issues in the
+  document above.
 
 ## Example: enter a world
 

@@ -269,6 +269,14 @@ static void world_menu(ENetPeer* peer,Session& s) {
     s.activity=false; s.edit_warning=false;
     side_world_select(peer,s);
 }
+// Features the 5.63 client may use: base64 of a count byte, then that many ids. Ids it is not
+// told about stay locked. Without id 6 it refuses Exit World (0x140789ef0) and every door
+// (OnUseDoor 0x1405165d0) with "You must complete the tutorial first!". Live servers send the
+// list once per login, after the world menu; captured lists hold 15 to 17 of the ids 1..17.
+constexpr const char* feature_flags="EQECAwQFBgcICQoLDA0ODxAR"; // 17 ids: 1..17
+static void send_feature_flags(ENetPeer* peer) {
+    call(peer,{wire::Variant::str("OnSetFeatureEnableFlags"),wire::Variant::str(feature_flags)});
+}
 static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door) {
     if(name=="EXIT") { world_menu(peer,s); return; }
     if(!growch_join(peer,s,name)) return;
@@ -691,7 +699,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
     }
     if(action=="enter_game") {
         if(s.phase==Phase::accepted || s.phase==Phase::items_sent || s.phase==Phase::menu) {
-            world_menu(peer,s); return;
+            world_menu(peer,s); send_feature_flags(peer); return;
         }
     }
     if(action=="world_button" && s.phase==Phase::menu) {
