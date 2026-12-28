@@ -321,6 +321,7 @@ Interceptor.attach(Process.getModuleByName('opengl32.dll').getExportByName('wglS
     onEnter() {
         frames++;
         frameThread = Process.getCurrentThreadId();
+        onSwap();                                        // play.js
         if (!pending) return;
         const job = pending; pending = null;
         try { job.resolve(job.run()); } catch (e) { job.reject(e); }

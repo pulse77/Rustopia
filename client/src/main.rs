@@ -56,6 +56,7 @@ mod furniture;
 mod npcs;
 mod particle_v2;
 mod particles;
+mod parity_script;
 mod party_ui;
 mod card_battle;
 mod clothing;

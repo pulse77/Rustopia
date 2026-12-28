@@ -63,6 +63,7 @@ Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaR
 | `--holiday N`, `--autoholiday ID` | Start with seasonal holiday N, 0 to 12 or by its old name (1 `valentines`, 2 `stpatricks`, 3 `easter`, 5 `cinco`, 6 `summer`, 7 `harvest`, 8 `halloween`, 9 `christmas`, 10 `anniversary`, 12 `pineapple`), or force auto-holiday ID (0 Carnival ... 8 Geiger Day) on |
 | `--growch "SIZE COUNT NEEDED"` | Set the Growch heart size, gifts so far and gifts needed at startup |
 | `--sdb-cost N` | Growtokens for a Super Duper Broadcast. The default 0, as in the old config, leaves it to super moderators; 50 was the normal price. |
+| `--parity-control` | Let scripts on this machine set up exact test scenes with `POST /parity/control`. Off by default. Worlds it touches are never saved. Combine it with `--no-events` to keep holidays out. Commands: [Server control](../tools/parity-563/FORMAT.md#server-control). |
 | `--rate-min-seconds N` | Seconds a visitor must spend in a world before `/rate`, 300 by default |
 
 ### Play

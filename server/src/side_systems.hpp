@@ -190,7 +190,7 @@ inline void tick_holidays(uint64_t now) {
         st.next_move=now+holidays::locke_world_ms;
         remove_locke();
         std::vector<std::string> candidates;
-        for(const auto& o:online()) if(!moderation::world_bit(o.world,"nogo")) candidates.push_back(o.world);
+        for(const auto& o:online()) if(!moderation::world_bit(o.world,"nogo") && !worlds.rooms.at(o.world).parity) candidates.push_back(o.world);
         if(!candidates.empty()) place_locke(candidates[size_t(random(int(candidates.size())))]);
     }
     for(auto w=st.lockbots.begin();w!=st.lockbots.end();) {

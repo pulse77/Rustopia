@@ -483,6 +483,7 @@ inline void tick(uint64_t now) {
     if(now<next_scan) return;
     next_scan=now+250;
     for(auto& [name,other]:worlds.rooms) {
+        if(other.parity) continue;
         side::in_room(name,[&] {
             auto& game=room().game;
             for(size_t tile=0;tile<game.foreground.size();++tile) {

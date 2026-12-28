@@ -324,7 +324,7 @@ inline const bool drops_hooked=[] { gameplay::World::lucky_hook=lucky; gameplay:
 // ---- hourly work: GameWorld::OnHourlyMaint @00588e30 ----
 // A world under the undead weather (31) gets another infection, event 10.
 inline void infect_world() {
-    if(growch::active_weather(room().game)==0x1f && !room().players.empty()) side::spawn_event(travel::world(),10);
+    if(!room().parity && growch::active_weather(room().game)==0x1f && !room().players.empty()) side::spawn_event(travel::world(),10);
 }
 inline void hourly() { // everything at once, for /hourly
     gameplay::Result r; room().game.hourly_maintenance(r,side::now_ms());

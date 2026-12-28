@@ -146,6 +146,7 @@ impl Session {
             outgoing: &mut self.outgoing,
             replies: &mut self.replies,
             scene_revision: &mut self.scene_revision,
+            stepped: &mut avatars.stepped,
         };
         for player in avatars.actors.values_mut() {
             let moved = dungeon.and_then(|moves| moves.get(&player.net_id));
@@ -183,6 +184,7 @@ struct Step<'a> {
     outgoing: &'a mut outgoing::OutgoingQueue,
     replies: &'a mut ReplyClock,
     scene_revision: &'a mut u64,
+    stepped: &'a mut Option<f32>,
 }
 
 impl Step<'_> {
@@ -226,7 +228,11 @@ impl Step<'_> {
             return Ok(());
         }
         let input = if player.local { self.input } else { Input::default() };
-        player.step(input, self.world, self.items, self.tick, self.now)
+        player.step(input, self.world, self.items, self.tick, self.now)?;
+        if player.local {
+            *self.stepped = Some(self.tick);
+        }
+        Ok(())
     }
 
     fn sit_and_hide(&mut self, player: &mut Player) {

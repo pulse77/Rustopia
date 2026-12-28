@@ -1,9 +1,12 @@
 //! `growtopia-rs mcp`: a Model Context Protocol server on stdio that drives a client
 //! started with `--control` (see control.rs). It can launch that client, sign in with
-//! the saved Live login, join worlds, move, use tiles, read state and take screenshots.
+//! the saved Live login or as a guest of a private server, join worlds,
+//! move, use tiles, read state and take screenshots.
 use crate::control::request;
 use serde_json::{json, Value};
+use std::ffi::OsString;
 use std::io::{BufRead, Write};
+use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 const VERSION: &str = "2025-06-18";
@@ -23,9 +26,11 @@ fn tools() -> Value {
     let mut use_tile = tile.clone();
     use_tile["item"] = json!({ "type": "integer", "description": "item to select first; 18 is the fist (punch), 32 the wrench" });
     json!([
-        tool("launch", "Start the Rust client in Live mode with --control and no audio, and wait until it answers. Fails if one is already running.", none.clone()),
+        tool("launch", "Start the Rust client in Live mode with --control and no audio, and wait until it answers. With `server` it is a guest of that private server instead. Fails if one is already running.", with(json!({
+            "server": { "type": "string", "description": "private server as IP:PORT, for example 127.0.0.1:17236; default Live" },
+        }), &[])),
         tool("status", "Page, connection state, world, local player position and tile, selected item and the last hint.", none.clone()),
-        tool("connect", "Press Play Online and Connect with the login saved in Windows Credential Manager, then wait for world selection (up to 60 s). Never enters a password.", none.clone()),
+        tool("connect", "Press Play Online and Connect with the login saved in Windows Credential Manager (a client launched with `server` connects as a guest), then wait for world selection (up to 60 s). Never enters a password.", none.clone()),
         tool("join_world", "Enter a world from the world selector and wait until it has loaded (up to 30 s).", with(json!({ "world": { "type": "string" } }), &["world"])),
         tool("leave_world", "Leave the current world for the world selector.", none.clone()),
         tool("move", "Hold left or right for some seconds, optionally jumping. Works while the window is in the background.", with(json!({
@@ -35,6 +40,15 @@ fn tools() -> Value {
         }), &["direction"])),
         tool("jump", "Hold jump for some seconds (default 0.5).", with(json!({ "seconds": { "type": "number" } }), &[])),
         tool("stop", "Release any held movement.", none.clone()),
+        tool("script", "Play inputs on exact game updates and record the avatar after each one (tools/parity-563/FORMAT.md). Starts on the next update and returns at once; read it with script_result. The keyboard is ignored meanwhile.", with(json!({
+            "inputs": {
+                "type": "array",
+                "items": { "type": "array" },
+                "description": "[update, key, value], sorted by update from 0. left, right and jump take 1 or 0, select an item ID, punch [x, y], place [item, x, y]",
+            },
+            "updates": { "type": "integer", "description": "1 to 20000" },
+        }), &["inputs", "updates"])),
+        tool("script_result", "{done: false} while the script runs, then {done: true, trace}. An error if leaving the world or a lost connection ended it.", none.clone()),
         tool("select_item", "Select an inventory item by id, as clicking it would.", with(json!({ "item": { "type": "integer" } }), &["item"])),
         tool("use_tile", "Punch or place at a tile with the selected item (or `item`), exactly as a click would. Placing spends the item.", with(use_tile, &["x", "y"])),
         tool("activate_tile", "Activate a tile: enter a door, open a sign or other wrench target.", with(tile.clone(), &["x", "y"])),
@@ -45,6 +59,32 @@ fn tools() -> Value {
         tool("screenshot", "Save a PNG of the client window and return it.", with(json!({ "path": { "type": "string", "description": "new .png file; default under %LOCALAPPDATA%\\GrowtopiaRewrite\\screenshots" } }), &[])),
         tool("quit", "Close the client.", none),
     ])
+}
+
+/// The options of a launched client. A private server gets the installed game's files.
+fn launch_args(server: Option<&str>) -> Result<Vec<OsString>, String> {
+    let mut args: Vec<OsString> = ["--control", "--protocol", "5.62", "--no-audio"].map(OsString::from).into();
+    let Some(server) = server else {
+        args.push("--live".into());
+        return Ok(args);
+    };
+    let address: SocketAddr = server.parse().map_err(|_| "server must be IP:PORT")?;
+    if !crate::network::is_private_endpoint(address) {
+        return Err("server must be a private address".into());
+    }
+    let base = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA is not set")?;
+    let assets = std::path::PathBuf::from(base).join("Growtopia");
+    let items = assets.join("cache").join("items.dat");
+    if !items.is_file() {
+        return Err(format!("{} is missing; start the installed game once", items.display()));
+    }
+    args.push("--server".into());
+    args.push(address.to_string().into());
+    args.push("--assets".into());
+    args.push(assets.into());
+    args.push("--items".into());
+    args.push(items.into());
+    Ok(args)
 }
 
 fn call(name: &str, args: &Value) -> Result<Vec<Value>, String> {
@@ -75,12 +115,17 @@ fn call(name: &str, args: &Value) -> Result<Vec<Value>, String> {
             if request(json!({ "cmd": "status" })).is_ok() {
                 return Err("a client with --control is already running".into());
             }
+            let server = match &args["server"] {
+                Value::Null => None,
+                server => Some(server.as_str().ok_or("server must be IP:PORT")?),
+            };
+            let options = launch_args(server)?;
             if let Some(path) = crate::control::info_path() {
                 let _ = std::fs::remove_file(path);
             }
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             let child = std::process::Command::new(exe)
-                .args(["--control", "--live", "--protocol", "5.62", "--no-audio"])
+                .args(options)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
@@ -100,7 +145,7 @@ fn call(name: &str, args: &Value) -> Result<Vec<Value>, String> {
         "connect" => {
             send(json!({}), "connect")?;
             text(wait(60, &|s| {
-                if s["page"] == "WorldSelect" && s["authenticated"] == true {
+                if s["page"] == "WorldSelect" && (s["authenticated"] == true || s["guest"] == true) {
                     Some(Ok(()))
                 } else if s["connected"] == false && s["signing_in"] == false && s["message"].is_string() {
                     Some(Err(format!("sign-in stopped: {}", s["message"])))
@@ -152,8 +197,8 @@ fn call(name: &str, args: &Value) -> Result<Vec<Value>, String> {
                 json!({ "type": "image", "data": base64(&bytes), "mimeType": "image/png" }),
             ]
         }
-        "status" | "leave" | "stop" | "inventory" | "quit" => text(send(json!({}), name)?),
-        "move" | "jump" | "use_tile" | "read_tile" | "activate_tile" | "console" | "chat" | "select_item" => {
+        "status" | "leave" | "stop" | "inventory" | "script_result" | "quit" => text(send(json!({}), name)?),
+        "move" | "jump" | "use_tile" | "read_tile" | "activate_tile" | "console" | "chat" | "select_item" | "script" => {
             let cmd = match name {
                 "read_tile" => "tile",
                 "activate_tile" => "activate",
@@ -232,6 +277,13 @@ pub fn serve() -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn launch_is_live_unless_a_private_server_is_named() {
+        assert_eq!(super::launch_args(None).unwrap(), ["--control", "--protocol", "5.62", "--no-audio", "--live"]);
+        assert_eq!(super::launch_args(Some("localhost")).unwrap_err(), "server must be IP:PORT");
+        assert_eq!(super::launch_args(Some("8.8.8.8:17091")).unwrap_err(), "server must be a private address");
+    }
+
     #[test]
     fn base64_matches_reference_vectors() {
         assert_eq!(super::base64(b""), "");

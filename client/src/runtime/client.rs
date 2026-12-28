@@ -108,6 +108,8 @@ pub(super) struct Client {
     pub zoom_save: f32,
     /// When the held punch key went down (NetControllerLocal m_farmTimer[4]).
     pub punch_since: Option<f32>,
+    /// The `--control` input script, see `parity_script.rs`.
+    pub parity: crate::parity_script::ParityScript,
     /// The admin menu used this frame's mouse wheel.
     pub mods_wheel: bool,
 
@@ -190,6 +192,7 @@ impl Client {
             world_options: false,
             zoom_save: source.float("zoomSave", 0.),
             punch_since: None,
+            parity: Default::default(),
             mods_wheel: false,
             dialog_view: Default::default(),
             dialog_pointer_blocked: false,

@@ -4,8 +4,21 @@
 use super::*;
 use serde_json::Value;
 
+/// The empty 100x60 fixture world: ground from row 25 down.
+pub(super) fn blank_world() -> World {
+    let (mut w, _, _) = super::tests::scene();
+    let empty = crate::world::Tile { foreground: 0, flags: 0, ..w.tiles[0].clone() };
+    (w.width, w.height) = (100, 60);
+    w.tiles = vec![empty; 6000];
+    for tile in &mut w.tiles[2500..] {
+        tile.foreground = 2;
+    }
+    w.environment = Some(crate::world::WorldEnvironment { fields: [0; 4], value: 0 });
+    w
+}
+
 /// Applies the fixture's `tile x y fg bg flags` and `cur id` commands.
-fn apply(w: &mut World, commands: &Value) {
+pub(super) fn apply(w: &mut World, commands: &Value) {
     for command in commands.as_array().unwrap() {
         let words: Vec<&str> = command.as_str().unwrap().split(' ').collect();
         match words[..] {
@@ -28,7 +41,8 @@ fn controller_matches_every_recorded_native_update() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../docs/evidence/parity-2994/native-trajectories.json");
     let traces: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    let (mut base, mut items, template) = super::tests::scene();
+    let mut base = blank_world();
+    let (_, mut items, template) = super::tests::scene();
     let blank = items.records[0].clone();
     items.records.resize(17000, blank);
     for (id, v) in traces["items"].as_object().unwrap() {
@@ -36,13 +50,6 @@ fn controller_matches_every_recorded_native_update() {
         item.action = v[0].as_u64().unwrap() as u8;
         item.collision_type = v[1].as_u64().unwrap() as u8;
     }
-    let empty = crate::world::Tile { foreground: 0, flags: 0, ..base.tiles[0].clone() };
-    (base.width, base.height) = (100, 60);
-    base.tiles = vec![empty; 6000];
-    for tile in &mut base.tiles[2500..] {
-        tile.foreground = 2;
-    }
-    base.environment = Some(crate::world::WorldEnvironment { fields: [0; 4], value: 0 });
     apply(&mut base, &traces["setup"]);
     let only = std::env::var("TRACE").ok();
     let (mut failures, mut updates, mut cap_rounding) = (vec![], 0, 0);
@@ -126,14 +133,8 @@ fn parity_scene() {
     let commands: Value = text.lines().collect::<Vec<_>>().into();
     let traces: Value =
         serde_json::from_str(include_str!("../../docs/evidence/parity-2994/native-trajectories.json")).unwrap();
-    let (mut w, _, mut p) = super::tests::scene();
-    let empty = crate::world::Tile { foreground: 0, flags: 0, ..w.tiles[0].clone() };
-    (w.width, w.height) = (100, 60);
-    w.tiles = vec![empty; 6000];
-    for tile in &mut w.tiles[2500..] {
-        tile.foreground = 2;
-    }
-    w.environment = Some(crate::world::WorldEnvironment { fields: [0; 4], value: 0 });
+    let mut w = blank_world();
+    let (_, _, mut p) = super::tests::scene();
     apply(&mut w, &traces["setup"]);
     apply(&mut w, &commands);
     p.position = [1600., 770.];

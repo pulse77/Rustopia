@@ -25,7 +25,7 @@ GAME = Path(os.environ["LOCALAPPDATA"]) / "Growtopia"
 EXE = GAME / "Growtopia.exe"
 EXE_SHA256 = "a1cfae9542e76f3da536eaddd664a693f937c673b6129c74fd46bd75032d66b2"
 BACKUPS = Path(os.environ["LOCALAPPDATA"]) / "GrowtopiaRewrite" / "automation-563"
-AGENT = HERE / "agent.js"
+AGENTS = (HERE / "agent.js", HERE / "play.js")
 # Certificate of the local mock login page (tools/private-redirect/runtime-override).
 LOGIN_CERT = HERE.parent / "private-redirect" / "runtime-override" / "out" / "mock-login.crt.pem"
 
@@ -74,7 +74,7 @@ def gt563_launch(port: int = 17246) -> dict:
                       cwd=str(GAME), env=env)
     try:
         session = frida.attach(pid)
-        script = session.create_script(AGENT.read_text(encoding="utf-8"))
+        script = session.create_script("".join(p.read_text(encoding="utf-8") for p in AGENTS))
         script.load()
         frida.resume(pid)
     except Exception:
@@ -145,6 +145,29 @@ def gt563_type(text: str, erase: int = 0, enter: bool = False) -> dict:
     if any(c > 126 or (c < 32 and c not in (8, 13)) for c in codes):
         raise ValueError("Only printable ASCII is supported.")
     return {"typed": api().type(codes)}
+
+
+@mcp.tool()
+def gt563_player() -> dict:
+    """Position, speed and other physics state of the local player, and the selected item."""
+    return api().player()
+
+
+@mcp.tool()
+def gt563_script(inputs: list, updates: int) -> dict:
+    """Play inputs on exact game updates and record the player after every update.
+
+    An input is [update, key, value]: left, right or jump with 1 or 0, select with an item ID,
+    punch with [x, y], place with [item, x, y]. Returns at once; poll gt563_script_result.
+    Close every dialog first. Format: tools/parity-563/FORMAT.md.
+    """
+    return api().script(inputs, updates)
+
+
+@mcp.tool()
+def gt563_script_result() -> dict:
+    """The trace of the last script, or {"done": false} while it runs."""
+    return api().script_result()
 
 
 @mcp.tool()

@@ -94,7 +94,7 @@ static std::string endpoint(ENetPeer* peer) {
 
 struct Options {
     int port = 17236, http_port = 17237;
-    bool crc=true, compression=true, self_test=false, check_items=false;
+    bool crc=true, compression=true, self_test=false, check_items=false, parity_control=false;
     std::string items_path, assets_path, capture_dir, data_dir;
     // Acceptance feature setting, independent of the client's protocol 228.
     int server_protocol = 228;
@@ -114,6 +114,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 #include "app_ping.hpp"
 #include "session.hpp"
 #include "autosave.hpp"
+#include "parity_control.hpp"
 #include "world_store_test.hpp"
 #include "player_store_test.hpp"
 #include "self_test.hpp"
@@ -122,6 +123,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 #include "families_test.hpp"
 #include "tiles_machines_test.hpp"
 #include "native_login_test.hpp"
+#include "parity_control_test.hpp"
 
 static std::string capture_context(const Session& s) {
     const auto inventory = s.inventory.serialize();
@@ -236,21 +238,23 @@ static void http_loop(platform::Socket listener, const Options options) {
         const bool mock_auth = (method == "POST" || method == "GET") && lower.rfind("/mock-auth/", 0) == 0;
         bool discovery = (method == "GET" || method == "POST") && lower == "/growtopia/server_data.php";
         std::string body;
-        if (mock_auth) body = mock_auth_handle(method, path, request_body);
+        const bool parity = parity_control::handle(options.parity_control, method, path, (ntohl(remote.sin_addr.s_addr) >> 24) == 127, request_body, body);
+        if (parity) {}
+        else if (mock_auth) body = mock_auth_handle(method, path, request_body);
         else body = discovery ? "server|127.0.0.1\nport|" + std::to_string(options.port)
             + "\ntype|1\nbeta_server|127.0.0.1\nbeta_port|" + std::to_string(options.port)
             + "\nbeta_type|1\nmeta|localhost\nproto|"+std::to_string(options.discovery_proto)
             + "\nloginurl|127.0.0.1:"+std::to_string(options.http_port)
             + "\nendpoint|/mock-auth/login\nchecktoken|mock-auth/validate\nRTENDMARKERBS1001\n" : "Local login listener: unknown discovery path.\n";
         bool asset=false;
-        if(!mock_auth && !discovery && method=="GET") {
+        if(!parity && !mock_auth && !discovery && method=="GET") {
             try { asset=asset_body(options,path,body); }
             catch(const std::exception& e) { log(std::string("HTTP asset read failed: ")+e.what()); }
             if(!asset) body="Asset unavailable in the configured local game folder.\n";
         }
-        log("HTTP " + printable(method) + " " + printable(path) + (mock_auth ? " -> mock-auth 200" : (discovery ? " -> discovery 200" : (asset ? " -> asset 200 bytes="+std::to_string(body.size()) : " -> 404 missing/unsupported path"))));
-        std::string response = std::string("HTTP/1.1 ") + ((mock_auth||discovery||asset) ? "200 OK" : "404 Not Found")
-            + "\r\nContent-Type: " + (mock_auth?"application/json":(asset?"application/octet-stream":"text/plain"))+"\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: "
+        log("HTTP " + printable(method) + " " + printable(path) + (parity ? " -> parity control 200" : mock_auth ? " -> mock-auth 200" : (discovery ? " -> discovery 200" : (asset ? " -> asset 200 bytes="+std::to_string(body.size()) : " -> 404 missing/unsupported path"))));
+        std::string response = std::string("HTTP/1.1 ") + ((parity||mock_auth||discovery||asset) ? "200 OK" : "404 Not Found")
+            + "\r\nContent-Type: " + (parity||mock_auth?"application/json":(asset?"application/octet-stream":"text/plain"))+"\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: "
             + std::to_string(body.size()) + "\r\n\r\n" + body;
         size_t offset = 0;
         while (offset < response.size()) {
@@ -291,7 +295,8 @@ static void usage() {
         "  [--port 17236] [--http-port 17237|0] [--data <directory>] [--capture-dir <private directory>]\n"
         "  [--self-test] [--check-items] [--no-crc] [--no-compression] [--flat-worlds]\n"
         "  [--mod GROWID] [--smod GROWID] [--test-server] [--no-events] [--holiday 0-12|name]\n"
-        "  [--autoholiday 0-8] [--rate-min-seconds N] [--balloon-warz off|prep|war|ended]\n";
+        "  [--autoholiday 0-8] [--rate-min-seconds N] [--balloon-warz off|prep|war|ended]\n"
+        "  [--parity-control]\n";
 }
 
 int main(int argc, char** argv) {
@@ -304,6 +309,7 @@ int main(int argc, char** argv) {
             else if (arg == "--no-compression") options.compression = false;
             else if (arg == "--self-test") options.self_test=true;
             else if (arg == "--check-items") options.check_items=true;
+            else if (arg == "--parity-control") options.parity_control=true;
             else if (arg == "--flat-worlds") worlds.generate=false;
             else if (side::option(arg,i,argc,argv)) {}
             else if (arg=="--growch") { if(++i>=argc || !growch::set_state(argv[i])) throw std::runtime_error("--growch needs \"<size> <gifts so far> <gifts needed>\""); }
@@ -337,6 +343,7 @@ int main(int argc, char** argv) {
         run_test("transport",transport_test); run_test("world store",world_store_test); run_test("player store",player_store_test);
         run_test("side systems",side_self_test); run_test("server",self_test); run_test("dialogs",dialogs_test);
         run_test("families",families_test); run_test("tiles and machines",tiles_machines_test); run_test("native login",native_login_test);
+        run_test("parity control",parity_control_test);
         std::cout<<(failed_checks?"FAIL: ":"PASS: ")<<failed_checks<<" failed self-test checks"<<std::endl;
         return failed_checks?1:0;
     }
@@ -446,13 +453,14 @@ int main(int argc, char** argv) {
         if (!capture_session.empty() && std::filesystem::exists(capture_session/"stop-request")) { log("Capture stop requested."); break; }
         int result = enet_host_service(host, &event, 100);
         if (result < 0) { log("ENet service error"); exit_code = 1; break; }
+        if(options.parity_control) parity_control::pump();
         const auto now=gameplay::World::clock_ms();
         // GameWorld::Update @005a0330: unload a world 120 s after its last player left.
         for(auto it=worlds.rooms.begin();it!=worlds.rooms.end();) {
             auto& room=it->second;
             if(!room.players.empty()) { room.empty_since=0; ++it; continue; }
             if(!room.empty_since) room.empty_since=now;
-            if(it->first=="TEST" || it->first=="BUYWINGS" || now-room.empty_since<120000) { ++it; continue; }
+            if(room.parity || it->first=="TEST" || it->first=="BUYWINGS" || now-room.empty_since<120000) { ++it; continue; }
             if(room.dirty) world_store::save(worlds.file(it->first),room.game,room.specials);
             autosave::pacer.written.erase(it->first);
             if(worlds.active==&room) worlds.select("");
@@ -462,11 +470,13 @@ int main(int argc, char** argv) {
         for(auto& [name,room]:worlds.rooms) {
             if(room.players.empty()) continue;
             worlds.select(name);
-            auto growth=room.game.tick(now);
-            for(const auto& packet:growth.packets) for(const auto& player:room.players)
-                if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
-            if(!growth.packets.empty()) room.dirty=true;
-            growch::tick_world();
+            if(!room.parity) { // a parity scene keeps its trees, fires and weather
+                auto growth=room.game.tick(now);
+                for(const auto& packet:growth.packets) for(const auto& player:room.players)
+                    if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
+                if(!growth.packets.empty()) room.dirty=true;
+                growch::tick_world();
+            }
             challenge_timer::tick(now); // before the respawn, which clears the death
             tick_respawns(now);
             playmod_manager::tick(now);

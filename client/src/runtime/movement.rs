@@ -4,8 +4,10 @@ use super::{
     sounds::Sounds,
 };
 use crate::avatar::Input;
+use crate::inventory::FIST;
 use crate::network::Session;
-use crate::render::Page;
+use crate::parity_script::{self, Scene, Touch};
+use crate::render::{Action, Page};
 use bevy::{prelude::*, window::PrimaryWindow};
 
 /// How long a held punch key keeps punching, in seconds.
@@ -29,15 +31,21 @@ pub(super) fn move_players(
     if let Some(sound) = client.advance_shop(now, dt, size) {
         sounds.play(client, sound.file(), 1.);
     }
+    if client.parity.running() {
+        let scene = client.script_scene();
+        client.parity.check_scene(scene);
+    }
     if client.page != Page::World {
         return;
     }
     client.dirty = true;
+    // A `script` replaces every key and the mod menu until it ends.
+    let parity = client.begin_script_update(now);
     // --control and script movement ignores window focus, so an automated client keeps moving
     // in the background. Menus, chat and dialogs still block it.
     let scripted = scripted.input(now);
     let free = client.moves_freely();
-    let active = window.focused && free;
+    let active = window.focused && free && parity.is_none();
     let door = client.session().and_then(|session| session.standing_door());
     let pressed = if active { walk_keys(&keys, !client.space_punches(), door.is_some()) } else { Input::default() };
     let input = either(pressed, if free { scripted } else { Input::default() });
@@ -52,9 +60,12 @@ pub(super) fn move_players(
         door_keys(session, &keys, door);
     }
     #[cfg(feature = "mod-menu")]
-    let step = mods.before_step(connection, input, dt);
+    let step = match parity {
+        Some(input) => Some((input, dt)),
+        None => mods.before_step(connection, input, dt),
+    };
     #[cfg(not(feature = "mod-menu"))]
-    let step = Some((input, dt));
+    let step = Some((parity.unwrap_or(input), dt));
     if let Some((input, dt)) = step {
         let session = &mut connection.session;
         if let Some(camera) = camera(session, &client.hud, size) {
@@ -66,6 +77,9 @@ pub(super) fn move_players(
             player.down_key = active && keys.any_pressed([KeyCode::ArrowDown, KeyCode::KeyS]);
         }
         connection.move_players(input, dt);
+    }
+    if parity.is_some() {
+        client.end_script_update();
     }
     sounds.play_world(client, size);
 }
@@ -86,6 +100,73 @@ impl Client {
             return false;
         }
         now - *self.punch_since.get_or_insert(now) < PUNCH_KEY_TIME
+    }
+
+    /// Where a `script` can run now: the loaded world and the local avatar in it.
+    pub(super) fn script_scene(&self) -> Option<Scene> {
+        let session = self.session().filter(|_| self.page == Page::World)?;
+        Some((session.world.as_ref()?.name.clone(), session.avatars.local()?.net_id))
+    }
+
+    /// Does what the running script wants before the next update, and returns its keys.
+    fn begin_script_update(&mut self, now: f32) -> Option<Input> {
+        let (input, touches) = self.parity.begin_update()?;
+        if let Some(session) = self.session_mut() {
+            // Nothing the mod menu left behind may move the avatar or lengthen its reach.
+            session.mirror = None;
+            session.interaction = Default::default();
+            if let Some(player) = session.avatars.local_mut() {
+                player.controls = Default::default();
+                player.script = None;
+            }
+        }
+        for touch in touches {
+            if let Err(reason) = self.script_touch(touch, now) {
+                self.parity.refuse(&reason);
+            }
+        }
+        let Self { connection, parity, .. } = self;
+        if let Some(connection) = connection {
+            let avatars = &mut connection.session.avatars;
+            avatars.stepped = None;
+            if let Some(player) = avatars.local() {
+                parity.before_update(parity_script::state(player));
+            }
+        }
+        Some(input)
+    }
+
+    /// Selects the item and clicks the middle of the tile, as the player would.
+    fn script_touch(&mut self, touch: Touch, now: f32) -> Result<(), String> {
+        let (item, tile) = match touch {
+            Touch::Select(item) => (item, None),
+            Touch::Punch(tile) => (FIST, Some(tile)),
+            Touch::Place(item, tile) => (item, Some(tile)),
+        };
+        let holds = |client: &Self| client.session().is_some_and(|session| session.inventory.selected == item);
+        // A second click on the held item can use it, so only `select` asks for that.
+        if tile.is_none() || !holds(self) {
+            self.hud.selection_source = None;
+            self.action(Action::SelectItem(item), now);
+        }
+        if !holds(self) {
+            return Err(format!("item {item} is not selected"));
+        }
+        let Some(tile) = tile else { return Ok(()) };
+        let session = self.session_mut().ok_or("not connected")?;
+        let clicked = session.primary_pointer(tile.map(|v| v as f32 * 32. + 16.), true)?;
+        let released = session.pointer_released()?;
+        if clicked || released { Ok(()) } else { Err(format!("the click on {tile:?} did nothing")) }
+    }
+
+    /// Records the update that just ran for the script.
+    fn end_script_update(&mut self) {
+        let Self { connection, parity, .. } = self;
+        let avatars = connection.as_ref().map(|connection| &connection.session.avatars);
+        match avatars.and_then(|avatars| avatars.stepped.zip(avatars.local())) {
+            Some((dt, player)) => parity.end_update(dt, parity_script::state(player)),
+            None => parity.fail("the avatar did not run an ordinary update"),
+        }
     }
 }
 

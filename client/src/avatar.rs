@@ -2288,6 +2288,9 @@ impl Player {
 #[path = "native_replay.rs"]
 mod native_replay;
 #[cfg(test)]
+#[path = "parity_563_replay.rs"]
+mod parity_563_replay;
+#[cfg(test)]
 #[path = "knockback_replay.rs"]
 mod knockback_replay;
 #[cfg(test)]
@@ -3590,6 +3593,8 @@ fn contact(
 pub struct Players {
     /// Frame delta the avatars step with (5.63 GameTimer::Update).
     pub game_timer: GameTimer,
+    /// The delta of the local avatar's last [`Player::step`], for `parity_script.rs`.
+    pub stepped: Option<f32>,
     // Tile index -> (foreground, exclusive expiry). Kept separate from server flags.
     passage_frames: BTreeMap<usize, (u16, Duration)>,
     pub visual_time: Duration,
@@ -3618,6 +3623,7 @@ impl Default for Players {
     fn default() -> Self {
         Self {
             game_timer: GameTimer::default(),
+            stepped: None,
             actors: BTreeMap::new(),
             passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,

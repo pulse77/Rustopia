@@ -87,8 +87,22 @@ fn control_command(
         if client.page != Page::Online {
             client.action(Action::Page(Page::Online), now);
         }
+        // A private server needs a guest name, and a fresh save has none. This one is not saved.
+        let name = client.settings.name.trim();
+        let usable = (1..=18).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric());
+        if client.connection_options.profile.modern() && !client.auth_account_mode && !usable {
+            client.settings.name = "Player".into();
+        }
         client.action(Action::Connect, now);
         return Ok(json!({ "ok": true, "note": "signing in with the saved login; poll status" }));
+    }
+    if cmd == "script" {
+        let scene = client.script_scene().ok_or("a script needs a loaded world")?;
+        let updates = client.parity.start(request, scene)?;
+        return Ok(json!({ "ok": true, "updates": updates }));
+    }
+    if cmd == "script_result" {
+        return Ok(client.parity.result());
     }
     run(client, mods, held, request, now)
 }
@@ -418,6 +432,7 @@ fn status(client: &Client) -> Value {
         "page": format!("{:?}", client.page),
         "message": client.message,
         "authenticated": client.auth.state.is_authenticated(),
+        "guest": matches!(client.auth.state, crate::network::auth::AuthState::Guest),
         "signing_in": client.auth.state.is_busy() || client.login_screen.is_some(),
         "connected": client.connection.is_some(),
     });

@@ -432,10 +432,17 @@ it for Claude Code as `growtopia-rs` (build with `cargo build` first).
 
 Tools: `launch`, `status`, `connect`, `join_world`, `leave_world`, `move`, `jump`, `stop`,
 `select_item`, `use_tile`, `activate_tile`, `read_tile`, `inventory`, `console`, `chat`,
-`screenshot` and `quit`. They use the same calls as the menus and keys, and movement works
-while the window is in the background. `connect` uses only the login saved in Windows
+`script`, `script_result`, `screenshot` and `quit`. They use the same calls as the menus
+and keys, and movement works while the window is in the background. `connect` uses only the login saved in Windows
 Credential Manager and never types a password. On the live server, `chat` and placing items
 act on the real account.
+
+`launch` with `server` (`IP:PORT`, private addresses only) starts a guest of that private
+server instead of Live, with the installed game's assets and catalog; `connect` then signs in
+as the guest. `script` plays inputs on exact game updates and records the avatar after each
+one; `script_result` returns the trace. Both follow
+[FORMAT.md](../tools/parity-563/FORMAT.md). Traces of the original client packed into
+`docs/evidence/parity-563/` are replayed by `controller_matches_every_recorded_563_update`.
 
 `--check-live-menu [--world NAME [--stay SECONDS] [--screenshot NEW.png]]` drives the
 visible Live menu: Play Online, then Connect with the saved login. With `--world` it also

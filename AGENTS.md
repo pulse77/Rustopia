@@ -48,6 +48,7 @@
 
 ## Native runtime verification and 1:1 parity
 
+- For 5.63 comparisons use `tools/parity-563/README.md`: it plays the same frame-exact inputs on the original 5.63 client and on ours against the private server, reports the first difference, and packs native traces into a Rust replay test. Only one original client can run at a time.
 - When a feature needs 1:1 parity with the real game, proactively arrange a matched native-runtime comparison. Do not settle for compilation, reconstructed tests, a screenshot or static decompilation when live behavior or state is needed to establish the result.
 - For controlled 2.994 comparisons, prepare the private server fixture, reusing a suitable running listener and preserving its data. Use growtopia_native gt_list_profiles and gt_launch(new_instance=true) with an unused configured private guest profile. Verify the returned PID, executable and base before hooking. Keep that PID for this investigation and reselect it if necessary. Other agents may be using other instances.
 - Use gt_guest_connect, gt_enter_world, gt_move, gt_jump, gt_zoom, UI controls and state observations for routine comparisons without asking the user. Ask only when the tooling cannot perform a needed action. The user handles authentication and consent dialogs.

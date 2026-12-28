@@ -18,6 +18,7 @@ struct Room {
     std::map<ENetPeer*,Session*> players;
     world_store::Specials specials;
     bool initialized=false, dirty=false;
+    bool parity=false; // test scene (parity_control.hpp): stays loaded, never saved, no random changes
     wire::Bytes saved_extension; // last extension written; a change marks the room dirty
     // IPManager world bans: user id -> expiry (steady ms). Not persisted.
     std::map<int32_t,uint64_t> bans;
@@ -105,7 +106,7 @@ struct WorldRegistry {
     }
     void save() {
         for(auto& [name,room]:rooms) {
-            if(name=="TEST") continue;
+            if(name=="TEST" || room.parity) continue;
             auto extension=world_store::extension_writer?world_store::extension_writer(name):wire::Bytes{};
             if(!room.dirty && extension==room.saved_extension) continue;
             world_store::save(file(name),room.game,room.specials,name);

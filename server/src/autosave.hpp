@@ -35,7 +35,7 @@ inline bool queue_all(Pacer& p,WorldRegistry& registry,const Sessions& sessions)
 // Writes the world unless its blob is unchanged; returns true when written.
 inline bool save_world(Pacer& p,WorldRegistry& registry,const std::string& name) {
     const auto room=registry.rooms.find(name);
-    if(room==registry.rooms.end()) return false;
+    if(room==registry.rooms.end() || room->second.parity) return false;
     auto blob=world_store::encode(room->second.game,room->second.specials,0,0);
     auto& last=p.written[name];
     if(last==blob) { ++p.skipped; room->second.dirty=false; return false; }

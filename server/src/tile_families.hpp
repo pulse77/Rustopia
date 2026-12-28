@@ -879,7 +879,7 @@ inline void tick(uint64_t now) {
             static std::mt19937 rng{std::random_device{}()};
             auto it=worlds.rooms.begin();
             std::advance(it,long(rng()%worlds.rooms.size()));
-            add_fossil(it->first);
+            if(!it->second.parity) add_fossil(it->first);
         }
     }
 }

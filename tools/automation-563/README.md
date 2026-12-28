@@ -1,7 +1,9 @@
-# Menu automation on Windows 5.63
+# Automation of Windows 5.63
 
-A stdio MCP server that starts the installed 5.63 client with a Frida agent and drives its menus.
-How the menus work: [5.63-menu-ui.md](../../docs/research/5.63-menu-ui.md).
+A stdio MCP server that starts the installed 5.63 client with a Frida agent and drives its
+menus and player. How it works: [menus](../../docs/research/5.63-menu-ui.md),
+[player](../../docs/research/5.63-player-control.md). To compare it with the Rust client, use
+[parity-563](../parity-563/README.md).
 
 Run it with the environment in `tools/automation`:
 
@@ -19,6 +21,8 @@ tools\automation\.venv\Scripts\python.exe tools\automation-563\server.py
 | `gt563_press_button(name)` | Press by visible label, id, action or entity name, in either UI |
 | `gt563_press(path, entity_id)` | Press one exact entity, including text fields |
 | `gt563_type(text, erase, enter)` | Type into the focused field, after `erase` backspaces |
+| `gt563_player` | Position, speed, physics state, selected item |
+| `gt563_script(inputs, updates)`, `gt563_script_result` | Walk, jump, select, punch and place on exact game updates, and record every update |
 | `gt563_menu_events` | Action names the game is listening for |
 | `gt563_screenshot`, `gt563_status` | Window capture; frame count and blocked connections |
 | `gt563_close` | Close the client and restore `save.dat` |
@@ -48,4 +52,5 @@ tools\automation\.venv\Scripts\python.exe tools\automation-563\server.py
 
 Confirmed live on 2026-12-28: title, Options, About, Personal Settings, Quit popup (Cancel and Quit),
 login, world selection and Back, entering `TEST` and `START`, the pause menu and its Options, typing
-in chat, screenshots, save restore. Movement, building and inventory are not covered.
+in chat, screenshots, save restore, walking, jumping, selecting, punching and placing. Not covered:
+wrench, doors, drops, inventory panel clicks and mouse movement.
