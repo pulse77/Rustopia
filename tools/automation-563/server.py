@@ -121,8 +121,30 @@ def gt563_menu_events() -> list:
 
 @mcp.tool()
 def gt563_press_button(name: str) -> dict:
-    """Click the one visible button with this label, id, action or entity name, in either UI."""
-    return api().press_named(name)
+    """Click the one visible button with this label, id, action or entity name, in either UI.
+
+    Waits up to 3 seconds for a button that is still sliding into view.
+    """
+    deadline = time.monotonic() + 3
+    while True:
+        try:
+            return api().press_named(name)
+        except frida.RPCException as error:
+            if "covered or off screen" not in str(error) or time.monotonic() > deadline:
+                raise
+            time.sleep(0.2)
+
+
+@mcp.tool()
+def gt563_type(text: str, erase: int = 0, enter: bool = False) -> dict:
+    """Type into the focused text field, after `erase` backspaces and before an optional Enter.
+
+    Focus the field first: gt563_press for an entity, gt563_press_button for an RmlUi input.
+    """
+    codes = [8] * erase + [ord(c) for c in text] + [13] * enter
+    if any(c > 126 or (c < 32 and c not in (8, 13)) for c in codes):
+        raise ValueError("Only printable ASCII is supported.")
+    return {"typed": api().type(codes)}
 
 
 @mcp.tool()

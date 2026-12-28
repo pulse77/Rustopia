@@ -49,7 +49,8 @@ function tree() {
     const app = at(APP_GLOBAL).readPointer();
     if (app.isNull()) throw Error('App not created yet');
     const rows = [];
-    const label = (c, name) => { try { return name === 'TextRender' ? longStr(c.add(0xe0).readPointer()) : ''; }
+    const TEXTS = { TextRender: 0xe0, InputTextRender: 0xf0 };
+    const label = (c, name) => { try { return name in TEXTS ? longStr(c.add(TEXTS[name]).readPointer()) : ''; }
                                  catch (e) { return ''; } };
     (function visit(e, parent, depth) {
         if (depth > 48 || rows.length > 3000) throw Error('unbounded tree');
@@ -215,13 +216,25 @@ function rmlEvents() {
     return names.sort();
 }
 function point(x, y) { const b = Memory.alloc(8); b.writeFloat(x); b.add(4).writeFloat(y); return b.readU64(); }
-const same = (value, name) => !!value && value.toLowerCase() === name.toLowerCase();
+const plain = value => value.replace(/`./g, '').trim();             // drop colour codes
+const same = (value, name) => !!value && plain(value).toLowerCase() === plain(name).toLowerCase();
+// Centre of an RmlUi element if a touch there would reach it, else null.
+function reachable(b) {
+    const x = Math.round(b.pos[0] + b.size[0] / 2), y = Math.round(b.pos[1] + b.size[1] / 2);
+    let hit = rml.elementAtPoint(rmlContext(), point(x, y), ptr(0), ptr(0));
+    while (!hit.isNull() && !hit.equals(b.e)) hit = hit.add(PARENT).readPointer();
+    return hit.isNull() ? null : [x, y];
+}
 function findButtons(name) {
-    const menus = rmlTree().filter(r => !r.hidden && isButton(r) &&
+    let menus = rmlTree().filter(r => !r.hidden && (isButton(r) || r.tag === 'input' || r.tag === 'textarea') &&
         (same(r.id, name) || same(r.action, name) || same(r.text, name))).map(r => ({ kind: 'rml', ...r }));
     const entities = tree().filter(r => !r.hidden && r.parts.includes('Button2D') &&
         (same(r.name, name) || same(r.path, name) || same(r.text, name))).map(r => ({ kind: 'entity', ...r }));
-    return menus.concat(entities);
+    // A popup can repeat a label of the screen it covers; keep the one a touch would reach.
+    if (menus.length > 1) menus = menus.filter(reachable);
+    // The label a player sees wins over internal names: the "Enter World" entity is named Start.
+    const all = menus.concat(entities), labelled = all.filter(r => same(r.text, name));
+    return labelled.length ? labelled : all;
 }
 async function pressNamed(name) {
     let release = null;
@@ -230,16 +243,39 @@ async function pressNamed(name) {
         if (found.length !== 1) throw Error(found.length + ' visible buttons named ' + name);
         const b = found[0];
         if (b.kind === 'entity') return { kind: b.kind, ...press(b.path, b.e.toString()) };
-        const x = Math.round(b.pos[0] + b.size[0] / 2), y = Math.round(b.pos[1] + b.size[1] / 2);
-        let hit = rml.elementAtPoint(rmlContext(), point(x, y), ptr(0), ptr(0));
-        while (!hit.isNull() && !hit.equals(b.e)) hit = hit.add(PARENT).readPointer();
-        if (hit.isNull()) throw Error(name + ' is covered or off screen at ' + x + ',' + y);
+        const at = reachable(b);
+        if (!at) throw Error(name + ' is covered or off screen');
+        const [x, y] = at;
         rml.touchStart(x, y, TOUCH_ID, 0);
         release = () => rml.touchEnd(x, y, TOUCH_ID, 0);
-        return { kind: b.kind, doc: b.doc, id: b.id, action: b.action, text: b.text, at: [x, y] };
+        return { kind: b.kind, doc: b.doc, id: b.id, action: b.action, text: b.text, at };
     });
     if (release) await onFrame(release);
     return result;
+}
+
+// ---- Typing. The window procedure turns key presses into these GUI messages, but only while the
+// window has focus; queueing them here leaves the user's focus alone.
+const messages = fn(0x395740, P, []);                                // GetMessageManager
+const sendGui = fn(0xcde110, 'void', [P, 'int', 'float', 'float', 'int', 'int']); // MessageManager::SendGUI
+const GUI_CHAR = 6;
+const rmlChar = fn(0x9e0b50, 'void', ['char']);                      // RmlUIController::ProcessTextInput
+const rmlKeyDown = fn(0xeecad0, 'uint8', [P, 'uint8', 'int']);       // Rml::Context::ProcessKeyDown
+const rmlKeyUp = fn(0xeecc50, 'uint8', [P, 'uint8', 'int']);         // Rml::Context::ProcessKeyUp
+const RML_KEYS = { 8: 0x45, 13: 0x48 };                              // Backspace, Enter
+const FOCUS = 0x108, TAG = 0x38;
+function rmlFieldFocused() {
+    const e = rmlContext().add(FOCUS).readPointer();
+    return !e.isNull() && ['input', 'textarea'].includes(str(e.add(TAG)));
+}
+function typeOne(code) {
+    if (!rmlFieldFocused()) sendGui(messages(), GUI_CHAR, code, 1, 0, 0);
+    else if (code >= 32) rmlChar(code);
+    else { rmlKeyDown(rmlContext(), RML_KEYS[code], 0); rmlKeyUp(rmlContext(), RML_KEYS[code], 0); }
+}
+async function type(codes) {
+    for (const code of codes) await onFrame(() => typeOne(code));
+    return codes.length;
 }
 
 // ---- Private server only: every address outside loopback fails inside this process.
@@ -307,4 +343,5 @@ rpc.exports = {
     rmlScreen: all => onFrame(() => rmlScreen(all)),
     rmlEvents: () => onFrame(rmlEvents),
     pressNamed,
+    type,
 };

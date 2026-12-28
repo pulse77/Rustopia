@@ -17,7 +17,8 @@ tools\automation\.venv\Scripts\python.exe tools\automation-563\server.py
 | `gt563_menu` | List RmlUi buttons: title and popups |
 | `gt563_screen` | List entities: Options, About, connection and other older screens |
 | `gt563_press_button(name)` | Press by visible label, id, action or entity name, in either UI |
-| `gt563_press(path, entity_id)` | Press one exact entity |
+| `gt563_press(path, entity_id)` | Press one exact entity, including text fields |
+| `gt563_type(text, erase, enter)` | Type into the focused field, after `erase` backspaces |
 | `gt563_menu_events` | Action names the game is listening for |
 | `gt563_screenshot`, `gt563_status` | Window capture; frame count and blocked connections |
 | `gt563_close` | Close the client and restore `save.dat` |
@@ -32,10 +33,19 @@ tools\automation\.venv\Scripts\python.exe tools\automation-563\server.py
   `%LOCALAPPDATA%\GrowtopiaRewrite\automation-563`. `gt563_close` restores it.
 - Addresses match one build only; launch checks the EXE hash.
 - Play Online also needs the private server and the mock login page.
-- With a popup open, a label shared with the screen below is refused as ambiguous. Use the
-  action name from `gt563_menu`, for example `dialog.OnButton1` (not yet tested live).
-- Options and the connection screen show black areas under the agent. See the open issues
-  in the document above.
+- A visible label wins over an internal name, and an RmlUi button under a popup is ignored.
+- "covered or off screen" usually means a dialog is open: list `gt563_screen` and press Continue.
+- Exit World is refused by the tutorial check, Enter does not send chat, and older screens show
+  black areas. See the open issues in the document above.
 
-Confirmed live on 2026-12-28: Options, About, Personal Settings, Back, Play Online, Cancel, opening
-the Quit popup, screenshots, save restore. Worlds, movement, inventory and chat are not covered.
+## Example: enter a world
+
+1. `gt563_launch()`, then `gt563_press_button("Play Online")`.
+2. When `gt563_screen(contains="WorldSelectMenu")` lists entries, `gt563_press_button("Continue")`.
+3. `gt563_press("root/GUI/OldUIScreenEntity/WorldSelectMenu/name_input_box")`, then
+   `gt563_type("TEST", erase=5)` to replace the prefilled `START`.
+4. `gt563_press_button("Enter World")`.
+
+Confirmed live on 2026-12-28: title, Options, About, Personal Settings, Quit popup (Cancel and Quit),
+login, world selection and Back, entering `TEST` and `START`, the pause menu and its Options, typing
+in chat, screenshots, save restore. Movement, building and inventory are not covered.
