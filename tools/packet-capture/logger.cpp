@@ -2,6 +2,7 @@
 #include "capture_abi.h"
 #include "MinHook.h"
 #include <shlobj.h>
+#include <tlhelp32.h>
 #include <atomic>
 #include <algorithm>
 #include <chrono>
@@ -40,7 +41,8 @@ struct State {
     std::atomic<bool> enabled{false},finish{false};
     std::atomic<unsigned> active{0};
     std::atomic<std::uint64_t> dropped{0},invalid{0},written{0},write_errors{0};
-    std::atomic<std::uint64_t> suppressed_integrity{0};
+    std::atomic<std::uint64_t> suppressed_integrity{0},patched_sites{0},restored_sites{0};
+    bool patches_active=false;
     std::uint64_t queue_bytes=0,sequence=0;
     std::filesystem::path directory;
     std::ofstream metadata,bytes;
@@ -248,6 +250,38 @@ void writer_main() noexcept {
         console_write("[logger stopped]\r\n");
     } catch(...) { state->write_errors++; state->enabled=false; }
 }
+struct RuntimePatch {
+    const char* name;
+    std::uintptr_t rva;
+    const char* context_hex;
+    std::size_t write_offset;
+    const char* original_hex;
+    const char* patched_hex;
+};
+// Exact 5.63 runtime-analysis bytes. Each context is verified before any write.
+const RuntimePatch runtime_patches[]={
+    // GameLogicComponent::OnUpdate: skip error-49 MessageBox/OnExitApp branch.
+    {"error_49_mutex_bypass",0x5629c4,
+     "4c8d0565ab080133d2b90100000051e84b84e3014885c00f8485000000",23,
+     "0f8485000000","eb0490909090"},
+    // GameLogicComponent::OnUpdate: always take the WorldRenderer::OnUpdate path.
+    {"code_modified_guard_bypass",0x5627a5,
+     "833d4c235b01007572488b8328010000",7,
+     "7572","9090"},
+    // NetAvatar::DataUpdate: skip the Cheat Engine window report (reason 8).
+    {"cheat_engine_tool_scan_bypass",0x5059d2,
+     "4885db745483be9002000000754bc786",3,
+     "7454","eb54"},
+    // NetAvatar::DataUpdate: skip the VEH debugger-DLL report (reason 13).
+    {"veh_debugger_tool_scan_bypass",0x505d8c,
+     "83be9002000000754bc786900200000d",0,
+     "83be","eb52"},
+    // AudioCallback process scanner: always return false (no reason-8 report).
+    {"process_scanner_bypass",0x9fc130,
+     "48895c2408488974241048897c241855",0,
+     "48895c","31c0c3"},
+};
+constexpr std::size_t runtime_patch_count=sizeof(runtime_patches)/sizeof(runtime_patches[0]);
 bool initialize_files(bool fixture) {
     PWSTR local=nullptr;
     if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local))) return false;
@@ -265,7 +299,12 @@ bool initialize_files(bool fixture) {
       <<",\"module_base\":"<<reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr))
       <<",\"qpc_frequency\":"<<frequency.QuadPart<<",\"fixture\":"<<(fixture?"true":"false")
       <<",\"max_packet_bytes\":"<<MaxPacket<<",\"max_queue_bytes\":"<<MaxQueue
-      <<",\"suppress_app_integrity_fail\":true"
+      <<",\"suppress_app_integrity_fail\":true,\"local_integrity_patches\":[";
+    if(!fixture) for(std::size_t i=0;i<runtime_patch_count;i++) {
+        if(i) state->metadata<<',';
+        state->metadata<<'"'<<runtime_patches[i].name<<'"';
+    }
+    state->metadata<<"]"
       <<",\"profile_executable_sha256\":"<<(fixture?"null":"\"a1cfae9542e76f3da536eaddd664a693f937c673b6129c74fd46bd75032d66b2\"")<<"}\n";
     state->metadata.flush(); return state->metadata && state->bytes;
 }
@@ -274,6 +313,148 @@ void hook_failure(const char* operation,MH_STATUS status,DWORD windows_error) {
     std::ofstream diagnostic(state->directory/L"hook-error.json",std::ios::binary);
     diagnostic<<"{\"operation\":\""<<operation<<"\",\"minhook_status\":"<<static_cast<int>(status)
       <<",\"minhook_name\":\""<<MH_StatusToString(status)<<"\",\"windows_last_error\":"<<windows_error<<"}\n";
+}
+const char* failed_patch_name=nullptr;
+bool decode_hex(const char* hex,std::vector<std::uint8_t>& out) {
+    if(!hex) return false;
+    const auto length=std::strlen(hex);
+    if(length%2) return false;
+    auto nibble=[](char c)->int {
+        if(c>='0'&&c<='9') return c-'0';
+        if(c>='a'&&c<='f') return c-'a'+10;
+        if(c>='A'&&c<='F') return c-'A'+10;
+        return -1;
+    };
+    out.resize(length/2);
+    for(std::size_t i=0;i<out.size();i++) {
+        const int high=nibble(hex[i*2]),low=nibble(hex[i*2+1]);
+        if(high<0 || low<0) return false;
+        out[i]=static_cast<std::uint8_t>((high<<4)|low);
+    }
+    return true;
+}
+bool decode_patch(const RuntimePatch& spec,std::vector<std::uint8_t>& context,
+                  std::vector<std::uint8_t>& original,std::vector<std::uint8_t>& patched) {
+    if(!decode_hex(spec.context_hex,context) || !decode_hex(spec.original_hex,original)
+       || !decode_hex(spec.patched_hex,patched)) return false;
+    if(original.empty() || original.size()!=patched.size() || spec.write_offset>context.size()
+       || original.size()>context.size()-spec.write_offset) return false;
+    return std::memcmp(context.data()+spec.write_offset,original.data(),original.size())==0;
+}
+bool patch_context_matches(const RuntimePatch& spec,std::uintptr_t address) {
+    std::vector<std::uint8_t> context,original,patched;
+    if(!decode_patch(spec,context,original,patched)) return false;
+    std::vector<std::uint8_t> actual(context.size());
+    return read_self(reinterpret_cast<void*>(address),actual.data(),actual.size()) && actual==context;
+}
+struct ThreadFreeze {
+    std::vector<HANDLE> threads;
+    bool frozen=false;
+    bool freeze() {
+        const DWORD process_id=GetCurrentProcessId(),self=GetCurrentThreadId();
+        HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0);
+        if(snapshot==INVALID_HANDLE_VALUE) return false;
+        THREADENTRY32 entry{}; entry.dwSize=sizeof(entry);
+        bool okay=true;
+        if(Thread32First(snapshot,&entry)) {
+            do {
+                if(entry.th32OwnerProcessID!=process_id || entry.th32ThreadID==self) continue;
+                HANDLE thread=OpenThread(THREAD_SUSPEND_RESUME|SYNCHRONIZE,FALSE,entry.th32ThreadID);
+                if(!thread) {
+                    // The thread may exit between snapshot enumeration and OpenThread.
+                    if(GetLastError()!=ERROR_INVALID_PARAMETER) { okay=false; break; }
+                    continue;
+                }
+                threads.push_back(thread);
+            } while(Thread32Next(snapshot,&entry));
+        } else okay=false;
+        CloseHandle(snapshot);
+        if(!okay) {
+            for(auto thread:threads) if(thread) CloseHandle(thread);
+            threads.clear(); return false;
+        }
+        for(std::size_t i=0;i<threads.size();++i) {
+            HANDLE thread=threads[i];
+            if(SuspendThread(thread)==static_cast<DWORD>(-1)) {
+                if(WaitForSingleObject(thread,0)==WAIT_OBJECT_0) {
+                    CloseHandle(thread); threads[i]=nullptr; continue;
+                }
+                for(std::size_t j=0;j<i;j++) if(threads[j]) ResumeThread(threads[j]);
+                for(auto active:threads) if(active) CloseHandle(active);
+                threads.clear(); return false;
+            }
+        }
+        frozen=true; return true;
+    }
+    void unfreeze() {
+        if(frozen) for(auto thread:threads) if(thread) ResumeThread(thread);
+        for(auto thread:threads) if(thread) CloseHandle(thread);
+        threads.clear(); frozen=false;
+    }
+    ~ThreadFreeze() { unfreeze(); }
+};
+bool transform_patch(std::uintptr_t address,const RuntimePatch& spec,bool restore) {
+    std::vector<std::uint8_t> context,original,patched;
+    if(!decode_patch(spec,context,original,patched)) return false;
+    std::vector<std::uint8_t> patched_context=context;
+    std::memcpy(patched_context.data()+spec.write_offset,patched.data(),patched.size());
+    const auto& expected=restore?patched_context:context;
+    const auto& destination=restore?context:patched_context;
+    const auto& replacement=restore?original:patched;
+    std::vector<std::uint8_t> actual(context.size());
+    // Allocate before freezing other threads; nothing below may take the heap lock.
+    ThreadFreeze freeze;
+    if(!freeze.freeze()) return false;
+    if(!read_self(reinterpret_cast<void*>(address),actual.data(),actual.size()) || actual!=expected) return false;
+    auto* target=reinterpret_cast<std::uint8_t*>(address+spec.write_offset);
+    DWORD old=0;
+    if(!VirtualProtect(target,replacement.size(),PAGE_EXECUTE_READWRITE,&old)) return false;
+    std::memcpy(target,replacement.data(),replacement.size());
+    FlushInstructionCache(GetCurrentProcess(),target,replacement.size());
+    DWORD ignored=0;
+    const bool protection_restored=VirtualProtect(target,replacement.size(),old,&ignored)!=0;
+    return protection_restored && read_self(reinterpret_cast<void*>(address),actual.data(),actual.size())
+        && actual==destination;
+}
+bool apply_runtime_patches(std::uintptr_t base) {
+    failed_patch_name=nullptr;
+    for(const auto& spec:runtime_patches) {
+        if(!patch_context_matches(spec,base+spec.rva)) { failed_patch_name=spec.name; return false; }
+    }
+    std::size_t applied=0;
+    for(const auto& spec:runtime_patches) {
+        if(!transform_patch(base+spec.rva,spec,false)) {
+            failed_patch_name=spec.name;
+            bool rollback_ok=true;
+            if(transform_patch(base+spec.rva,spec,true)) state->restored_sites++;
+            else rollback_ok=false;
+            for(std::size_t i=applied;i>0;--i) {
+                if(transform_patch(base+runtime_patches[i-1].rva,runtime_patches[i-1],true)) state->restored_sites++;
+                else rollback_ok=false;
+            }
+            if(rollback_ok) { state->patches_active=false; state->patched_sites=0; }
+            return false;
+        }
+        applied++;
+        state->patched_sites++;
+        state->patches_active=true;
+    }
+    return true;
+}
+bool restore_runtime_patches(std::uintptr_t base) {
+    bool okay=true;
+    for(std::size_t i=runtime_patch_count;i>0;--i) {
+        const auto& spec=runtime_patches[i-1];
+        if(transform_patch(base+spec.rva,spec,true)) state->restored_sites++;
+        else { okay=false; failed_patch_name=spec.name; }
+    }
+    if(okay) state->patches_active=false;
+    return okay;
+}
+void patch_failure(const char* operation) {
+    std::ofstream diagnostic(state->directory/L"patch-error.json",std::ios::binary);
+    diagnostic<<"{\"operation\":\""<<operation<<"\",\"patch\":\""
+      <<(failed_patch_name?failed_patch_name:"unknown")<<"\"}\n";
 }
 DWORD start(void* send,void* service,void* check,Destroy562 destroy,bool fixture) {
     if(!state) state=new State;
@@ -293,17 +474,30 @@ DWORD start(void* send,void* service,void* check,Destroy562 destroy,bool fixture
     state->send=reinterpret_cast<Send562>(originals[0]);
     state->service=reinterpret_cast<Service562>(originals[1]);
     state->check=reinterpret_cast<Check562>(originals[2]);
+    const std::uintptr_t module_base=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    if(!fixture && !apply_runtime_patches(module_base)) {
+        patch_failure("apply");
+        MH_Uninitialize(); return 26;
+    }
+    try { state->writer=std::thread(writer_main); }
+    catch(...) {
+        if(!fixture && state->patches_active) restore_runtime_patches(module_base);
+        MH_Uninitialize(); return 18;
+    }
     state->ever_started=true;
-    state->writer=std::thread(writer_main);
     for(auto target:state->targets) if(MH_QueueEnableHook(target)!=MH_OK) {
-        state->finish=true; state->ready.notify_one(); state->writer.join(); MH_Uninitialize(); return 16;
+        state->finish=true; state->ready.notify_one(); state->writer.join();
+        if(!fixture && state->patches_active) restore_runtime_patches(module_base);
+        MH_Uninitialize(); return 16;
     }
     state->enabled=true;
     const auto apply_status=MH_ApplyQueued();
     const DWORD apply_error=GetLastError();
     if(apply_status!=MH_OK) {
         hook_failure("MH_ApplyQueued(enable)",apply_status,apply_error);
-        state->enabled=false; state->finish=true; state->ready.notify_one(); state->writer.join(); MH_Uninitialize(); return 17;
+        state->enabled=false; state->finish=true; state->ready.notify_one(); state->writer.join();
+        if(!fixture && state->patches_active) restore_runtime_patches(module_base);
+        MH_Uninitialize(); return 17;
     }
     return 0;
 }
@@ -338,10 +532,42 @@ extern "C" __declspec(dllexport) DWORD WINAPI Gt562Stop(void*) {
     if(MH_ApplyQueued()!=MH_OK) return 32;
     for(unsigned i=0;state->active.load()!=0 && i<5000;i++) Sleep(1);
     if(state->active.load()!=0) return 33; // Keep trampolines resident.
+    bool patches_restored=true;
+    if(state->patches_active) {
+        patches_restored=restore_runtime_patches(reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)));
+        if(!patches_restored) patch_failure("restore");
+    }
     state->finish=true; state->ready.notify_one();
     if(state->writer.joinable()) state->writer.join();
     // Retain trampolines and DLL until process exit; do not race late entries.
+    if(!patches_restored) return 35;
     return state->write_errors.load()?34:0;
+}
+extern "C" __declspec(dllexport) DWORD WINAPI Gt562FixturePatchTest(void) {
+    void* page=VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);
+    if(!page) return 40;
+    try {
+        const std::uint8_t initial[8]={0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90};
+        std::memcpy(page,initial,sizeof(initial));
+        DWORD ignored=0;
+        if(!VirtualProtect(page,sizeof(initial),PAGE_EXECUTE_READ,&ignored)) { VirtualFree(page,0,MEM_RELEASE); return 41; }
+        FlushInstructionCache(GetCurrentProcess(),page,sizeof(initial));
+        auto protection_is_read=[&] {
+            MEMORY_BASIC_INFORMATION info{};
+            return VirtualQuery(page,&info,sizeof(info))==sizeof(info) && info.Protect==PAGE_EXECUTE_READ;
+        };
+        const RuntimePatch bad{"self_test_bad",0,"9190909090909090",2,"9090","c3c3"};
+        if(transform_patch(reinterpret_cast<std::uintptr_t>(page),bad,false)) { VirtualFree(page,0,MEM_RELEASE); return 42; }
+        const RuntimePatch good{"self_test",0,"9090909090909090",2,"9090","c3c3"};
+        if(!transform_patch(reinterpret_cast<std::uintptr_t>(page),good,false) || !protection_is_read()) { VirtualFree(page,0,MEM_RELEASE); return 43; }
+        std::uint8_t after[8]{};
+        if(!read_self(page,after,sizeof(after)) || after[2]!=0xc3 || after[3]!=0xc3) { VirtualFree(page,0,MEM_RELEASE); return 44; }
+        if(transform_patch(reinterpret_cast<std::uintptr_t>(page),good,false)) { VirtualFree(page,0,MEM_RELEASE); return 45; }
+        if(!transform_patch(reinterpret_cast<std::uintptr_t>(page),good,true) || !protection_is_read()) { VirtualFree(page,0,MEM_RELEASE); return 46; }
+        if(!read_self(page,after,sizeof(after)) || std::memcmp(after,initial,sizeof(initial))!=0) { VirtualFree(page,0,MEM_RELEASE); return 47; }
+    } catch(...) { VirtualFree(page,0,MEM_RELEASE); return 48; }
+    VirtualFree(page,0,MEM_RELEASE);
+    return 0;
 }
 extern "C" __declspec(dllexport) DWORD WINAPI Gt562FixturePath(wchar_t* destination) {
     if(!state || !destination) return 1;

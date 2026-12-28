@@ -84,7 +84,9 @@ int main(int argc,char** argv) {
         auto start=reinterpret_cast<DWORD(WINAPI*)(FixtureConfig562*)>(GetProcAddress(library,"Gt562StartFixture"));
         auto stop=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(library,"Gt562Stop"));
         auto path=reinterpret_cast<DWORD(WINAPI*)(wchar_t*)>(GetProcAddress(library,"Gt562FixturePath"));
-        require(start && stop && path,"Missing DLL export");
+        auto patch_test=reinterpret_cast<DWORD(WINAPI*)(void)>(GetProcAddress(library,"Gt562FixturePatchTest"));
+        require(start && stop && path && patch_test,"Missing DLL export");
+        require(patch_test()==0,"Patch engine fingerprint/apply/restore test failed");
         FixtureConfig562 config{FixtureMagic562,FixtureSend,FixtureService,FixtureCheck,FixtureDestroy};
         const DWORD start_result=control([&]{return start(&config);},external);
         if(start_result!=0) throw std::runtime_error("Hooks did not start: "+std::to_string(start_result));
@@ -152,6 +154,7 @@ int main(int argc,char** argv) {
         std::wcout<<L"FIXTURE_CAPTURE="<<output<<L"\n";
         std::cout<<"Fixture passed: copied before free, accepted/rejected/empty sends, nested receive, events, last-error and stop.\n";
         std::cout<<"Integrity filter passed: all reasons, short prefix, shared ownership, receive passthrough and restored sender.\n";
+        std::cout<<"Patch engine passed: fingerprint rejection, byte apply/readback and restoration.\n";
         if(external) std::cout<<"External protection ownership and restoration passed.\n";
         // DLL and trampolines remain resident until exit, matching production.
         return 0;

@@ -1,0 +1,147 @@
+{
+  "captured_at": "2026-12-28",
+  "target": {
+    "version": "5.63",
+    "platform": "Windows x64",
+    "executable_sha256": "a1cfae9542e76f3da536eaddd664a693f937c673b6129c74fd46bd75032d66b2",
+    "executable_image_size": 59916288,
+    "snapshot": "%LOCALAPPDATA%/GrowtopiaRewrite/analysis/5.63-runtime/snapshot-20261217T153153340Z/Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin",
+    "snapshot_sha256": "54b5b6272c731fa28fb85d3f4d64256ee5e68d7817a74d2b4843bf1407571b9a",
+    "snapshot_bytes": 59916288,
+    "image_base": "0x140000000",
+    "ghidra_program": "Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin"
+  },
+  "static_paths": {
+    "error_49": {
+      "on_update": "0x140562680",
+      "mutex_wrapper": "0x14239ae23",
+      "mutex_name": "0x1415ed530",
+      "mutex_wrapper_args": "ecx=1, edx=0, r8=\"Growtopia\"",
+      "error_49_string": "0x1415fa538",
+      "error_path": "0x140562a66 -> App::OnExitApp 0x1403983c0 -> MessageBox wrapper 0x1423ab29c",
+      "success_handle_close_iat": "0x14151e3b0",
+      "sends_integrity_report": false,
+      "comparison_2_994_patch": "tools/patch_debuggable.py @ 0x1401ABBC4"
+    },
+    "code_modified_guard": {
+      "global": "0x141b14af8",
+      "read_instruction": "0x1405627a5 cmpl $0, [rip+0x15b234c]",
+      "branch": "0x1405627ac jne 0x140562820",
+      "skipped_call": "0x14056281b call WorldRenderer::OnUpdate 0x14046ef10",
+      "ghidra_xrefs": ["0x1405627a5"],
+      "raw_rip_reference_only": "0x1405627a7 displacement (trailing immediate byte handled); data false positive at 0x141b14af4",
+      "writer_or_report_found": false,
+      "unresolved": "Writer/branch report path not found in 5.63 dump; may be protected/obfuscated or legacy. Only observed read is patched."
+    },
+    "integrity_report": {
+      "builder": "0x140553010",
+      "dead_duplicate": "0x14056a620",
+      "send_packet_raw": "0x1406814d0",
+      "send_packet": "0x1406813b0",
+      "enet_peer_send": "0x140d44cd0",
+      "outer_type": 4,
+      "body_length": 56,
+      "subtype_offset": 0,
+      "subtype": "0x19",
+      "aux_offset": 8,
+      "reason_offset": 20,
+      "vec2_offsets": [24, 28, 32, 36],
+      "direct_reachable_callers": 35,
+      "local_tool_detectors_patched": [
+        "NetAvatar::DataUpdate 0x1405052c0 (Cheat Engine window names, reason 8; VEH DLL names, reason 13)",
+        "AudioCallback 0x1409fc130 (Toolhelp32 process scanner, reason 8)"
+      ],
+      "call_sites_file": "docs/evidence/5.63-integrity-patches/report-0x19-call-sites.txt",
+      "call_sites_note": "Lone '?' row at 0x140514910 -> 0x14051512e is resolved to reason 1 by 0x1405150cc mov $0x1,%ebx and 0x14051511e mov %ebx,%r9d before the call.",
+      "alternate_send_path_audit": "27 SendPacketRaw callers; only builder and dead duplicate write subtype 0x19. 150 SendPacket callers use outer type 2/3. enet_peer_send has 5 callers; enet_packet_create has 6 callers."
+    },
+    "server_static_reference": {
+      "source": "references/Growtopia_RE_Report (static disassembly only; runnable binary provenance unverified)",
+      "dispatch": "GameWorld::HandleClientPacket 0x5b9050 subtype 0x19 -> 0x5b9b5d -> GameClient::OnClientHackDetected 0x51f960",
+      "reason_offset": 20,
+      "ignore_list": "GameServer::IsOnHackIgnoreList 0x4f2570 ignores reasons >0x1f and per-reason disabled/time-window entries",
+      "actions": {
+        "HardBanMe": "playmod type 0x1f, duration 0x15180, filter style 1",
+        "OnHack": "log only",
+        "WarnAndKick": "warn then kick delay ~1000 ms"
+      },
+      "reason_map_source": "docs/evidence/5.63-integrity-patches/server-reason-dispatch.txt, produced by server-reason-dispatch.py (dispatcher-aware CFG; reasons 0-28 mapped; e.g. 8 -> WarnAndKick, most others -> HardBanMe/OnHack)"
+    }
+  },
+  "patches": [
+    {
+      "name": "error_49_mutex_bypass",
+      "context_rva": "5629c4",
+      "context_hex": "4c8d0565ab080133d2b90100000051e84b84e3014885c00f8485000000",
+      "write_offset": 23,
+      "write_va": "0x1405629db",
+      "original_hex": "0f8485000000",
+      "patched_hex": "eb0490909090",
+      "patched_context_hex": "4c8d0565ab080133d2b90100000051e84b84e3014885c0eb0490909090",
+      "effect": "je 0x140562a66 replaced by short jump to 0x1405629e1 success path; error-49 path unreachable"
+    },
+    {
+      "name": "code_modified_guard_bypass",
+      "context_rva": "5627a5",
+      "context_hex": "833d4c235b01007572488b8328010000",
+      "write_offset": 7,
+      "write_va": "0x1405627ac",
+      "original_hex": "7572",
+      "patched_hex": "9090",
+      "patched_context_hex": "833d4c235b01009090488b8328010000",
+      "effect": "jne 0x140562820 replaced by NOPs; WorldRenderer::OnUpdate always runs"
+    },
+    {
+      "name": "cheat_engine_tool_scan_bypass",
+      "context_rva": "5059d2",
+      "context_hex": "4885db745483be9002000000754bc786",
+      "write_offset": 3,
+      "write_va": "0x1405059d5",
+      "original_hex": "7454",
+      "patched_hex": "eb54",
+      "patched_context_hex": "4885dbeb5483be9002000000754bc786",
+      "effect": "je 0x140505a2b replaced by unconditional jmp 0x140505a2b; reason-8 report skipped"
+    },
+    {
+      "name": "veh_debugger_tool_scan_bypass",
+      "context_rva": "505d8c",
+      "context_hex": "83be9002000000754bc786900200000d",
+      "write_offset": 0,
+      "write_va": "0x140505d8c",
+      "original_hex": "83be",
+      "patched_hex": "eb52",
+      "patched_context_hex": "eb529002000000754bc786900200000d",
+      "effect": "report block entry replaced by jmp 0x140505de0; reason-13 report skipped"
+    },
+    {
+      "name": "process_scanner_bypass",
+      "context_rva": "9fc130",
+      "context_hex": "48895c2408488974241048897c241855",
+      "write_offset": 0,
+      "write_va": "0x1409fc130",
+      "original_hex": "48895c",
+      "patched_hex": "31c0c3",
+      "patched_context_hex": "31c0c32408488974241048897c241855",
+      "effect": "AudioCallback prologue replaced with xor eax,eax; ret; scan and reason-8 report skipped"
+    }
+  ],
+  "implementation": {
+    "patch_loader": "tools/packet-capture/logger.cpp (Gt562Start native path only; fixture mode applies no native patches)",
+    "verification": "all five full contexts checked before any write; context mismatch returns status 26 and writes patch-error.json; partial write failure rolls back applied patches",
+    "thread_safety": "other process threads suspended via Toolhelp32 snapshot during each patch read/write section; decoding and allocations precede suspension; RAII resumes threads",
+    "write_sequence": "VirtualProtect PAGE_EXECUTE_READWRITE -> memcpy -> FlushInstructionCache -> restore protection -> full-context read-back",
+    "restore": "Gt562Stop disables packet hooks, waits for active callbacks, restores patches in reverse; restore failure returns status 35 and writes patch-error.json",
+    "thread_start_failure": "writer-thread construction failure restores patches and returns status 18",
+    "session_header": "local_integrity_patches lists the five names for native sessions; empty for fixture captures"
+  },
+  "verification": {
+    "built_dll_sha256": "8e40ce55190acc1460e82ce246ada19a9b5ac251e6c6e5111cd990664197b6c0",
+    "profile_format": 2,
+    "fixture_normal": "passed (includes patch fingerprint rejection, executable-page apply/readback, duplicate-apply rejection, PAGE_EXECUTE_READ restoration and byte restoration)",
+    "fixture_external_protection": "passed (includes patch-engine test and external page-protection restoration)",
+    "inspect_capture_fixture": "passed for normal and external captures: suppressed_integrity=4, 11 packets, 2 events",
+    "smoke_controller_powershell_5_1": "passed",
+    "verify_patch_profile": "passed against snapshot and logger.cpp; verified executable/snapshot hashes, packet-destroy prefix, three hook prefixes, five patch contexts/original/patched bytes and source strings",
+    "live_5_63_validation": "not performed; no running 5.63 client available"
+  }
+}

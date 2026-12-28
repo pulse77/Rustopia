@@ -22,6 +22,8 @@ if ((Get-FileHash -LiteralPath $expectedExe -Algorithm SHA256).Hash -ne $expecte
 }
 $DllPath = (Resolve-Path -LiteralPath $DllPath).Path
 $profile = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $DllPath) 'capture-profile.json') -Raw | ConvertFrom-Json
+$patches = @()
+if ($profile.PSObject.Properties.Name -contains 'patches') { $patches = @($profile.patches) }
 if ((Get-FileHash -LiteralPath $DllPath -Algorithm SHA256).Hash -ne $profile.dll_sha256) {
     throw 'Logger DLL hash differs from the verified build manifest.'
 }
@@ -105,6 +107,11 @@ try {
             $actual = ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
             if ($actual -ne $hook.prefix_hex) { throw ('Runtime hook fingerprint mismatch: '+$hook.name) }
         }
+        foreach ($patch in $patches) {
+            $bytes = Read-Bytes $process ([IntPtr]($base+[Convert]::ToInt64($patch.rva,16))) ([int]($patch.context_hex.Length/2))
+            $actual = ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
+            if ($actual -ne $patch.context_hex) { throw ('Runtime integrity-patch fingerprint mismatch: '+$patch.name) }
+        }
     }
     Write-Output ('Verified PID '+$client.ProcessId+'; runtime module base 0x'+$base.ToString('x'))
     if ($Action -eq 'Check') { Write-Output 'Check only: no injection or code modification.'; return }
@@ -156,6 +163,15 @@ try {
                 }
                 $transitions.Add(@{address=$address;protection=$oldProtection})
             }
+            foreach ($patch in $patches) {
+                $address = [IntPtr]($base+[Convert]::ToInt64($patch.rva,16)+[Int64]$patch.write_offset)
+                $size = [UInt64]($patch.patched_hex.Length/2)
+                [uint32]$oldProtection = 0
+                if (![Gt562Native]::VirtualProtectEx($process,$address,[UIntPtr]::new($size),0x40,[ref]$oldProtection)) {
+                    throw ('External protection change failed: '+$patch.name+'; error='+[Runtime.InteropServices.Marshal]::GetLastWin32Error())
+                }
+                $transitions.Add(@{address=$address;protection=$oldProtection})
+            }
             $controlPending = $true
             $code = Remote-Call $process $remoteExport ([IntPtr]::Zero)
             $controlPending = $false
@@ -184,7 +200,12 @@ try {
                 $actual = ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
                 if ($actual -ne $hook.prefix_hex) { throw ('Original hook bytes were not restored: '+$hook.name) }
             }
-            Write-Output 'All three original hook fingerprints restored.'
+            foreach ($patch in $patches) {
+                $bytes = Read-Bytes $process ([IntPtr]($base+[Convert]::ToInt64($patch.rva,16))) ([int]($patch.context_hex.Length/2))
+                $actual = ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
+                if ($actual -ne $patch.context_hex) { throw ('Original integrity-patch bytes were not restored: '+$patch.name) }
+            }
+            Write-Output ('Restored '+$profile.hooks.Count+' hook fingerprints and '+$patches.Count+' integrity-patch sites.')
         }
     } finally { [Gt562Native]::FreeLibrary($localDll) | Out-Null }
     Write-Output ('Observer '+$Action+' completed. DLL remains resident until client exit.')
