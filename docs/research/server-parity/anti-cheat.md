@@ -136,3 +136,16 @@ Only part of the above (`session_rules.hpp`): the NaN and speed checks, the 700 
 punch per 150 ms, and the 10-tile pickup reach. It does not yet have the 300 px snap-back, the
 solid-block check, the line-of-sight and route checks, the packet counters, the suspicion
 points, or the float, water and spike detectors.
+
+## Possible temporary block after fast door saves (live, 2026-12-26)
+
+Suspected, not confirmed. About 20 `door_edit` replies were sent within roughly 5 seconds, most of
+them without an open window, with several same-world joins and wrenches in the minutes around
+them. The server dropped the connection about 45 seconds after that burst, during slower tests.
+
+For at least 11 minutes afterwards the login was still accepted, but the game server did not
+answer a connection (each try ended after 10 s without a reply). The internet connection was fine.
+There was no ban or kick message. A server outage would look the same: the official client was not
+tried at the time.
+
+Until this is settled, space live tests by a few seconds and do not repeat ignored packets quickly.

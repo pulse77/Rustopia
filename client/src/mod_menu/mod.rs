@@ -330,6 +330,7 @@ impl ModMenu {
         };
         c.contact.bumpers = !s.on(Flag::AntiBumpers);
         c.contact.springs = !s.on(Flag::AntiSprings);
+        c.contact.portals = !s.on(Flag::IgnorePortals);
         c.surfaces.ignore_water = s.on(Flag::IgnoreWater);
         c.surfaces.ignore_slippery = s.on(Flag::IgnoreSlippery);
         c.surfaces.ignore_sticky = s.on(Flag::IgnoreSticky);
@@ -1726,7 +1727,7 @@ impl ModMenu {
                 toggles(
                     self,
                     p,
-                    &[Flag::IgnoreWater, Flag::IgnoreSlippery, Flag::IgnoreSticky, Flag::IgnoreConveyors, Flag::IgnoreReversed, Flag::IgnoreFreeze],
+                    &[Flag::IgnoreWater, Flag::IgnoreSlippery, Flag::IgnoreSticky, Flag::IgnoreConveyors, Flag::IgnoreReversed, Flag::IgnoreFreeze, Flag::IgnorePortals],
                 );
                 p.heading("Teleport  (Shift+click a tile)");
                 p.field(FieldId::Teleport, &self.field(FieldId::Teleport), "tile x y, Enter to go", self.focus == Some(FieldId::Teleport), blink);

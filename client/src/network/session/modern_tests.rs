@@ -1156,6 +1156,25 @@ fn checkpoint_contact_waits_for_local_confirmation_and_ignores_portal_cooldown()
 }
 
 #[test]
+fn an_ignored_portal_only_works_when_clicked() {
+    let mut s = modern();
+    Arc::make_mut(s.items.as_mut().unwrap()).records[2000].action = 26;
+    s.world.as_mut().unwrap().tiles[25].foreground = 2000;
+    while s.take_outgoing().is_some() {}
+    s.avatars.actors.get_mut(&1).unwrap().controls.contact.portals = false;
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none());
+    // Turning the switch off while in the portal does not use it either.
+    s.avatars.actors.get_mut(&1).unwrap().controls.contact.portals = true;
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none());
+    s.avatars.actors.get_mut(&1).unwrap().controls.contact.portals = false;
+    assert_eq!(s.standing_door(), Some([1, 3]));
+    assert!(s.activate_tile([1, 3]).unwrap());
+    assert_eq!(s.take_outgoing().unwrap(), crate::interaction::request(7, 0, [0.; 2], [1, 3]));
+}
+
+#[test]
 fn confirmed_checkpoint_moves_glow_and_plays_sound_once() {
     let mut s = modern();
     let db = Arc::make_mut(s.items.as_mut().unwrap());

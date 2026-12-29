@@ -305,6 +305,8 @@ native replay tests run unchanged with the menu idle.
     everything in that tile and flies back, all sent at once. The border shows what a click
     would do: green comes back, orange has no way back and stays there, red does not work,
     white is still planning. Scripts use `player.grab(x, y)`.
+  - **Ignore portals:** walking into a portal does nothing. Click it with the fist, right-click it
+    or press Up to use it, like a door. The pathfinder then goes through portals.
   - **Door-hopper:** hold H over a door or an empty tile and click. The client joins the world it
     is in as `WORLD|ID`, and the server moves the avatar to that door without a reload. An empty tile gets a Door, or a
     Screen Door, first. A door without an ID gets a random one, about 2 seconds after
