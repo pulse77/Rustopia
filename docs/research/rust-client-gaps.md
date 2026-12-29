@@ -16,7 +16,7 @@ you find one, and delete it when it is fixed.
 - **Partly done:** pets with their own drawing code; 21 are left ([parked-pets.md](parked-pets.md)).
 - **Needs the original running next to ours:** about 170 `partial` rows of
   [coverage-status.tsv](coverage/coverage-status.tsv), mostly exact looks and timing.
-- **Still to be decided:** whether to merge the iPhone touch branch, `codex/ios-playability`.
+- **Still to be decided:** whether to merge the iPhone touch branch, `ios`.
 - **Chat bubbles and the console follow the original's text code** (`talk_bubble.rs`,
   `text_wrap.rs`), within the older design. Bubble rows are centred, chat has at most four rows of
   400 pixels, every second message is grey, and "Bubble Opacity" fades the box. Long console lines

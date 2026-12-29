@@ -1,7 +1,7 @@
 name: iPhone IPA
 on:
   push:
-    branches: [ci-ios-compile-check, codex/ios-playability]
+    branches: [ci-ios-compile-check, ios]
     paths: ['.github/workflows/ios-compile-check.yml', 'client/src/**', 'client/Cargo.*', 'scripts/package-ios.py']
 permissions:
   contents: read
