@@ -297,6 +297,11 @@ impl Session {
         let target = &self.world.as_ref().unwrap().tiles[i];
         let action = self.tile_action(target);
         let is_checkpoint = checkpoint(target, action);
+        if action == 26 && self.avatars.local().is_some_and(|p| !p.controls.contact.portals) {
+            // Counts as touched, so that turning the switch off in a portal does not use it.
+            self.doors.contact = Some(i);
+            return;
+        }
         if !is_checkpoint && action != 26 {
             self.doors.contact = None;
         } else if self.doors.contact != Some(i)

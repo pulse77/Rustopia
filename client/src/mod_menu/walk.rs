@@ -141,7 +141,7 @@ impl Ground {
             ground.open[i] = ghost || !solid && danger != Danger::Lethal;
             ground.stops[i] =
                 if ghost { [false; 3] } else { [kind == 5 && mirrored, kind == 5 && !mirrored, kind == 7] };
-            ground.portal[i] = action == PORTAL;
+            ground.portal[i] = action == PORTAL && body.controls.contact.portals;
             ground.deadline[i] = body.controls.contact.lethal && crate::hazards::kills_in_time(world, i);
             throws[i] = matches!(danger, Danger::Hurt | Danger::Bounce);
             if (solid || kind == 2) && danger != Danger::Lethal {
@@ -237,7 +237,8 @@ pub fn goal(world: &World, items: &ItemDatabase, player: &Player, target: [i32; 
     if target[0] < 0 || target[1] < 0 || target[0] >= width || target[1] >= height {
         return None;
     }
-    if action(world, items, (target[1] * width + target[0]) as usize) == PORTAL {
+    let portals = player.controls.contact.portals;
+    if portals && action(world, items, (target[1] * width + target[0]) as usize) == PORTAL {
         return Some(target);
     }
     // On a platform, not on the floor below it.
@@ -961,7 +962,7 @@ impl Walk {
         let last = self.at.checked_sub(1).map_or(self.from, |i| self.plan.places[i]);
         let centre = [0, 1].map(|i| ((last[i] + player.size[i] * 0.5) / TILE).floor() as i32);
         let taken = !player.dead && !self.away && (frozen || moved) && centre == self.target;
-        if taken && Ground::is_portal(world, items, self.target) {
+        if taken && player.controls.contact.portals && Ground::is_portal(world, items, self.target) {
             return Stride::Arrived;
         }
         if player.dead || frozen && !player.controls.surfaces.ignore_freeze {
@@ -1127,7 +1128,7 @@ fn bad_place(r: &Rehearsal, world: &World, items: &ItemDatabase, target: [i32; 2
     }
     let kills =
         r.body().controls.contact.lethal && crate::hazards::kills_in_time(world, (y * world.width as i32 + x) as usize);
-    kills || [x, y] != target && Ground::is_portal(world, items, [x, y])
+    kills || [x, y] != target && r.body().controls.contact.portals && Ground::is_portal(world, items, [x, y])
 }
 
 /// The keys that bring the avatar to rest: `keys` until it lands, then none. `Err` if it gets

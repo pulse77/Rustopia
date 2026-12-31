@@ -102,11 +102,13 @@ pub struct ContactPolicy {
     pub bumpers: bool,
     /// Springs, Lemon Jelly and the Steam Launcher bounce the avatar up.
     pub springs: bool,
+    /// Walking into a portal uses it. Clicking one always does.
+    pub portals: bool,
 }
 
 impl Default for ContactPolicy {
     fn default() -> Self {
-        Self { lethal: true, hurt: HurtResponse::Apply, bumpers: true, springs: true }
+        Self { lethal: true, hurt: HurtResponse::Apply, bumpers: true, springs: true, portals: true }
     }
 }
 
