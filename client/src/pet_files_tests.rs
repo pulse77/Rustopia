@@ -3,12 +3,15 @@ use super::*;
 use crate::items::ItemDatabase;
 
 fn file(update: &str, options: &str) -> File {
+    let draw = r#"<Translate>4,0,0</Translate><SpriteRender name="s" alignment="DOWN_CENTER"/>"#;
+    drawing(draw, update, options)
+}
+fn drawing(draw: &str, update: &str, options: &str) -> File {
     let xml = format!(
         r#"<ItemRenderer><Data><Sprite name="s" fileName="game/a.rttex" textureSize="32" frame="1,2"/>
         <VariableMap><Set name="PetFlyWalk.IsFlying">false</Set></VariableMap>
         <RenderOptions><Default><Set name="NeedRenderPet">true</Set>{options}</Default></RenderOptions></Data>
-        <RenderRules><UpdatePet>{update}</UpdatePet><RenderPet><Translate>4,0,0</Translate>
-        <SpriteRender name="s" alignment="DOWN_CENTER"/></RenderPet></RenderRules></ItemRenderer>"#
+        <RenderRules><UpdatePet>{update}</UpdatePet><RenderPet>{draw}</RenderPet></RenderRules></ItemRenderer>"#
     );
     let renderer: &'static Renderer = Box::leak(Box::new(Renderer::read(&xml).unwrap()));
     assert!(renderer.draws_pet());
@@ -81,7 +84,7 @@ fn a_file_mirrors_its_movements_by_the_owner_or_the_pet() {
     let (mut pet, mut owner) = scene();
     owner.scene.owner_left = true;
     let at = |file: &File, pet: &Pet| {
-        let layer = file.play.layers(&file.input(pet, &owner), pet.pos, 0.)[0];
+        let layer = file.play.layers(&file.input(pet, &owner), pet.pos, 0.).0[0];
         (layer.at[0], layer.left)
     };
     let plain = file(RUN, "");
@@ -93,13 +96,26 @@ fn a_file_mirrors_its_movements_by_the_owner_or_the_pet() {
 }
 
 #[test]
-fn every_installed_pet_file_is_read_and_all_but_one_draw() {
+fn a_copy_of_the_owner_stands_beside_the_pet() {
+    let rules = r#"<ContextUpdate type="SetTint"><Set name="tint">0,0,0,128</Set>
+        <Set name="forceTint">true</Set></ContextUpdate><RenderClone offset="-32,0"/>"#;
+    let (pet, owner) = scene();
+    let file = drawing(rules, "", "");
+    let mut input = file.input(&pet, &owner);
+    let copies = |input: &Input| file.play.layers(input, [500., 300.], 0.).1;
+    input.pet_left = false;
+    assert_eq!(copies(&input), [Copied::Beside { feet: [468., 300.], colour: [0, 0, 0, 128] }]);
+    input.pet_left = true;
+    assert_eq!(copies(&input), [Copied::Beside { feet: [532., 300.], colour: [0, 0, 0, 128] }]);
+}
+
+#[test]
+fn every_installed_pet_file_is_read_and_draws() {
     let Some(root) = std::env::var_os("LOCALAPPDATA").map(|v| std::path::PathBuf::from(v).join("Growtopia")) else {
         return;
     };
     let Ok(items) = std::fs::read(root.join("cache/items.dat")) else { return };
     let db = ItemDatabase::parse_offline(&items).unwrap();
-    let mut hidden = Vec::new();
     for item in db.records.iter().filter(|i| is_pet(i) && !i.item_renderer.is_empty()) {
         let name = String::from_utf8_lossy(&item.item_renderer);
         if crate::storage::game_files(&format!("GameData/ItemRenderers/{name}")).next().is_none() {
@@ -108,9 +124,7 @@ fn every_installed_pet_file_is_read_and_all_but_one_draw() {
         let read = item_renderer::installed(&item.item_renderer);
         let read = read.unwrap_or_else(|| panic!("{} {name} is not read", item.id));
         assert!(!OWN_RENDERER.contains(&(item.id as u16)));
-        if read.missing.contains(&COPIES) {
-            hidden.push(item.id);
-        }
+        assert!(!read.missing.contains(&"parts of the wearer's picture"));
         let Some(mut file) = File::of(item) else { continue };
         let (mut pet, owner) = scene();
         for _ in 0..200 {
@@ -119,5 +133,4 @@ fn every_installed_pet_file_is_read_and_all_but_one_draw() {
         }
         assert!(pet.pos.iter().all(|v| v.is_finite()), "{name}");
     }
-    assert!(hidden.iter().all(|&id| id == 16384), "{hidden:?}");
 }

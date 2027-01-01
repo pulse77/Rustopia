@@ -403,6 +403,9 @@ impl Tone {
     const PLAIN: Self = Self { saturation: 1., brightness: 1., contrast: 0. };
     const FLASH: Self = Self { saturation: 0.5, brightness: 4., contrast: -0.75 };
 
+    fn of([saturation, brightness, contrast]: [f32; 3]) -> Self {
+        Self { saturation, brightness, contrast }
+    }
     /// `apply` as a matrix; the clamp is left to the shader.
     fn colours(self) -> crate::gpu_list::Colours {
         let weights = [0.3086, 0.6094, 0.082];
@@ -482,8 +485,16 @@ impl Shades {
 enum Paint {
     /// One even colour.
     Flat([u8; 3]),
-    /// The avatar's picture times a colour, half transparent.
-    Tinted([u8; 3]),
+    /// The avatar without its tints, times a colour and its opacity, in the colours of a tone.
+    Toned([u8; 4], Tone),
+}
+/// How a copy of an avatar is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coat {
+    /// Black, and where a shadow lies: 4 px left and down.
+    Black,
+    /// Every sprite in its own colours, without the tints of skin and clothes.
+    Bare,
 }
 
 /// A copy of the avatar behind itself.
@@ -496,6 +507,16 @@ struct Echo {
     paint: Paint,
 }
 
+/// The colours an avatar has itself: the flash of the shades, or what its outlines left behind.
+pub fn own_tone(player: &Player) -> Option<Tone> {
+    let left = if player.looks()[BACK] == UV_AURA && !ghost(player) {
+        Tone { contrast: 0.1, ..Tone::PLAIN }
+    } else {
+        Tone::of(player.wardrobe.outlines().1)
+    };
+    if left == Tone::PLAIN { player.shades.tone() } else { Some(left) }
+}
+
 /// The copies behind an avatar, back to front.
 fn echoes(player: &Player, ms: u64) -> Vec<Echo> {
     let looks = player.looks();
@@ -504,7 +525,7 @@ fn echoes(player: &Player, ms: u64) -> Vec<Echo> {
     let mut rand = Rand::seeded((ms as u32 ^ player.net_id as u32).wrapping_mul(0x9e37_79b9));
     let mut shaken = |colour| {
         let shift = [rand.float(-3., 3.), rand.float(-3., 3.)];
-        Echo { scale: 1., shift, paint: Paint::Tinted(colour) }
+        Echo { scale: 1., shift, paint: Paint::Toned(colour, Tone::PLAIN) }
     };
     // Growing away from the avatar, by a tenth in colour and by half of that in white.
     let halo = |colour| {
@@ -516,21 +537,30 @@ fn echoes(player: &Player, ms: u64) -> Vec<Echo> {
     };
     let seat = &player.extra.seat;
     if player.state[0] & IRRADIATED != 0 || seat.sitting && seat.item == URANIUM_CHAIR {
-        all.push(shaken([0x80, 0xff, 0xa0]));
+        all.push(shaken([0x80, 0xff, 0xa0, 0x80]));
     }
     let set = [(HAIR, 5482), (FACE, 5488), (SHIRT, 5484), (HAND, 5480), (SHOES, 5486)];
     let covered = set.into_iter().all(|(slot, id)| looks[slot] == id) || looks[SHIRT] == STEALTH_DEVICE;
     if looks[BACK] == ANGELIC_AURA && !covered && !ghost(player) {
         all.extend(halo([0xff, 0xeb, 0x57]));
     }
-    // The original takes the time from the aura's emitter and its colours go through a colour
-    // matrix; the clock and even colours stand in for both.
+    let grown = |scale: f32, colour, tone| Echo {
+        scale,
+        shift: [0., (scale - 1.) * 16.],
+        paint: Paint::Toned(colour, tone),
+    };
+    // The original takes the time from the aura's emitter; the clock stands in for it.
     if looks[BACK] == UV_AURA && !ghost(player) {
-        const COLOURS: [[u8; 3]; 3] = [[255, 0, 255], [255, 0, 0], [0, 255, 255]];
-        all.extend(halo(COLOURS[(ms / 1500 % 3) as usize]));
+        const COLOURS: [[u8; 4]; 3] = [[255, 0, 255, 255], [255, 0, 0, 255], [0, 255, 255, 255]];
+        let share = (ms % 1500) as f32 / 1500.;
+        let bright = Tone { saturation: 10., brightness: 1., contrast: 1. };
+        all.push(grown(1. + 0.1 * share, COLOURS[(ms / 1500 % 3) as usize], bright));
+        let white = Tone { saturation: 1., brightness: 10., contrast: 1. };
+        all.push(grown(1. + 0.05 * share, [255; 4], white));
     }
+    all.extend(player.wardrobe.outlines().0.iter().map(|o| grown(o.scale, o.colour, Tone::of(o.tone))));
     if looks[SHIRT] == CHAOS_CORRUPTION {
-        all.push(shaken([0xdc, 0x3c, 0x28]));
+        all.push(shaken([0xdc, 0x3c, 0x28, 0x80]));
     }
     all
 }
@@ -605,16 +635,31 @@ fn recolour(
 }
 
 /// Draws the after-images of an avatar, before the avatar itself. `draw(canvas, camera, scale,
-/// silhouette)` draws the avatar at a size, either as usual or as its black shadow, which lies
-/// 4 px left of and below the avatar.
+/// coat)` draws the avatar at a size.
 pub fn draw_echoes(
     c: &mut Canvas,
     camera: &Camera,
     player: &Player,
     ms: u64,
-    mut draw: impl FnMut(&mut Canvas, &Camera, f32, bool),
+    mut draw: impl FnMut(&mut Canvas, &Camera, f32, Coat),
 ) {
-    for Echo { scale, shift, paint } in echoes(player, ms) {
+    for echo in echoes(player, ms) {
+        draw_echo(c, camera, player, echo, &mut draw);
+    }
+}
+/// One copy of an avatar, times a colour.
+pub fn draw_tinted(c: &mut Canvas, camera: &Camera, player: &Player, colour: [u8; 4], draw: impl FnMut(&mut Canvas, &Camera, f32, Coat)) {
+    let paint = Paint::Toned(colour, Tone::PLAIN);
+    draw_echo(c, camera, player, Echo { scale: 1., shift: [0.; 2], paint }, draw);
+}
+fn draw_echo(
+    c: &mut Canvas,
+    camera: &Camera,
+    player: &Player,
+    Echo { scale, shift, paint }: Echo,
+    mut draw: impl FnMut(&mut Canvas, &Camera, f32, Coat),
+) {
+    {
         let Some(patch) = Patch::around(c, camera, player) else { return };
         let moved = |x: f32, y: f32| Camera { origin: [camera.origin[0] - x, camera.origin[1] - y], zoom: camera.zoom };
         match paint {
@@ -622,37 +667,48 @@ pub fn draw_echoes(
                 let camera = moved(shift[0] + 4. * scale, shift[1] - 4. * scale);
                 if c.list.is_some() {
                     let colours = crate::gpu_list::flat(colour.map(|v| f32::from(v) / 255.));
-                    c.layer(patch.area, colours, 1., |c| draw(c, &camera, scale, true));
-                    continue;
+                    c.layer(patch.area, colours, 1., |c| draw(c, &camera, scale, Coat::Black));
+                    return;
                 }
-                let bare = patch.drawn(c, 255, |c| draw(c, &camera, scale, true));
+                let bare = patch.drawn(c, 255, |c| draw(c, &camera, scale, Coat::Black));
                 let colour = colour.map(|v| f32::from(v) / 255.);
                 patch.restore(c, |i| (colour, f32::from(255 - bare[i]) / 255.));
             }
-            Paint::Tinted(colour) => {
+            Paint::Toned([r, g, b, a], tone) => {
                 let camera = moved(shift[0], shift[1]);
+                let (colour, opacity) = ([r, g, b].map(|v| f32::from(v) / 255.), f32::from(a) / 255.);
                 if c.list.is_some() {
-                    let [r, g, b] = colour.map(|v| f32::from(v) / 255.);
-                    let colours = [[r, 0., 0., 0.], [0., g, 0., 0.], [0., 0., b, 0.]];
-                    c.layer(patch.area, colours, 128. / 255., |c| draw(c, &camera, scale, false));
-                    continue;
+                    let [r, g, b] = colour;
+                    let colours = tone.colours().map(|[x, y, z, more]| [x * r, y * g, z * b, more]);
+                    c.layer(patch.area, colours, opacity, |c| draw(c, &camera, scale, Coat::Bare));
+                    return;
                 }
-                let times = |own: [f32; 3]| [0, 1, 2].map(|k| own[k] * f32::from(colour[k]) / 255.);
-                recolour(c, &patch, 128. / 255., |c| draw(c, &camera, scale, false), times);
+                let change = |own: [f32; 3]| tone.apply([0, 1, 2].map(|k| own[k] * colour[k]));
+                recolour(c, &patch, opacity, |c| draw(c, &camera, scale, Coat::Bare), change);
             }
         }
     }
 }
 
-/// Draws the avatar with `draw`, in the colours of a flash if there is one.
+/// Draws the avatar with `draw`, see-through as a whole.
+pub fn draw_faded(c: &mut Canvas, camera: &Camera, player: &Player, opacity: f32, draw: impl FnMut(&mut Canvas)) {
+    if let Some(patch) = Patch::around(c, camera, player) {
+        if c.list.is_some() {
+            return c.layer(patch.area, crate::gpu_list::UNCHANGED, opacity, draw);
+        }
+        recolour(c, &patch, opacity, draw, |own| own);
+    }
+}
+
+/// Draws the avatar with `draw`, in these colours if there are any.
 pub fn draw_flashing(
     c: &mut Canvas,
     camera: &Camera,
     player: &Player,
-    shades: &Shades,
+    tone: Option<Tone>,
     mut draw: impl FnMut(&mut Canvas),
 ) {
-    let Some(tone) = shades.tone() else { return draw(c) };
+    let Some(tone) = tone else { return draw(c) };
     if let Some(patch) = Patch::around(c, camera, player) {
         if c.list.is_some() {
             return c.layer(patch.area, tone.colours(), 1., draw);

@@ -1050,7 +1050,9 @@ impl Pet {
             return;
         }
         if let Some(file) = &self.file {
-            return file.draw(self, &owner, c, textures, camera);
+            return file.draw(self, &owner, c, textures, camera, |c, feet, colour| {
+                crate::avatar_render::draw_tinted(c, textures, camera, player, db, feet, colour, time);
+            });
         }
         if sprites::knows(self.item) {
             // OnFlagMay2019 bit 12: the owner is the ship.

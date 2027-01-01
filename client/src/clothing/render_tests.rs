@@ -329,3 +329,61 @@ fn a_hit_tile_answers_only_to_the_item_that_punched() {
     assert_eq!(shown(0, "IgnorePunchTypeDamagedTileCheck"), (1, true));
     assert_eq!(shown(43, "IgnorePunchTypeDamagedTileCheck"), (0, true));
 }
+
+#[test]
+fn an_outline_grows_in_its_colours_and_leaves_a_tone() {
+    let change = |tone: &str| format!(r#"<AvatarTransform class="RenderData"><Set name="contrast">{tone}</Set></AvatarTransform>"#);
+    let rules = format!(
+        r#"<OnDrawCustomOutline>{}<AvatarOutline duration="1000" startScale="1,1" endScale="1.1,1.1"><Colours>
+        <Colour>1,2,3,255</Colour><Colour>4,5,6,255</Colour></Colours></AvatarOutline>{}</OnDrawCustomOutline>"#,
+        change("0.15"),
+        change("0.1")
+    );
+    let (input, renderer) = (Input { ms: 1500, ..input() }, file("", &rules));
+    let wardrobe = wear(BACK, 10, renderer, &input);
+    let (outlines, after) = wardrobe.outlines();
+    assert_eq!(outlines.len(), 1);
+    assert!((outlines[0].scale - 1.05).abs() < 1e-4);
+    assert_eq!((outlines[0].colour, outlines[0].tone), ([4, 5, 6, 255], [1., 1., 0.15]));
+    assert_eq!(after, [1., 1., 0.1]);
+    let reset = wear(BACK, 10, file("", &rules.replace("0.1<", "reset<")), &input);
+    assert_eq!(reset.outlines().1, PLAIN);
+    assert!(Wardrobe::default().outlines() == (&[][..], PLAIN));
+}
+
+#[test]
+fn an_outline_without_colours_takes_the_seed_of_a_slot() {
+    let rules = r#"<OnDrawCustomOutline><ContextUpdate type="SetTintFromSlot"><Set name="slot">SHIRT</Set>
+        <Set name="seedFG">false</Set></ContextUpdate><AvatarOutline duration="1000" contextColor="true"><Colours/>
+        </AvatarOutline></OnDrawCustomOutline>"#;
+    let mut input = input();
+    input.worn[SHIRT] = 2;
+    input.seeds[SHIRT][0] = [9, 8, 7, 255];
+    assert_eq!(wear(FACE, 10, file("", rules), &input).outlines().0[0].colour, [9, 8, 7, 255]);
+}
+
+#[test]
+fn a_trail_leaves_fading_copies_where_the_wearer_was() {
+    let rules = r#"<AddClothingParticles><AvatarSilhouetteRender color="20,180,255,204" emissionInterval="0.25"/></AddClothingParticles>"#;
+    let mut wardrobe = wear(CHEST, 10, file("", rules), &input());
+    assert_eq!(wardrobe.ghosts().len(), 1);
+    assert_eq!((wardrobe.ghosts()[0].feet, wardrobe.ghosts()[0].colour()), ([96., 204.], [20, 180, 255, 255]));
+    let mut most = 0;
+    for step in 1..=20 {
+        let input = Input { ms: 1000 + step * 100, dt: 0.1, feet: [100. + step as f32, 200.], ..input() };
+        wardrobe.advance(input, WHITE, [0.; 2], &[], false);
+        most = most.max(wardrobe.ghosts().len());
+    }
+    // One every 300 ms here, for 0.8 seconds each.
+    assert_eq!(most, 3);
+    assert!(wardrobe.ghosts()[0].colour()[3] < 200);
+}
+
+#[test]
+fn a_picture_of_the_wearer_is_a_sprite_of_its_own() {
+    let data = r#"<Sprite name="me" textureSize="128,128" frame="0,0"/>"#;
+    let rules = r#"<RenderBehind><PlayerSpriteRender name="me" hiddenParts="SHOES|PANTS"/><SpriteRender name="me" drawShadow="false"/></RenderBehind>"#;
+    let wardrobe = wear(BACK, 10, file(data, rules), &input());
+    assert_eq!(wardrobe.layers("RenderBehind", false, [100., 200.])[0].file, item_renderer::PORTRAIT);
+    assert!(wardrobe.without_portrait().layers("RenderBehind", false, [100., 200.]).is_empty());
+}

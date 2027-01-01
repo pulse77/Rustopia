@@ -13,7 +13,7 @@ use crate::{
     clothing::punch_types::of_slot,
     emotes::{Emote, Rand},
     item_particles::{Context, Runner},
-    item_renderer::{self, Changes, Emission, Input, Layer, Output, Pen, Place, Play},
+    item_renderer::{self, Changes, Copied, Emission, Input, Layer, Output, Pen, Place, Play},
     items::ItemDatabase,
     particle_v2::Outbox,
 };
@@ -67,6 +67,9 @@ fn slot_of(list: &str) -> Option<usize> {
     })
 }
 
+/// Saturation, brightness and contrast that change nothing.
+const PLAIN: [f32; 3] = [1., 1., 0.];
+
 /// What the avatar itself does not know.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Scene {
@@ -111,6 +114,8 @@ struct Worn {
     runner: Runner,
     /// Its particles are hidden with their wearer.
     hidden: bool,
+    /// When it last left a copy of its wearer behind.
+    trailed: u64,
 }
 /// What an item with a file brings along.
 struct Kit {
@@ -137,6 +142,29 @@ impl Worn {
         }
     }
 }
+/// A larger copy behind the wearer: its size, colour, and saturation, brightness and contrast.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Outline {
+    pub scale: f32,
+    pub colour: [u8; 4],
+    pub tone: [f32; 3],
+}
+/// PE_SPIRIT_WING_GUY (395): a copy of the wearer that stays behind and fades (5.63 `140842795`,
+/// `14085c2c4` and `1408543f1`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ghost {
+    /// Where the wearer's feet were, moved as their shadow is.
+    pub feet: [f32; 2],
+    colour: [u8; 4],
+    /// Seconds left, which is also how bright it is.
+    level: f32,
+}
+impl Ghost {
+    pub fn colour(&self) -> [u8; 4] {
+        let [r, g, b, _] = self.colour;
+        [r, g, b, ((self.level + 0.2) * 255.).min(255.) as u8]
+    }
+}
 /// The files of one avatar's clothes.
 #[derive(Clone, Debug, Default)]
 pub struct Wardrobe {
@@ -159,6 +187,10 @@ pub struct Wardrobe {
     transform: u16,
     double_jump: bool,
     legacy: Vec<(i32, [f32; 2])>,
+    outlines: Vec<Outline>,
+    /// The colours the outlines leave their wearer with.
+    tone: [f32; 3],
+    ghosts: Vec<Ghost>,
     seen: [u16; 10],
     /// The variables text each worn file already has.
     known: std::collections::HashMap<u16, String>,
@@ -253,7 +285,7 @@ impl Wardrobe {
                 let kind = of_slot(if slot < 9 { slot } else { part });
                 self.known.remove(&id);
                 let (play, runner) = (Play::new(renderer), Runner::default());
-                self.worn.push(Worn { slot, id, raised, kind, transforms, spoke: 0, play, runner, hidden: false });
+                self.worn.push(Worn { slot, id, raised, kind, transforms, spoke: 0, play, runner, hidden: false, trailed: 0 });
                 added.push(slot);
             }
         }
@@ -330,6 +362,9 @@ impl Wardrobe {
             self.parts.clear();
             self.changes = Changes::default();
             self.replaced = None;
+            self.outlines.clear();
+            self.ghosts.clear();
+            self.tone = PLAIN;
             return;
         }
         let elapsed = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.elapsed);
@@ -358,6 +393,9 @@ impl Wardrobe {
         let mut rand = std::mem::take(&mut self.rand);
         let mut out = Output::default();
         let mut wishes: Vec<Vec<Emission>> = Vec::with_capacity(worn.len());
+        let mut around = Output::default();
+        self.ghosts.iter_mut().for_each(|g| g.level -= input.dt);
+        self.ghosts.retain(|g| g.level > 0.);
         for w in &mut worn {
             w.play.tags.clone_from(&tags);
             let own = w.input(&input, self.kind, self.transform, self.double_jump);
@@ -392,6 +430,16 @@ impl Wardrobe {
             for list in lists {
                 w.play.play_list(list, Pen::new(&own, own.center, 0., false), &own, &mut rand, &mut out);
             }
+            for one in out.copies.drain(..) {
+                if let Copied::Trail { colour, every } = one
+                    && input.ms.saturating_sub(w.trailed) > every
+                {
+                    w.trailed = input.ms;
+                    let feet = [input.feet[0] - 4., input.feet[1] + 4.];
+                    self.ghosts.push(Ghost { feet, colour, level: f32::from(colour[3]) / 255. });
+                }
+            }
+            w.play.play_list("OnDrawCustomOutline", Pen::new(&own, own.center, 0., false), &own, &mut rand, &mut around);
             wishes.push(std::mem::take(&mut out.emissions));
         }
         // The lists that draw see the arms where `Update` and the punch lists put them.
@@ -417,6 +465,11 @@ impl Wardrobe {
             let context = context(w, &input, offset, self.tile);
             w.runner.after(&w.play, wishes, &context, owner(w.slot, w.id), &mut rand, &mut self.effects);
         }
+        self.outlines = around.copies.into_iter().filter_map(|one| match one {
+            Copied::Outline { scale, colour, tone } => Some(Outline { scale, colour, tone }),
+            _ => None,
+        }).collect();
+        self.tone = [0, 1, 2].map(|i| around.changes.colours[i].unwrap_or(PLAIN[i]));
         self.worn = worn;
         self.rand = rand;
         self.replaced = out.changes.action.flatten();
@@ -459,6 +512,20 @@ impl Wardrobe {
         let list = if front { "RenderFrontArm" } else { "RenderBackArm" };
         let parts = self.parts.iter().filter(|p| p.list == list);
         parts.fold([0.; 2], |sum, p| [sum[0] + p.moved[0], sum[1] + p.moved[1]])
+    }
+    /// The copies behind the avatar, and the colours it has itself after them.
+    pub fn outlines(&self) -> (&[Outline], [f32; 3]) {
+        (&self.outlines, if self.outlines.is_empty() { PLAIN } else { self.tone })
+    }
+    /// The copies it left behind.
+    pub fn ghosts(&self) -> &[Ghost] {
+        &self.ghosts
+    }
+    /// Without the pictures of the wearer, for such a picture itself.
+    pub fn without_portrait(&self) -> Self {
+        let mut some = self.clone();
+        some.parts.iter_mut().for_each(|p| p.layers.retain(|l| l.file != item_renderer::PORTRAIT));
+        some
     }
     /// Back and front arm, degrees as the pose has them.
     pub fn arms(&self, pose: [f32; 2]) -> [f32; 2] {

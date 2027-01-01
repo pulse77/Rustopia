@@ -493,6 +493,19 @@ enum Pose {
     Action(Option<u8>),
     Gesture(u8),
 }
+/// The file name of a sprite that is a picture of the wearer (`PlayerSpriteRender`): without shoes
+/// and pants, facing right, its feet in the middle.
+pub const PORTRAIT: &str = "picture-of-the-wearer";
+/// The wearer drawn again in one colour.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Copied {
+    /// Behind the wearer and a little larger. The tone is saturation, brightness and contrast.
+    Outline { scale: f32, colour: [u8; 4], tone: [f32; 3] },
+    /// Left behind once every so many milliseconds.
+    Trail { colour: [u8; 4], every: u64 },
+    /// With its feet here.
+    Beside { feet: [f32; 2], colour: [u8; 4] },
+}
 #[derive(Debug)]
 enum Rule {
     Sprite(SpriteRule),
@@ -511,6 +524,10 @@ enum Rule {
     Aim([f32; 2]),
     Line { ends: [Ref; 2], world: [bool; 2], color: [u8; 4] },
     Pose(Pose),
+    /// Without colours it takes the pen's. Sizes from and to, and the milliseconds between.
+    Outline { colours: Vec<[u8; 4]>, scales: [f32; 2], period: u64 },
+    Trail([u8; 4], u64),
+    Beside([f32; 2]),
     /// Runs a system of `Renderer::systems`, and what ends it.
     Emit(usize),
     EmitOff(usize),
@@ -823,8 +840,28 @@ impl Reader {
                 self.note("music");
                 Rule::Nothing
             }
-            "AvatarOutline" | "AvatarSilhouetteRender" | "PlayerSpriteRender" | "RenderClone" => {
-                self.note("copies of the avatar");
+            "AvatarOutline" => {
+                let scale = |name: &str| n.get(name).map_or(Ok(1.), |t| numbers::<2>(t).map(|s| s[0]));
+                let colours = n.child("Colours").map_or(&[][..], |all| &all.children);
+                Rule::Outline {
+                    colours: colours.iter().map(|one| colour(&one.text).ok_or("bad outline")).collect::<Result<_, _>>()?,
+                    scales: [scale("startScale")?, scale("endScale")?],
+                    period: number(n.need("duration")?).max(1.) as u64,
+                }
+            }
+            "AvatarSilhouetteRender" => Rule::Trail(
+                colour(n.need("color")?).ok_or("bad silhouette colour")?,
+                (number(n.need("emissionInterval")?) * 1000.) as u64,
+            ),
+            "RenderClone" => Rule::Beside(n.get("offset").map_or(Ok([0.; 2]), numbers::<2>)?),
+            "PlayerSpriteRender" => {
+                let name = n.need("name")?;
+                let sprite = self.sprites.iter_mut().find(|s| s.name == name);
+                sprite.ok_or("no sprite for the picture of the wearer")?.file = PORTRAIT.to_owned();
+                // The only file that has one; `avatar_render` takes it for granted.
+                if n.get("hiddenParts") != Some("SHOES|PANTS") {
+                    self.note("parts of the wearer's picture");
+                }
                 Rule::Nothing
             }
             other => return Err(format!("unknown rule {other}")),
@@ -955,7 +992,9 @@ impl Reader {
                 let mut out = [None; 3];
                 for (slot, name) in out.iter_mut().zip(["saturation", "brightness", "contrast"]) {
                     *slot = match get(name) {
-                        None | Some("" | "getCurrent" | "reset") => None,
+                        None | Some("" | "getCurrent") => None,
+                        // What an avatar has before any file changes it.
+                        Some("reset") => Some(Operand::Fixed(Value::of(&[f32::from(u8::from(name != "contrast"))]))),
                         Some(text) => Some(self.operand(text)?),
                     };
                 }
@@ -1183,7 +1222,11 @@ impl Renderer {
         }
         for n in data.found("Sprite") {
             // Those with `fname` belong to tile stamps.
-            let (Some(name), Some(file), Some(size)) = (n.get("name"), n.get("fileName"), n.get("textureSize")) else {
+            let (Some(name), Some(size)) = (n.get("name"), n.get("textureSize")) else { continue };
+            // A picture of the wearer has no file.
+            let pictures = || rules.found("PlayerSpriteRender");
+            let Some(file) = n.get("fileName").or_else(|| pictures().iter().any(|p| p.get("name") == Some(name)).then_some(PORTRAIT))
+            else {
                 continue;
             };
             let size = numbers::<2>(size).unwrap_or([number(size); 2]);
@@ -1282,7 +1325,7 @@ impl Renderer {
     }
     /// The sheets its sprites use, such as `game/pets.rttex`.
     pub fn files(&self) -> impl Iterator<Item = &str> {
-        self.sprites.iter().map(|s| s.file.as_str())
+        self.sprites.iter().map(|s| s.file.as_str()).filter(|f| *f != PORTRAIT)
     }
     /// Whether it replaces a pet (`NeedRenderPet`).
     pub fn draws_pet(&self) -> bool {
@@ -1557,6 +1600,7 @@ pub struct Output {
     pub emissions: Vec<Emission>,
     /// `ParticleSystem` types and where to add them.
     pub legacy: Vec<(i32, [f32; 2])>,
+    pub copies: Vec<Copied>,
     pub changes: Changes,
 }
 /// Where a list of rules starts and what it draws with.
@@ -2313,6 +2357,22 @@ impl Play {
                     });
                 }
                 Rule::Pose(pose) => self.pose(pose, pen, input, &mut out.changes),
+                Rule::Outline { colours, scales: [from, to], period } => {
+                    let [saturation, brightness, contrast] = out.changes.colours;
+                    out.copies.push(Copied::Outline {
+                        scale: from + (to - from) * (input.ms % period) as f32 / *period as f32,
+                        colour: match colours.len() {
+                            0 => pen.tint,
+                            n => colours[(input.ms / period) as usize % n],
+                        },
+                        tone: [saturation.unwrap_or(1.), brightness.unwrap_or(1.), contrast.unwrap_or(0.)],
+                    });
+                }
+                Rule::Trail(colour, every) => out.copies.push(Copied::Trail { colour: *colour, every: *every }),
+                Rule::Beside([x, y]) => {
+                    let x = if pen.flip[0] { -x } else { *x };
+                    out.copies.push(Copied::Beside { feet: [pen.at[0] + x, pen.at[1] + y], colour: pen.tint });
+                }
                 Rule::Legacy(kind) => out.legacy.push((*kind, pen.at)),
                 Rule::Emit(_) | Rule::EmitOff(_) | Rule::Nothing => {}
             }
@@ -2453,12 +2513,12 @@ impl Play {
         pen.flip[0] = input.pet_left;
         (input, pen)
     }
-    /// The sprites of `RenderPet`, back to front.
-    pub fn layers(&self, input: &Input, at: [f32; 2], angle: f32) -> Vec<Layer> {
+    /// The sprites of `RenderPet`, back to front, and the copies of the owner.
+    pub fn layers(&self, input: &Input, at: [f32; 2], angle: f32) -> (Vec<Layer>, Vec<Copied>) {
         let (input, pen) = self.pet_pen(input, at, angle);
         let mut out = Output::default();
         self.clone().play_list("RenderPet", pen, &input, &mut Rand::seeded(input.ms as u32), &mut out);
-        out.layers
+        (out.layers, out.copies)
     }
 }
 

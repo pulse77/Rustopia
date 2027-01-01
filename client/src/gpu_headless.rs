@@ -152,7 +152,7 @@ mod tests {
         let camera = crate::avatar::Camera { origin: [0.; 2], zoom: 1. };
         let flash = apart(&mut gpu, size, |c| {
             scene(c);
-            crate::thrown_items::draw_flashing(c, &camera, &player, &shades, |c| {
+            crate::thrown_items::draw_flashing(c, &camera, &player, shades.tone(), |c| {
                 c.blit(&t, whole, Rect { x: 90., y: 70., w: 40., h: 50. }, [255; 4], false);
             });
         });

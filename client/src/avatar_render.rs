@@ -6,6 +6,7 @@ use crate::{
     emotes::Emote,
     items::ItemDatabase,
     render::{Canvas, Rect, WHITE},
+    thrown_items::Coat,
 };
 use std::collections::HashMap;
 
@@ -192,6 +193,8 @@ impl Body {
     pub const NO_FACE: u32 = 8;
     /// Ours: only what keeps its colours on a figure of one flat light colour.
     pub const COLOURED_ONLY: u32 = 1 << 31;
+    /// Ours: every sprite in its own colours.
+    pub const UNTINTED: u32 = 1 << 30;
     pub(crate) fn hides(&self, flag: u32) -> bool {
         self.flags & flag != 0
     }
@@ -1310,12 +1313,12 @@ pub fn draw_pass(
     let light = !shadow && flat == Some(crate::avatar_styles::Pure::Light);
     let ms = time.as_millis() as u64;
     if !shadow {
-        crate::thrown_items::draw_echoes(c, camera, player, ms, |c, camera, scale, black| {
-            draw_layers(c, textures, camera, player, db, black, time, scale, &Body::default());
+        crate::thrown_items::draw_echoes(c, camera, player, ms, |c, camera, scale, coat| {
+            draw_coat(c, textures, camera, player, db, coat, time, scale);
         });
     }
     if !shadow && !light {
-        crate::thrown_items::draw_flashing(c, camera, player, &player.shades, |c| {
+        crate::thrown_items::draw_flashing(c, camera, player, crate::thrown_items::own_tone(player), |c| {
             draw_layers(c, textures, camera, player, db, false, time, 1., &Body::default());
         });
         return crate::thrown_items::draw_ring(c, textures, camera, player, ms);
@@ -1363,6 +1366,63 @@ pub fn draw_pass(
         let body = Body { flags: Body::COLOURED_ONLY, ..Body::default() };
         draw_layers(c, textures, camera, player, db, false, time, 1., &body);
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_coat(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    coat: Coat,
+    time: std::time::Duration,
+    scale: f32,
+) {
+    let flags = if coat == Coat::Bare { Body::UNTINTED } else { 0 };
+    draw_layers(c, textures, camera, player, db, coat == Coat::Black, time, scale, &Body { flags, ..Body::default() });
+}
+/// The avatar with its feet somewhere else and every sprite times a colour.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_tinted(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    feet: [f32; 2],
+    colour: [u8; 4],
+    time: std::time::Duration,
+) {
+    let mut copy = player.clone();
+    copy.position = [feet[0] - player.size[0] * 0.5, feet[1] - player.size[1]];
+    crate::thrown_items::draw_tinted(c, camera, &copy, colour, |c, camera, scale, coat| {
+        draw_coat(c, textures, camera, &copy, db, coat, time, scale);
+    });
+}
+/// `PlayerSpriteRender` and the sprite that shows its picture.
+fn draw_portrait(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    picture: crate::item_renderer::Layer,
+    time: std::time::Duration,
+) {
+    let mut copy = player.clone();
+    copy.wardrobe = copy.wardrobe.without_portrait();
+    copy.facing_left = picture.left;
+    let feet = picture.at;
+    copy.position = [feet[0] - player.size[0] * 0.5, feet[1] - player.size[1]];
+    for slot in [2, 3] {
+        copy.clothing[slot] = 0;
+    }
+    let body = Body { flags: Body::NO_FEET | Body::NO_LEGS, ..Body::default() };
+    let scale = (picture.scale[0] + picture.scale[1]) * 0.5;
+    crate::thrown_items::draw_faded(c, camera, &copy, f32::from(picture.tint[3]) / 255., |c| {
+        draw_layers(c, textures, camera, &copy, db, false, time, scale, &body);
+    });
 }
 
 /// RenderAPet's pets that are the owner again: at another place and size (`m_scaleAdjust`).
@@ -1433,7 +1493,20 @@ fn draw_layers(
     let offset = if shadow { [-4., 4.] } else { [0., 0.] };
     for layer in crate::furniture::layers(player, db, offset, shadow, time.as_millis() as u64, body) {
         let mut layer = layer;
-        if let Some(own) = layer.custom {
+        let untinted = body.hides(Body::UNTINTED);
+        if untinted {
+            layer.tint[..3].fill(255);
+        }
+        if let Some(mut own) = layer.custom {
+            if own.file == crate::item_renderer::PORTRAIT {
+                if body == &Body::default() && scale == 1. {
+                    draw_portrait(c, textures, camera, player, db, own, time);
+                }
+                continue;
+            }
+            if untinted {
+                own.tint[..3].fill(255);
+            }
             own.shrunk(feet, scale).draw(c, textures, camera, WHITE);
             continue;
         }

@@ -10,16 +10,13 @@ use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
     item_particles::{Context, Runner},
-    item_renderer::{self, FlyWalk, Input, Motion, Play, Renderer},
+    item_renderer::{self, Copied, FlyWalk, Input, Motion, Play, Renderer},
     items::ItemInfo,
     particle_v2::Outbox,
     particles::toward,
     render::Canvas,
 };
 use std::collections::HashMap;
-
-/// What the client cannot draw: a pet that is a copy of its owner (Shadow-You).
-const COPIES: &str = "copies of the avatar";
 
 /// The file of an item, if it draws the pet.
 fn renderer(item: &ItemInfo) -> Option<&'static Renderer> {
@@ -125,7 +122,8 @@ impl File {
             ..owner.scene.clone()
         }
     }
-    /// The second pet comes first and at a fixed distance.
+    /// The second pet comes first and at a fixed distance. `copy` draws the owner in one colour,
+    /// with their feet at a place.
     pub(super) fn draw(
         &self,
         pet: &Pet,
@@ -133,17 +131,21 @@ impl File {
         c: &mut Canvas,
         textures: &HashMap<String, TextureData>,
         camera: &Camera,
+        mut copy: impl FnMut(&mut Canvas, [f32; 2], [u8; 4]),
     ) {
         let renderer = self.play.renderer;
-        if renderer.missing.contains(&COPIES) {
-            return;
-        }
         let input = self.input(pet, owner);
         let [dx, dy] = renderer.twin.map(|v| v * owner.dir());
         let twin = pet.twin.map(|_| [pet.pos[0] + dx, pet.pos[1] + dy]);
         for at in twin.into_iter().chain([pet.pos]) {
-            for layer in self.play.layers(&input, at, pet.rotation) {
+            let (layers, copies) = self.play.layers(&input, at, pet.rotation);
+            for layer in layers {
                 layer.draw(c, textures, camera, [255; 4]);
+            }
+            for one in copies {
+                if let Copied::Beside { feet, colour } = one {
+                    copy(c, feet, colour);
+                }
             }
         }
     }

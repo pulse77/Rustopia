@@ -31,6 +31,21 @@ which the class drawings and particle rows did not read. This hid 11134's partic
   5.43 only.
 - 9954 is a null item and 10456 a block, so neither can be worn.
 
+## Copies of the player
+
+A copy draws every part of the player in one colour, then applies a saturation, brightness and contrast.
+
+| What | Items | Evidence |
+|---|---|---|
+| Trail of fading copies (`AvatarSilhouetteRender`) | 14304, 16314 | 5.63 particle 395: start `140842795` (feet -4, +4; its value is the strength), update `14085c2c4` (loses 1 a second), draw `1408543f1` (opacity is the value + 0.2) |
+| A copy beside the player (`RenderClone`) | 16384 | 5.63 `140a91570`: the offset is mirrored with the pet, drawn in the tint of the file (black, half see-through) |
+| The player as a picture (`PlayerSpriteRender`) | 15612 | 5.43 `1410bad00` only: feet in the middle of a 128x128 picture, facing right, without shoes and trousers |
+| Coloured outlines (`AvatarOutline`) | 14414, 14604, 15698, 15800, 15980, 15982, 15984 | 5.43 `1410a5a20` only: size and colour over time |
+| Two built-in outlines of 11050 | 11050 | 5.63 `1404014a3` |
+
+They were looked at in our client on the private server (14304, 16314 and 16384 also walking), not
+beside the original.
+
 ## Known gaps
 
 - The phases between throwing, sticking and returning of 13552, 13554 and 13828 are 5.43 only.
@@ -41,6 +56,4 @@ which the class drawings and particle rows did not read. This hid 11134's partic
 - The four glow rings that 5.43 draws for 10714 are not in the 5.63 recording and are not drawn.
 - 14146 and 14148 have a trail emitter that 5.43 never switches on; it is not drawn.
 - The owl's trails start with the wearer's speed, not the delayed one the pet follows.
-- 15612 and 16384 show a see-through copy of the player (`PlayerSpriteRender`, `RenderClone`).
-  `item_renderer.rs` does not draw copies of the avatar.
 - A back item and an artifact that both use punch type 246: only the artifact answers.

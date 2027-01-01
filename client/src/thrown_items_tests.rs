@@ -252,9 +252,10 @@ fn auras_leave_two_growing_copies() {
 
     let p = wearing(&[(BACK, UV_AURA)]);
     let colour = |ms| echoes(&p, ms)[0].paint;
-    assert_eq!(colour(0), Paint::Flat([255, 0, 255]));
-    assert_eq!(colour(1500), Paint::Flat([255, 0, 0]));
-    assert_eq!(colour(3000), Paint::Flat([0, 255, 255]));
+    let uv = |colour| Paint::Toned(colour, Tone { saturation: 10., brightness: 1., contrast: 1. });
+    assert_eq!(colour(0), uv([255, 0, 255, 255]));
+    assert_eq!(colour(1500), uv([255, 0, 0, 255]));
+    assert_eq!(colour(3000), uv([0, 255, 255, 255]));
     assert_eq!(colour(4500), colour(0));
 }
 
@@ -292,7 +293,7 @@ fn copies_are_painted_over_the_background() {
     let mut drawn = 0;
     // The silhouette lies 4 px left of and below the avatar, and the copy exactly behind it.
     draw_echoes(&mut c, &camera, &p, 0, |c, camera, scale, silhouette| {
-        assert!(silhouette && scale == 1.);
+        assert!(silhouette == Coat::Black && scale == 1.);
         drawn += 1;
         if drawn == 1 {
             let [x, y] = camera.project([996., 489.]);
@@ -309,10 +310,10 @@ fn a_flash_changes_the_avatar_and_nothing_else() {
     let (mut c, camera) = canvas();
     let p = wearing(&[]);
     let mut shades = Shades::default();
-    draw_flashing(&mut c, &camera, &p, &shades, |c| square(c, &camera, [50, 50, 50, 255]));
+    draw_flashing(&mut c, &camera, &p, shades.tone(), |c| square(c, &camera, [50, 50, 50, 255]));
     assert_eq!(pixel(&c, 33, 33), [50; 3]);
     shades.tone = Tone::FLASH;
-    draw_flashing(&mut c, &camera, &p, &shades, |c| square(c, &camera, [50, 50, 50, 255]));
+    draw_flashing(&mut c, &camera, &p, shades.tone(), |c| square(c, &camera, [50, 50, 50, 255]));
     // 50 * 4 - 0.75 * 255
     assert_eq!(pixel(&c, 33, 33), [9; 3]);
     assert_eq!(pixel(&c, 20, 20), [100; 3]);
@@ -324,4 +325,17 @@ fn a_ring_of_water_wobbles() {
     let p = wearing(&[(HAND, RING_OF_WATER)]);
     assert_eq!(ring(&p, 0), Some([1.5; 2]));
     assert!((ring(&p, 250).unwrap()[0] - 1.6).abs() < 0.001);
+}
+
+#[test]
+fn a_tinted_copy_is_see_through_and_darkened() {
+    let (mut c, camera) = canvas();
+    let p = wearing(&[]);
+    draw_tinted(&mut c, &camera, &p, [255, 0, 0, 128], |c, camera, _, coat| {
+        assert_eq!(coat, Coat::Bare);
+        square(c, camera, [200, 200, 200, 255]);
+    });
+    // Half of 200 red over half of grey 100.
+    assert_eq!(pixel(&c, 33, 33), [150, 50, 50]);
+    assert_eq!(pixel(&c, 20, 20), [100; 3]);
 }
