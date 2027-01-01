@@ -151,6 +151,9 @@ impl Session {
         if std::mem::take(&mut native.flash) {
             self.avatars.pet_battles.flash = Some(self.clock);
         }
+        for at in crate::small_details::smoke(native.iter(), dt) {
+            self.avatars.v2.add(crate::particle_v2::Emit::new(0xff, at));
+        }
         for (at, smell) in std::mem::take(&mut native.smells) {
             self.smelled(at, smell);
         }

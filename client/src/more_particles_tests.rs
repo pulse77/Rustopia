@@ -29,11 +29,11 @@ fn picture(p: &Particle) -> Look {
     look(p, 0., |_| None).unwrap()
 }
 
-/// Copies of players are all that is left out.
+/// The projector's copies are drawn with its tile.
 #[test]
 fn every_number_of_the_game_is_known() {
     let missing: Vec<_> = (1..0x18c).filter(|&k| !Particles::default().add(k, AT, Add::default())).collect();
-    assert_eq!(missing, [0xea, 0x10b, 0x12e, 0x18b]);
+    assert_eq!(missing, [0x10b]);
 }
 
 #[test]

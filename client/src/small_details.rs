@@ -97,6 +97,10 @@ fn missiles(player: &Player) -> [(i32, [f32; 2], Add); 4] {
 
 /// A black copy of a player: it grows, drifts a little and shrinks again.
 pub const SHADOW_COPY: i32 = 0x6f;
+/// The same for the wearer of Chaos Corruption: full size, and shorter (`14084264e`).
+pub const CHAOS_COPY: i32 = 0x12e;
+/// Its smoke comes this long after it started (5.43: on two of its drawn frames).
+const CHAOS_SMOKE: [f32; 2] = [0.1, 0.1 + 10. / 60.];
 
 /// What a jump adds. Call for every jump of anybody, on the ground or in the air.
 pub fn jumped(player: &Player) -> Option<(i32, [f32; 2], Add)> {
@@ -106,14 +110,24 @@ pub fn jumped(player: &Player) -> Option<(i32, [f32; 2], Add)> {
 }
 
 pub fn known(kind: i32) -> bool {
-    kind == SHADOW_COPY
+    matches!(kind, SHADOW_COPY | CHAOS_COPY)
+}
+/// Where chaos copies let out smoke (the emitter 0xff) in an update that took `dt`.
+pub fn smoke<'a>(all: impl Iterator<Item = &'a Particle>, dt: f32) -> Vec<[f32; 2]> {
+    all.filter(|p| p.kind == CHAOS_COPY)
+        .flat_map(|p| {
+            let age = 1. - p.life;
+            let times = CHAOS_SMOKE.iter().filter(|&&at| age > at && age - dt <= at).count();
+            std::iter::repeat_n([p.pos[0], p.pos[1] - 16.], times)
+        })
+        .collect()
 }
 /// Fills in a new particle. False for a type of another module.
 pub fn init(p: &mut Particle, rand: &mut Rand) -> bool {
     if !known(p.kind) {
         return false;
     }
-    p.life = 3.;
+    p.life = if p.kind == CHAOS_COPY { 1. } else { 3. };
     p.value = 0.;
     p.vel = [rand.float(-10., 10.), rand.float(-10., 10.)];
     true
@@ -158,9 +172,11 @@ pub fn draw_shadows(
         }
         // The original takes the corner of the player's box for its middle, so the copy stands
         // half a player to the left.
-        let feet = [p.pos[0], p.pos[1] + 32.];
+        let chaos = p.kind == CHAOS_COPY;
+        let feet = [p.pos[0], p.pos[1] + if chaos { 0. } else { 32. }];
+        let scale = if chaos { 1. } else { p.value };
         darken(c, camera, feet, dark, |c| {
-            crate::avatar_render::draw_black(c, textures, camera, player, db, feet, p.value, now);
+            crate::avatar_render::draw_black(c, textures, camera, player, db, feet, scale, now);
         });
     }
 }

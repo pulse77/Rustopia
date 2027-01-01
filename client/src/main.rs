@@ -96,6 +96,7 @@ mod small_details;
 mod small_gaps;
 mod access_zoom;
 mod state_looks;
+mod state_particles;
 mod storage;
 mod tile_contents;
 mod tile_emitters;

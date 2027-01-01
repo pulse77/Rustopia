@@ -3,8 +3,9 @@
 //! splashes, fireworks, card battle signs and the like.
 //! Starts, moves and sheet cells were read in 5.63 (`Particle::Init` 1408416b0, `Update`
 //! 140858220, `Render` 1408467a0); sizes, opacity and the groups were read in 5.43 and their
-//! constants compared with 5.63. Copies of players (0xea, 0x10b, 0x12e, 0x18b) are not here:
-//! they are drawn as players.
+//! constants compared with 5.63. Copies of players are not here: 0x6f and
+//! 0x12e are in `small_details.rs`, 0xea and 0x18b in `state_particles.rs`, and 0x10b belongs to
+//! its tile (`tile_extras_view.rs`).
 use crate::{
     assets::TextureData,
     avatar::Camera,

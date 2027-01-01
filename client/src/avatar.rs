@@ -107,6 +107,7 @@ pub struct Player {
     pub effects: crate::clothing::effects::Effects,
     /// The particles worn items give off.
     pub gear: crate::clothing::particles::Gear,
+    pub states: crate::state_particles::StateParticles,
     /// Emitters of the newer effects system this avatar asks for.
     pub v2: crate::particle_v2::Outbox,
     pub emitters: crate::clothing::emitters::Emitters,
@@ -606,6 +607,7 @@ impl Player {
             wardrobe: Default::default(),
             effects: Default::default(),
             gear: Default::default(),
+            states: Default::default(),
             v2: Default::default(),
             emitters: Default::default(),
             clothing_punches: Default::default(),

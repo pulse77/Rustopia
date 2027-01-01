@@ -461,6 +461,7 @@ impl Particles {
                 || crate::punch_particles::known(kind)
                 || crate::thrown_items::known(kind)
                 || crate::small_details::known(kind)
+                || crate::state_particles::known(kind)
                 || crate::lightning_punch::known(kind)
                 || crate::find_arrow::known(kind)
                 || crate::more_particles::known(kind) =>
@@ -521,6 +522,7 @@ impl Particles {
         if crate::punch_particles::init(&mut p, arg, &mut self.rand)
             || crate::thrown_items::init(&mut p, arg, &mut self.rand)
             || crate::small_details::init(&mut p, &mut self.rand)
+            || crate::state_particles::init(&mut p, arg)
             || crate::lightning_punch::init(&mut p, arg, &mut self.rand)
             || crate::find_arrow::init(&mut p, arg, &mut self.rand, &mut self.sounds)
             || crate::more_particles::init(&mut p, arg, &mut self.rand, &mut self.sounds, self.camera)
@@ -1319,6 +1321,9 @@ impl Particles {
             return alive;
         }
         if let Some(alive) = crate::small_details::update(p, dt, &mut self.rand) {
+            return alive;
+        }
+        if let Some(alive) = crate::state_particles::update(p, dt) {
             return alive;
         }
         let (rand, sounds) = (&mut self.rand, &mut self.sounds);

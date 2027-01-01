@@ -1306,23 +1306,23 @@ fn packet_17_schedules_a_particle_effect_from_header_fields() {
         b
     }
     let mut s = modern();
-    s.receive(&packet(302, 0, 0.), Duration::ZERO).unwrap();
-    assert!(s.interaction_hint.contains("Particle effect 302"), "{}", s.interaction_hint);
+    s.receive(&packet(267, 0, 0.), Duration::ZERO).unwrap();
+    assert!(s.interaction_hint.contains("Particle effect 267"), "{}", s.interaction_hint);
 
     let mut s = modern();
-    s.receive(&packet(302, 250, 0.), Duration::ZERO).unwrap();
+    s.receive(&packet(267, 250, 0.), Duration::ZERO).unwrap();
     assert!(s.interaction_hint.is_empty());
     let (due, net_id, slots) = s.pending.last().unwrap();
     assert_eq!((*due, *net_id), (Duration::from_millis(250), -1));
-    assert_eq!(slots[1], Some(Variant::UInt(302)));
+    assert_eq!(slots[1], Some(Variant::UInt(267)));
     assert_eq!(slots[2], Some(Variant::Vec2([80., 112.])));
     assert_eq!(slots[4], Some(Variant::Float(1.)));
 
     // From server_data proto 44 the effect comes from the float at +0x24.
     let mut s = modern();
     s.options.server_proto = 44;
-    s.receive(&packet(7, 0, 302.9), Duration::ZERO).unwrap();
-    assert!(s.interaction_hint.contains("Particle effect 302"), "{}", s.interaction_hint);
+    s.receive(&packet(7, 0, 267.9), Duration::ZERO).unwrap();
+    assert!(s.interaction_hint.contains("Particle effect 267"), "{}", s.interaction_hint);
 }
 
 /// 5.63 packet 20 (140521790) zeroes the packet-45 flags and the jump charge.

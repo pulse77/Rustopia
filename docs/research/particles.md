@@ -54,9 +54,25 @@ Assumed, not confirmed: additive sparks (0x15c, 0x160, 0x162), the start of the 
 Stink is smelled by the first player it touches (`OnBadSmell`, `OnGoodSmell`, `OnReallyGoodSmell`):
 0x0e and 0x11 pull a face, 0xdc makes happy, 0x186 makes nod. 0x11 and 0x186 leave out their owner.
 
+## Given off by a state
+
+`client/src/state_particles.rs`, read in `AddClothingParticles` 1403a90f0:
+
+| When | Particle | Every |
+|---|---|---|
+| Under water, without snorkel 288 or hair 1518 | 0x21 | 2 s |
+| State bit 14 (stink), 15 (sparkle), 16 (zombie) | 0x0e, 0x12, 0x1a | 0.3 s |
+| State bit 18, shirt 8488 | copies 0x6f, 0x12e | 0.3 s |
+| `OnFlagMay2019` bit 5 | 0x14c | 0.3 s |
+| State bit 17 (fire) | 0x02 | 0.1 s |
+| Owner of the world, with Rainbow World Lock switched on or item 13398 | copy 0xea | 0.1 s |
+
+5.43 only: copies of the Spirit Wings 13458 and 13460 (0x18b), what the shoes 8356 drop (0x129)
+and the steam of the hat 9444 (0x16f). The faction lights of protocol 999999 are left out.
+
 ## Not ported
 
-- Copies of players: 0xea, 0x10b, 0x12e and 0x18b.
+- 0x10b: the projector's copies are drawn with their tile (`tile_extras_view.rs`).
 
 - 0x166, and 0x17b and 0x17c do not follow the local player.
 - The shadow pet's trail: 0x7f (`1408427e4`) is tracked, but `pets.rs` cannot draw it yet.

@@ -342,6 +342,10 @@ impl Step<'_> {
                 EmoteEffect::Particle { .. } if player.invisible => {}
                 EmoteEffect::Particle { kind, point: [x, y], angle, scale } => {
                     let at = [feet[0] + x, feet[1] + y];
+                    let steam = crate::state_particles::hat_steam(player, at, angle).filter(|_| kind == 57);
+                    if let Some((kind, at, add)) = steam {
+                        self.effects.native.add(kind, at, add);
+                    }
                     if matches!(kind, 0xce | 0xdb | 0x16 | 0x17 | 0xa3 | 0x172 | 0x173) {
                         let add = particles::Add { angle, value: scale, ..Default::default() };
                         self.effects.native.add(kind, at, add);
@@ -434,6 +438,11 @@ impl Step<'_> {
                 self.effects.trails.spawn(spawn, &mut self.effects.native);
             }
         }
+        let mut states = std::mem::take(&mut player.states);
+        for (kind, at, add) in states.update(player, self.world, self.now, self.tick) {
+            self.effects.native.add(kind, at, add);
+        }
+        player.states = states;
     }
 
     fn move_pet(&mut self, player: &mut Player) {

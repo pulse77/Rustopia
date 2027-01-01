@@ -2781,6 +2781,7 @@ impl WorldRenderer {
         for pass in [TilePass::Background, TilePass::Shadow, TilePass::Foreground] {
             if pass == TilePass::Shadow {
                 self.extras.draw_twins(c, &self.textures, &camera, players, db, now);
+                crate::state_particles::draw(c, &self.textures, &camera, players, db, now);
                 for player in players.actors.values().filter(|p| crate::avatar_details::seen_by(p, players.local())) {
                     for ghost in player.wardrobe.ghosts() {
                         crate::avatar_render::draw_tinted(c, &self.textures, &camera, player, db, ghost.feet, ghost.colour(), now);
