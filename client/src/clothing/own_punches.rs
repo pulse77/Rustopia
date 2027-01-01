@@ -126,6 +126,22 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
         }
         // SamFisher 14078a390.
         11558 => out.plain(shown(0x452, middle([22., -6.]))),
+        // PersonalStormCloud, 5.63 140119890: lightning from the cloud.
+        12350 => {
+            let Some(at) = player.pet.clouds(body.at(0., 0.), body.dir).next() else { return out };
+            let mut recipe = Recipe::new(0x52d);
+            recipe.emitter = Box::new(|vars, _| {
+                (vars.inf_particles, vars.particles_per_emission) = (true, 1);
+                (vars.life_time, vars.emission_interval) = (0.35, 0.35);
+            });
+            let at = [at[0] + 12. * body.dir * sx, at[1] - 13. * sy];
+            out.0.push((Some(Arc::new(recipe)), Emit { target, ..Emit::new(0x52d, at) }));
+        }
+        // Bullfrog, 5.63 1403550c0: its tongue.
+        14292 => {
+            let at = [player.pet.pos[0] + body.dir, player.pet.pos[1] - 14.];
+            out.0.push((Some(recipe(0x716, Some(0.25), tongue)), Emit { target, ..Emit::new(0x716, at) }));
+        }
         // StreetDog 140713230.
         12866 => {
             let from = middle(if player.body.may_2019 & 1 << 18 != 0 { [12., 0.] } else { [0.; 2] });
@@ -286,6 +302,12 @@ fn fly(p: &mut ParticleSettings, target: [f32; 2], time: f32) {
 fn picture(p: &mut ParticleSettings, sheet: &'static str, cells: &[[i32; 2]]) {
     (p.texture, p.anim_frames) = (Some(sheet.into()), cells.to_vec());
 }
+/// Bullfrog, 5.63 140383000.
+fn tongue(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
+    fly(p, shot.target, 0.2);
+    (p.initial_scale, p.rotate_with_velocity) = ([0.75; 2], true);
+    picture(p, P11, &[[12, 4]]);
+}
 /// UpdatePunchProjectileParticle 1409f3180.
 fn dagger(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
     fly(p, shot.target, 0.4);
@@ -373,6 +395,7 @@ pub fn voice(kind: u8, worn: &[u16; 9]) -> Option<Voice> {
         12886 => Some(Voice::File("audio/slashquick.wav")),
         13498 => Some(Voice::File("audio/mlaunch.wav")),
         11704 | 11706 => Some(Voice::File("audio/buster.wav")),
+        14292 => Some(Voice::File("audio/punch_miss.wav")),
         11464 | 11548 | 11552 | 11558 | 11720 | 12014 | 12016 | 12018 | 12020 | 12024 | 12230 | 12232 | 12240
         | 12246 | 12248 | 12302 | 12350 | 12374 | 12866 | 12868 | 12992 | 13114 | 13136 | 13366 | 13412 | 13414
         | 13638 | 13970 | 14082 | 14154 | 14158 => Some(Voice::Item(item)),

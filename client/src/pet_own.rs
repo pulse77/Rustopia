@@ -322,6 +322,15 @@ fn lights(clock: f32) -> f32 {
 }
 
 impl Pet {
+    /// Where the storm cloud over its owner floats, and the twin hat's second one.
+    pub(crate) fn clouds(&self, feet: [f32; 2], dir: f32) -> impl Iterator<Item = [f32; 2]> {
+        let at = [feet[0] - self.own.sway.offset, feet[1] - 48.];
+        std::iter::once(at).chain(self.twin.map(|_| [at[0] - 34. * dir, at[1]]))
+    }
+    /// The Enfield is off the ground.
+    pub(crate) fn soars(&self) -> bool {
+        self.item == ENFIELD && (self.own.flight > 0. || (self.pos[1] - self.steps[0].pos[1]).abs() > 1.)
+    }
     /// `Update`, `UpdatePet` and `UpdateAirBalloon` of the render objects above.
     pub(super) fn advance_own(&mut self, owner: &Owner, dt: f32) {
         if !knows(self.item) {
@@ -618,9 +627,7 @@ impl Pet {
                 } else {
                     Cells(8, &[0, 1, 2, 3, 4, 5], 100)
                 };
-                let at = [owner.feet[0] - own.sway.offset, owner.feet[1] - 48.];
-                let second = self.twin.map(|_| [at[0] - 34. * dir, at[1]]);
-                let clouds = std::iter::once(at).chain(second);
+                let clouds = self.clouds(owner.feet, dir);
                 all(clouds.map(|at| Cell { size: 64., ..cell(cells.at(ms), at, self.left) }).collect())
             }
             TURKEY => {

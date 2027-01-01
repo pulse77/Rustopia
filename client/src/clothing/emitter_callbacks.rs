@@ -55,6 +55,23 @@ fn widen(p: &mut ParticleSettings, from: [f32; 2], to: [f32; 2]) {
     (p.initial_scale, p.final_scale, p.interpolate_scale) = (from, to, true);
 }
 
+/// `TheEnfieldRenderObject`, 5.63 14007d170.
+pub fn enfield_trail() -> ParticleFn {
+    Box::new(|p, _, rand| {
+        one(p, PARTICLES_11, 32., [30, 17]);
+        let size = rand.float(0.1, 0.4);
+        scale(p, &[(0., 0.5), (1., size)]);
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        for (field, from, to) in
+            [(Field::RotationRate, 15., 5.), (Field::Angle, rand.float(0., 360.), rand.float(0., 360.))]
+        {
+            p.curves.push(Curve { field, keys: vec![(0., [from; 4]), (1., [to; 4])] });
+        }
+        p.world_pos = [p.world_pos[0] + rand.float(-8., 8.), p.world_pos[1] + rand.float(-8., 8.)];
+        (p.life_time, p.blending_mode, p.anim_frame_interval, p.in_specific_order) = (1., PREMULTIPLIED, 0.1, true);
+    })
+}
+
 /// `PhoenixSicklesRenderObject::EmitBladeFlames`, 5.43 140776180.
 pub fn blade_flame(leaps: bool, back: bool, side: f32) -> ParticleFn {
     Box::new(move |p, _, rand| {

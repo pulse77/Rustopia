@@ -159,3 +159,18 @@ fn the_growformer_is_heard_twice_a_second() {
     }
     assert_eq!(p.pending_sounds.iter().filter(|s| s.as_ref() == "audio/lb_sfx2.wav").count(), 3);
 }
+
+#[test]
+fn a_cloud_rains_and_an_enfield_leaves_a_trail() {
+    let mut p = wearing(HAND, 12350);
+    p.pet = crate::pets::Pet::worn(12350);
+    assert_eq!(kinds(&mut p), [0x52f, 0x52e]);
+    p.clothing[SHIRT] = STEALTH_DEVICE;
+    assert!(kinds(&mut p).is_empty());
+    let mut p = wearing(HAT, 14266);
+    p.pet = crate::pets::Pet::worn(14266);
+    assert!(kinds(&mut p).is_empty());
+    // Away from where its owner walked, it flies.
+    p.pet.pos[1] -= 20.;
+    assert_eq!(kinds(&mut p), [0x715]);
+}

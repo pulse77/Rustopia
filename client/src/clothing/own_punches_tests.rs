@@ -132,3 +132,19 @@ fn the_popsicle_and_the_sickle_are_thrown() {
     let trail = recipe.as_ref().unwrap().secondary.as_ref().unwrap();
     assert_eq!((trail.kind, particle(trail, emit).anim_frames.len()), (0x680, 4));
 }
+
+#[test]
+fn a_cloud_strikes_and_a_frog_spits() {
+    let mut p = wearing(5, 12350);
+    p.pet = crate::pets::Pet::worn(12350);
+    let all = sent(&mut p, 237, 1);
+    assert_eq!((all.len(), all[0].1.kind, all[0].1.at), (1, 0x52d, [1012., 439.]));
+    let mut p = wearing(5, 14292);
+    p.pet = crate::pets::Pet::worn(14292);
+    p.pet.pos = [980., 500.];
+    let all = sent(&mut p, 237, 1);
+    let (recipe, emit) = &all[0];
+    assert_eq!((emit.kind, emit.at), (0x716, [981., 486.]));
+    let look = particle(recipe.as_ref().unwrap(), emit);
+    assert_eq!((look.life_time, look.anim_frames), (0.2, vec![[12, 4]]));
+}

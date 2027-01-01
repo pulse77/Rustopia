@@ -400,6 +400,31 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         let at = [x + if pet.left { -6. } else { 6. }, y - 3.];
         held.push((slot(7748, 0), Emit { target, ..Emit::new(0xcb, at) }, None));
     }
+    // `PersonalStormCloudRenderObject` 5.63 1400f7d60: rain down to the wearer's feet.
+    if let (12350, Some(pet), false, false) = (looks[HAND], pet, unseen, player.dead) {
+        for (n, at) in pet.clouds(middle, dir).enumerate() {
+            for (layer, (kind, every)) in [(0x52f, 0.14), (0x52e, 0.333)].into_iter().enumerate() {
+                let mut recipe = Recipe::new(kind);
+                recipe.emitter = Box::new(move |vars, _| {
+                    (vars.particles_per_emission, vars.emission_interval) = (1, every);
+                    (vars.inf_particles, vars.inf_life_time) = (true, true);
+                });
+                let emit = Emit { target: [at[0], middle[1]], behind: layer == 0, ..Emit::new(kind, at) };
+                held.push((slot(12350, (n * 2 + layer) as u32), emit, Some(recipe)));
+            }
+        }
+    }
+    // `TheEnfieldRenderObject` 5.63 140088e20, 14007d170: a trail while it flies.
+    if let Some(pet) = pet.filter(|pet| pet.soars()) {
+        let mut recipe = Recipe::new(0x715);
+        recipe.emitter = Box::new(|vars, _| {
+            (vars.particles_to_emit, vars.particles_per_emission, vars.emission_interval) = (1, 1, 0.04);
+            (vars.inf_particles, vars.inf_life_time) = (true, true);
+        });
+        recipe.particle = crate::clothing::emitter_callbacks::enfield_trail();
+        let at = [pet.pos[0] - 4. * dir, pet.pos[1] - 8.];
+        held.push((slot(14266, 0), Emit::new(0x715, at), Some(recipe)));
+    }
     // `MenInBlackGlassesRenderObject`: the invisible dog's speed once it has rested for two seconds.
     if let (10686, Some(pet), true) = (looks[FACE], pet, player.velocity == [0.; 2]) {
         if pet.idle_for() >= 2. && crate::clothing::transformations::form(player).is_none() {

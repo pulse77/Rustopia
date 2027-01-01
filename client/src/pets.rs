@@ -254,6 +254,10 @@ fn length(v: [f32; 2]) -> f32 {
 }
 
 impl Pet {
+    #[cfg(test)]
+    pub(crate) fn worn(item: u16) -> Self {
+        Self { item, ..Self::default() }
+    }
     /// Moves the pet for one frame and returns the particles it makes.
     pub fn update(&mut self, owner: &Owner, db: &ItemDatabase, dt: f32) -> Vec<Puff> {
         let mut puffs = Vec::new();
