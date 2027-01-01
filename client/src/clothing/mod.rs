@@ -50,6 +50,8 @@ pub mod surfing;
 pub mod timed;
 /// Effects of held weapons with a class of their own.
 pub mod weapons;
+/// Shields that are thrown and come back.
+pub mod shields;
 /// What skates, jet skis, star fighters and mud throw up.
 pub mod trails;
 /// Items that turn the wearer into another figure, or carry the wearer.

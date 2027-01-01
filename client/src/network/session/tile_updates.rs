@@ -232,6 +232,9 @@ impl Session {
         if let Some(struck) = struck(world, items, at) {
             self.hit_effects(update.net_id, &struck, false, now);
         }
+        if let Some(i) = hit {
+            self.mark_tile(i, update.net_id, at, items);
+        }
         Ok(())
     }
 

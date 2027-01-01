@@ -510,6 +510,8 @@ pub(crate) fn figure_layers<'a>(
             }
             // `14041c1b1`: the winter teddy suit breathes only under its own mask.
             (1, 7386) if player.looks()[0] == 7388 => layer.cell[0] += (ms / 200 % 6) as u32,
+            // `1401a28a0`: the Murf Hood is open or closed.
+            (7, 12108) => layer.cell = [if player.body.may_2019 & 1 << 22 != 0 { 28 } else { 29 }, 19],
             // `14040e59c`: a broken Heart Necklace.
             (8, 5652) if player.state[1] & 1 << 5 != 0 => layer.cell[0] += 1,
             _ => {}

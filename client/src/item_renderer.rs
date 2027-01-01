@@ -630,6 +630,66 @@ pub struct Renderer {
     shared: Vec<(String, Ref)>,
     /// Each `ParticleSystemRender` and its list.
     drawing: Vec<(String, String)>,
+    /// What it leaves on a tile it damages.
+    pub stamp: Option<TileStamp>,
+}
+
+/// `TileStampData`. Without a picture or an object there is no stamp.
+#[derive(Debug, Default, PartialEq)]
+pub struct TileStamp {
+    /// The ordinary cracks stay below it.
+    pub cracks: bool,
+    pub file: Option<String>,
+    pub size: [f32; 2],
+    /// The cell of the most damaged tile, and how many cells before it belong to less damage.
+    pub cell: [i32; 2],
+    pub count: i32,
+    pub offset: [f32; 2],
+    /// A file in `GameData/WorldRenderers` that runs on the tile.
+    pub object: Option<String>,
+    /// Animations, from hardly damaged to almost broken (new in 5.63, `1409f8f24`).
+    pub sprites: Vec<StampSprite>,
+}
+#[derive(Debug, Default, PartialEq)]
+pub struct StampSprite {
+    pub file: String,
+    pub size: [f32; 2],
+    pub scale: [f32; 2],
+    pub ms: u64,
+    pub frames: Vec<[i32; 2]>,
+}
+impl TileStamp {
+    fn read(node: &Node) -> Option<Self> {
+        let set = |name: &str| {
+            let found = node.children.iter().find(|n| n.tag == "Set" && n.get("name") == Some(name));
+            found.map(|n| n.text.trim()).filter(|t| !t.is_empty())
+        };
+        let pair = |text: Option<&str>, other: [f32; 2]| text.and_then(|t| numbers::<2>(t).ok()).unwrap_or(other);
+        let sheet = |text: &str| crate::media::validate_relative(text).is_ok().then(|| text.to_owned());
+        let size = |v: [f32; 2]| v.map(|v| v.clamp(1., 2048.));
+        let cell = |v: [f32; 2]| v.map(|v| v as i32);
+        let sprites = node.found("Sprite").into_iter().filter_map(|n| {
+            let animation = n.child("Animation")?;
+            Some(StampSprite {
+                file: n.get("fname").and_then(sheet)?,
+                size: size(pair(n.get("frameSize"), [32.; 2])),
+                scale: pair(n.get("scale"), [1.; 2]),
+                ms: animation.get("animTime").map_or(0., number) as u64,
+                frames: animation.found("Frame").iter().map(|f| cell(pair(Some(&f.text), [0.; 2]))).collect(),
+            })
+        });
+        let stamp = Self {
+            cracks: set("RenderDefaultCracks").is_some_and(flag),
+            file: set("FileName").and_then(sheet),
+            size: size(pair(set("FrameSize"), [32.; 2])),
+            cell: cell(pair(set("EndFrame"), [0.; 2])),
+            count: set("FrameCount").map_or(1, |t| number(t) as i32),
+            offset: pair(set("Offset"), [0.; 2]),
+            object: set("RenderObjectName").map(str::to_owned),
+            sprites: sprites.collect(),
+        };
+        (stamp.file.is_some() || stamp.object.is_some()).then_some(stamp)
+    }
 }
 
 // ---------------------------------------------------------------- reader
@@ -1323,6 +1383,7 @@ impl Renderer {
             pet_faces,
             systems: Arc::new(reader.systems),
             shared,
+            stamp: data.child("TileStampData").and_then(TileStamp::read),
             drawing: rules
                 .children
                 .iter()

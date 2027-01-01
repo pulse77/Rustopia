@@ -123,6 +123,9 @@ impl Session {
         effects.sparks.tick(dt, center);
         effects.bits.tick(dt, self.view.map_or(1024., |v| v[2] - v[0]));
         effects.stamps.tick(&mut self.avatars.v2, dt);
+        if let (Some(world), Some(items)) = (&self.world, &self.items) {
+            effects.burning.update(world, items, now.as_millis() as u64, &mut self.avatars.v2);
+        }
         for child in effects.bits.take_children() {
             effects.native.add(child.kind, child.at, child.add);
         }

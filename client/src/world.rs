@@ -144,10 +144,36 @@ impl Tile {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct TileDamage {
     pub amount: u8,
     pub expires: std::time::Duration,
+    /// `m_damageSource`: the item that did it; -1 while the tile is whole.
+    pub source: i32,
+    /// `m_hitCounter`: hits after the first.
+    pub hits: u8,
+    /// `m_flipStamp`: 1 mirrors some pictures sideways, 2 upside down.
+    pub flip: u8,
+    /// `m_earthShattered`.
+    pub shattered: bool,
+    /// What an item remembers of this tile, and which item that is.
+    pub mark: Option<(u16, u8)>,
+    /// `mStampData`: the stamp of the last item file that hit it.
+    pub stamp: Option<&'static crate::item_renderer::TileStamp>,
+}
+impl Default for TileDamage {
+    fn default() -> Self {
+        Self {
+            amount: 0,
+            expires: std::time::Duration::ZERO,
+            source: -1,
+            hits: 0,
+            flip: 0,
+            shattered: false,
+            mark: None,
+            stamp: None,
+        }
+    }
 }
 impl TileDamage {
     pub fn expire(&mut self, now: std::time::Duration) -> bool {
@@ -157,6 +183,9 @@ impl TileDamage {
         } else {
             false
         }
+    }
+    pub fn mark_of(&self, item: i32) -> Option<u8> {
+        self.mark.filter(|m| i32::from(m.0) == item).map(|m| m.1)
     }
     /// Windows14028ffcc and1402ae953: four crack columns from health fraction.
     pub fn crack_frame(self, durability: u8) -> Option<u8> {

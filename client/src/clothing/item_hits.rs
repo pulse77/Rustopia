@@ -326,6 +326,8 @@ const TABLE: &[Hit] = &[
     hit(&[12658], &[v2(0x586)], &[], HITS),
     hit(&[12846], &[v2(0x593).number(8).frames(10, 4), v2(0x54b).variant(1)],
         &[v2(0x593).number(16).frames(10, 4), v2(0x54b).variant(1)], BOTH),
+    hit(&[13578], &[v2(0x593).number(8).frames(9, 13), v2(0x54b).variant(1)],
+        &[v2(0x593).number(16).frames(9, 13), v2(0x54b).variant(1)], BOTH),
     hit(&[12862], &[v2(0x59e), v2(0x59c)], &[v2(0x59e), v2(0x59f)], BOTH),
     hit(&[12870], &[], &[v2(0x5bb)], HITS).when(When::Plain),
     hit(&[12880], &[v2(0x5cf)], &[v2(0x5cf)], HITS),
@@ -448,7 +450,7 @@ pub struct Shown {
 
 /// The item whose punch this is. `m_avroPunchType` of the classes: 237 for the hand, 241 to 248
 /// for the other slots, and two with a type of their own.
-fn puncher(player: &Player) -> Option<u16> {
+pub fn puncher(player: &Player) -> Option<u16> {
     let looks = player.looks();
     let item = match player.extra.punch_type {
         239 if looks[4] == 11384 => return Some(11384),

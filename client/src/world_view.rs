@@ -1891,6 +1891,7 @@ impl WorldRenderer {
             .chain([crate::auction::SHEET, crate::tile_contents::CHEMICALS])
             .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::tile_extras_view::sheets(world))
+            .chain(crate::cracks::ASSETS.iter().copied())
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
             .chain(crate::npc_renderers::sheets())
@@ -2802,15 +2803,7 @@ impl WorldRenderer {
                         }
                         // Damage belongs to foreground when present, otherwise background.
                         if (!background || tile.foreground == 0) && item.action != 35 {
-                            if let Some(frame) = tile.damage.crack_frame(item.break_hits) {
-                                c.blit(
-                                    res.tex("game/crack.rttex"),
-                                    Rect { x: frame as f32 * 32., y: 0., w: 32., h: 32. },
-                                    Rect { x, y, w: size, h: size },
-                                    [255, 255, 255, 128],
-                                    false,
-                                );
-                            }
+                            crate::cracks::draw(c, &self.textures, db, tile, item, [x, y], scale, now);
                         }
                     }
                 }

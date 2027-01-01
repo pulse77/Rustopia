@@ -962,12 +962,16 @@ pub fn falling_arm(hand_active: bool) -> f32 {
 /// `ShouldHover` does in a render file. 5.43; measured beside the running 5.63 client for each of
 /// them: 3 to 7 pixels above where the wearer otherwise is.
 #[rustfmt::skip]
+/// The Mighty Legend set (5.63 `1402330d0`).
+pub fn floating_set(worn: &[u16; 9]) -> bool {
+    [worn[HAT], worn[SHIRT], worn[PANTS], worn[SHOES]] == [12422, 12424, 12426, 12428]
+}
 const FLOATING: &[u16] = &[
     5088, 10810, 11006, 11300, 11700, 11750, 11752, 11882, 11884, 12432, 12434, 12634, 12848, 13320, 13412, 13414,
     13458, 13460, 13714, 13942, 14004, 14006, 14048, 14288, 14290,
 ];
 pub fn floats(player: &Player) -> bool {
-    player.looks().iter().any(|id| FLOATING.contains(id)) || FLOATING.contains(&player.custom.other)
+    floating_set(&player.looks()) || player.looks().iter().any(|id| FLOATING.contains(id)) || FLOATING.contains(&player.custom.other)
 }
 
 /// How far below its place the avatar is drawn (negative is up) because of what it wears. Do not

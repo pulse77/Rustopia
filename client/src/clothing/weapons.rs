@@ -312,6 +312,13 @@ impl State {
     }
 }
 
+/// Which of its three colours a Neon Party Yo-Yo has: the next one after every punch
+/// (`OnPunchStop`, 5.43 `1407f4730`).
+pub fn yoyo(player: &Player) -> u8 {
+    let strikes = player.pose.interaction.as_ref().is_some_and(|a| !a.build && a.announced);
+    (player.clothing_punches.count() - i32::from(strikes)).rem_euclid(3) as u8
+}
+
 /// What depends on the tile the wearer hits.
 pub fn look(player: &mut Player, world: &World, items: &ItemDatabase) {
     if player.looks()[HAND] != MUMMY {

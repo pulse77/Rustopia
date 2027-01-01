@@ -83,8 +83,16 @@ pub struct State {
     pub late: clothing::late_emitters::State,
     /// What the items of `clothing::weapons` remember.
     pub weapons: clothing::weapons::State,
+    pub shield: clothing::shields::State,
     /// The leap of a Mystic Wolf.
     pub wolf: clothing::mask_punches::Wolf,
+}
+
+impl State {
+    /// How many punches the player has begun.
+    pub fn count(&self) -> i32 {
+        self.count
+    }
 }
 
 /// One frame of a player. A held emitter that is not asked for again stops, as `OnPunchStop`

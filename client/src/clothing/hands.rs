@@ -361,6 +361,12 @@ pub fn layers(
     if list_name == "HandOverFrontArm" {
         out.extend(own_pictures::flash(player, fig));
     }
+    if matches!(player.looks()[5], 11542 | 12860) {
+        out.iter_mut().for_each(|yoyo| yoyo.cell[0] += u32::from(weapons::yoyo(player)));
+    }
+    if let Some(cell) = super::shields::empty_hand(player) {
+        out.iter_mut().for_each(|hand| hand.cell = cell);
+    }
     if weapons::bare_shaft(player) {
         out.truncate(1);
         out.iter_mut().for_each(|shaft| shaft.cell = [2, 8]);

@@ -120,6 +120,17 @@ impl Effect {
         let (starts, hits) = (stage(&["OnCreate", "Update"]), stage(&["OnHit"]));
         Ok(Self { systems: Arc::new(systems), shapes, starts, hits })
     }
+    /// The systems that run from the start, with their places and this frame's values.
+    pub fn running(&self, context: &Arc<Context>, rand: &mut Rand) -> Vec<([f32; 2], Arc<Recipe>)> {
+        let mut out = Vec::new();
+        for &system in &self.starts {
+            let emitter = self.systems.emitter(system, context, rand);
+            if emitter.active {
+                out.push((emitter.at, self.systems.recipe(system, &emitter, false, context, rand)));
+            }
+        }
+        out
+    }
 }
 /// All installed effects by name, read once; empty without an installed game. A file that cannot
 /// be read draws nothing.

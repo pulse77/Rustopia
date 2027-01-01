@@ -642,6 +642,18 @@ pub fn tile_damage(
             (tile.damage.amount as u16 + increment as u16).min(item.break_hits as u16) as u8;
         tile.damage.expires = expires;
     }
+    // 5.63 140693de0: the packet names the item; the picture turns when a whole tile is hit.
+    let source = integer(b, 8)?;
+    if first {
+        tile.damage.hits = 0;
+    } else {
+        tile.damage.hits = tile.damage.hits.wrapping_add(1);
+    }
+    if source != 0 && tile.damage.source == -1 {
+        tile.damage.flip = (expires.as_micros() / 7 % 3) as u8;
+    }
+    tile.damage.source = source;
+    tile.damage.shattered = integer(b, 12)? as u32 >> 27 & 1 != 0;
     // 5.63 140693f37: these two only switch on the hit that starts the damage, and a later
     // hit skips the background reactions below as well.
     if switch && matches!(id, 0x1314 | 0xe20) && i32::from(tile.damage.amount) - i32::from(increment) > 0 {

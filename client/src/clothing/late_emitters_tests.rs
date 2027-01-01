@@ -174,3 +174,25 @@ fn a_cloud_rains_and_an_enfield_leaves_a_trail() {
     p.pet.pos[1] -= 20.;
     assert_eq!(kinds(&mut p), [0x715]);
 }
+
+#[test]
+fn fall_wings_throw_leaves_only_for_their_own_punch() {
+    let mut p = wearing(BACK, 11238);
+    punch(&mut p);
+    assert!(kinds(&mut p).is_empty());
+    p.extra.punch_type = 230;
+    assert_eq!(kinds(&mut p), [0x393]);
+}
+
+#[test]
+fn a_yin_yang_pendant_puffs_more_often_on_the_move() {
+    let count = |speed: f32| {
+        let mut p = wearing(CHEST, 10132);
+        (p.velocity, p.grounded) = ([speed, 0.], true);
+        for _ in 0..200 {
+            update(&mut p, 0.01);
+        }
+        p.v2.orders().len()
+    };
+    assert_eq!((count(0.), count(50.)), (3, 15));
+}

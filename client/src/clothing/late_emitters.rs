@@ -52,6 +52,8 @@ pub struct State {
     cold: f32,
     /// The side-to-side sway of their trail, and its speed.
     sway: Option<[f32; 2]>,
+    /// Seconds since the Yin Yang Pendant's last cloud and its last sign.
+    pendant: [f32; 2],
     was_grounded: bool,
     /// The last speed.
     before: [f32; 2],
@@ -130,6 +132,10 @@ pub fn update(player: &mut Player, dt: f32) {
     hand(player, &seen, &mut state, &mut held, &mut sent);
     moved(player, &seen, &mut state, dt, &mut held, &mut sent);
     rest(player, &seen, &mut state, &mut held, &mut sent);
+    for (n, emit) in crate::clothing::shields::update(player, dt) {
+        held.push((slot(player.looks()[HAND], n), emit, None));
+    }
+    pendant(player, &seen, &mut state, dt);
     for (slot, emit, recipe) in held {
         match recipe {
             Some(recipe) => player.v2.hold_recipe(slot, &Arc::new(recipe), own(emit)),
@@ -142,6 +148,32 @@ pub fn update(player: &mut Player, dt: f32) {
     player.clothing_punches.late = state;
 }
 
+/// `YingYangPendantRenderObject::Update`, 5.63 140060fe0 and 14004e5e0.
+fn pendant(player: &mut Player, seen: &Seen, state: &mut State, dt: f32) {
+    if player.looks()[CHEST] != 10132 || player.looks()[SHIRT] == STEALTH_DEVICE || seen.away {
+        return;
+    }
+    let (moving, [sx, sy]) = (player.velocity != [0.; 2], seen.scale);
+    let back = if player.facing_left { sx } else { -sx };
+    let waits = if moving { [0.2, 0.3] } else { [0.8, 1.2] };
+    for (n, kind) in [0x1e1, 0x1e0].into_iter().enumerate() {
+        if state.pendant[n] < waits[n] {
+            state.pendant[n] += dt;
+            continue;
+        }
+        state.pendant[n] = 0.;
+        let y = seen.base[1] + state.rand.float(-3., 3.) * sy;
+        let x = seen.base[0] - state.rand.float(0., 10.) * back;
+        let mut recipe = Recipe::new(kind);
+        if moving {
+            recipe.emitter = Box::new(|vars, _| vars.life_time *= 0.5);
+        }
+        let (net_id, facing_left) = (player.net_id, player.facing_left);
+        let target = [x + state.rand.float(8., 12.) * back, y];
+        let emit = Emit { target, scale: sx, net_id, facing_left, ..Emit::new(kind, [x, y]) };
+        player.v2.emit_recipe(&Arc::new(recipe), emit);
+    }
+}
 /// `RaptorLegsLogics::AddClothingParticles`, 5.43 14076d030: a meteor falls on who dies in them,
 /// and it burns where it lands. In a walk they raise dust.
 fn raptor(player: &mut Player, body: Body, state: &mut State, sent: &mut Vec<Emit>) {
@@ -466,6 +498,22 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
     }
     let ground = player.grounded;
     match looks[BACK] {
+        // `FallWingsRenderObject` 5.63 1402d1020, values 140316430: leaves for its own punch only.
+        11238 if player.extra.punch_type == 230 && !crate::body_effects::fighter(player) => {
+            if let Some([x, y]) = seen.target {
+                let drift = state.rand.float(-9., 9.);
+                let (side, ahead) = if player.facing_left { (-1., -16.) } else { (1., 16.) };
+                let above = if unseen { 16. } else { 24. };
+                let emit = Emit {
+                    offset: [0., -above * sy],
+                    target: [x + ahead + drift, y + 16. + drift],
+                    angle: side,
+                    scale: sx,
+                    ..Emit::new(0x393, seen.base)
+                };
+                held.push((slot(11238, 0), emit, None));
+            }
+        }
         // `AquaWingRenderObject`: drops from both wings in a walk.
         10170 if vx != 0. && vy == 0. && ground && !player.dead => {
             for (n, side) in [-22., 22.].into_iter().enumerate() {

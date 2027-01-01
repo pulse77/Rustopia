@@ -285,6 +285,22 @@ impl Session {
     }
 }
 
+impl Session {
+    /// What the puncher's clothes leave on a damaged tile, for `cracks`.
+    pub(super) fn mark_tile(&mut self, index: usize, net_id: i32, at: [i32; 2], items: &ItemDatabase) {
+        let Some(tile) = self.world.as_mut().and_then(|w| w.tiles.get_mut(index)) else { return };
+        let centre = tile_center(at);
+        let sign = self.todays_date.map(|[month, day, ..]| tile_hits::zodiac(month.max(0) as u32, day.max(0) as u32));
+        crate::cracks::leave(self.avatars.actors.get(&net_id), &mut tile.damage, centre[0], sign);
+        if let Some(player) = self.avatars.actors.get_mut(&net_id) {
+            tile.damage.stamp = player.wardrobe.stamp.take().or(tile.damage.stamp);
+        }
+        if crate::cracks::flashes(tile, items) {
+            self.avatars.v2.add(particle_v2::Emit::new(0x611, centre));
+        }
+    }
+}
+
 /// Losing an effect is preferable to unbounded growth while audio is off.
 pub(super) fn queue_at(queue: &mut VecDeque<PositionedSound>, file: impl Into<Cow<'static, str>>, at: [f32; 2]) {
     if queue.len() < 64 {

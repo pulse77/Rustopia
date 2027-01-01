@@ -222,6 +222,14 @@ fn hand(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
     let looks = player.looks();
     let stands = who.speed == [0.; 2];
     match id {
+        // Macho Mustache, 5.63 1401a80d0: the arm that does not punch goes down and back at 900
+        // degrees a second. The ordinary punch has just turned it the other way at that speed.
+        13420 if !who.ghost
+            && player.pose.interaction.as_ref().is_some_and(|a| !a.build)
+            && crate::weapon_punch::full_type(player) == 0 =>
+        {
+            turn(player, 1, -90., 1800., dt);
+        }
         // Black Tie Baller Cane: the arm is back at its side as soon as the swing ends.
         13484 if player.clothing_punches.stance.caned && !hands::item_punch(player, hands::OWN) => {
             hold(player, None, -90.);
@@ -372,6 +380,12 @@ fn mystic_arrow(body: Body, front: f32, target: [f32; 2]) -> [f32; 2] {
 /// Masks, wings, hair and what hangs on the chest.
 fn other(player: &mut Player, id: u16, who: &Wearer) {
     match id {
+        // Mighty Legend Armor, 5.63 1402330d0: whoever wears the whole set glides.
+        12424 if super::effects::floating_set(&player.looks()) => {
+            if player.pose.state == AnimationState::Walk {
+                player.pose.state = AnimationState::Idle;
+            }
+        }
         // Banshee's Hair.
         13320 if !who.ghost && !who.changed => still(player, false),
         // Neurovision, Master Magic and the Stars and Stripes Cape.

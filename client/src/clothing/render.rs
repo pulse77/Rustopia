@@ -183,6 +183,8 @@ pub struct Wardrobe {
     /// The player's punch type and item transform at the last update.
     kind: u8,
     transform: u16,
+    /// What the last damaged tile keeps of a file's stamp.
+    pub stamp: Option<&'static item_renderer::TileStamp>,
     double_jump: bool,
     legacy: Vec<(i32, [f32; 2])>,
     /// Music the worn items play now.
@@ -637,6 +639,7 @@ impl Wardrobe {
         let mut out = Output::default();
         let kind = crate::weapon_punch::type_with(player, self);
         let mut ordinary = true;
+        self.stamp = None;
         for w in &mut self.worn {
             // 5.63 1403bd132 and 1403bf953: only the item that punches, or with a bare fist the
             // ones that say so.
@@ -644,6 +647,10 @@ impl Wardrobe {
                 continue;
             }
             let input = w.input(&input, kind, self.transform, self.double_jump);
+            // 5.63 1401fbfea.
+            if !destroyed && !input.invisible && (!w.transforms || self.transform == w.id) {
+                self.stamp = w.play.renderer.stamp.as_ref().or(self.stamp);
+            }
             w.runner.before(&mut w.play, false);
             w.play.play_list(list, Pen::new(&input, tile, 0., false), &input, &mut self.rand, &mut out);
             if !input.invisible {

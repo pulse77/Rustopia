@@ -46,6 +46,8 @@ pub struct InteractionEffects {
     /// Particles only certain weapons and clothes make when they hit a block.
     pub bits: crate::weapon_feedback::Bits,
     pub stamps: crate::tile_hit_effects::Stamps,
+    /// Objects that burn on damaged tiles.
+    pub burning: crate::cracks::Objects,
     pub ui: crate::small_gaps::UiFlights,
 }
 
@@ -306,6 +308,7 @@ impl Default for InteractionEffects {
             sparks: Default::default(),
             bits: Default::default(),
             stamps: Default::default(),
+            burning: Default::default(),
             ui: Default::default(),
         }
     }
