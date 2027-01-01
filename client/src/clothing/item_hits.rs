@@ -16,7 +16,7 @@
 //! with the running game.
 use crate::{
     avatar::Player,
-    clothing::effects::Spawn,
+    clothing::{self, effects::Spawn, weapons},
     emotes::Rand,
     items::ItemDatabase,
     particle_v2::{Birth, Curve, Emit, Field, ParticleSettings, Recipe},
@@ -95,6 +95,8 @@ enum Look {
     Fireball,
     MechBlast,
     MechShrapnel,
+    /// Painted by `clothing::weapons`.
+    Weapon,
 }
 
 /// One AddEmitter call at the centre of the tile.
@@ -188,6 +190,8 @@ enum Older {
     Smoke,
     /// Shrapnel of the broken tile's item.
     TileShrapnel,
+    /// Shrapnel of a lump of gold.
+    Gold,
 }
 
 /// When an item answers at all.
@@ -362,6 +366,14 @@ const TABLE: &[Hit] = &[
         &[v2(0x6ca).look(Look::Stamp(L11, [8, 9], 1.25, [0.5, 1.2], 2))], HITS),
     hit(&[13936], &[BEAST, BEAST_SPARKS.number(8)], &[BEAST, BEAST_SPARKS.number(16)], HITS),
     hit(&[13962], &[], &[], HITS),
+    // `clothing::weapons`: 1402e5280 and 1402e6320, 1401fb8f0, 14017a580 and 14017b0b0, 1400a3770, 1400a1630.
+    hit(&[weapons::KATANA], &[v2(weapons::KATANA_FIRE).endless().look(Look::Weapon)],
+        &[v2(0x69e).life(0.5).look(Look::Weapon)], NEITHER),
+    hit(&[12410], &[v2(0x558)], &[], HITS),
+    hit(&[13330], &[v2(0x63c).endless().life(0.3).every(0.2).look(Look::Weapon)],
+        &[v2(0x63a).number(8).look(Look::Weapon)], HITS).older(Older::Gold),
+    hit(&[13606, 14026], &[], &[v2(0x689).look(Look::Weapon), v2(0x688).number(16).checked().look(Look::Weapon)], BOTH),
+    hit(&[weapons::SPEAR], &[v2(0x54b).variant(1)], &[], HITS),
     hit(&[13970], &[v2(0x6d9).number(1).look(Look::SpookyFlash), SPLASH], &[SPLASH.number(16)], HITS),
     hit(&[14072], RAGNAROK, RAGNAROK, HITS),
     hit(&[14082], &[], &[v2(0x434)], HITS),
@@ -430,6 +442,8 @@ pub struct Shown {
     pub emits: Vec<(Arc<Recipe>, Emit)>,
     pub older: Vec<Spawn>,
     pub alone: bool,
+    /// A kind of which a hit adds only one to a tile, and which ends when the tile breaks.
+    pub lasting: Option<u32>,
 }
 
 /// The item whose punch this is. `m_avroPunchType` of the classes: 237 for the hand, 241 to 248
@@ -475,8 +489,14 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
         return out;
     }
     let tile = if struck.foreground != 0 { struck.foreground } else { struck.background };
+    out.lasting = (item == weapons::KATANA).then_some(weapons::KATANA_FIRE);
+    // `HandOfTheMummyRenderObject` 1401fb8f0.
+    let corner = if item == 12410 { player.clothing_punches.weapons.corner() } else { [0.; 2] };
     let colours = items.records.get(usize::from(tile) + 1).map(|seed| [seed.seed_color, seed.seed_overlay_color]);
-    for &part in if broken { hit.broken } else { hit.damaged } {
+    for &(mut part) in if broken { hit.broken } else { hit.damaged } {
+        if part.kind == weapons::KATANA_FIRE {
+            part.life = Some(items.records.get(usize::from(tile)).map_or(0., |i| i.reset_time as f32) + 0.5);
+        }
         let variant = match part.variant {
             Variant::Fixed(n) => n,
             Variant::Item => item.into(),
@@ -490,22 +510,24 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
             sound: part.sound,
             net_id: player.net_id,
             target: if part.kind == SAM_FISHER_STAMP { struck.at } else { [0.; 2] },
-            ..Emit::new(part.kind, struck.at)
+            ..Emit::new(part.kind, [struck.at[0] + corner[0], struck.at[1] + corner[1]])
         };
-        out.emits.push((Arc::new(recipe(part, number, item, colours)), emit));
+        let scale = clothing::area_items::scale(player)[0];
+        out.emits.push((Arc::new(recipe(part, number, item, colours, scale)), emit));
     }
     let older = |kind, value| Spawn { kind, at: struck.at, add: Add { value, ..Add::default() } };
     if broken {
         match hit.older {
             Older::None => {}
             Older::Smoke => out.older.push(older(SMOKE, 2.)),
+            Older::Gold => out.older.push(older(SHRAPNEL, 260.)),
             Older::TileShrapnel => out.older.push(older(SHRAPNEL, tile.into())),
         }
     }
     out
 }
 
-fn recipe(part: Part, number: Option<i32>, item: u16, colours: Option<[u32; 2]>) -> Recipe {
+fn recipe(part: Part, number: Option<i32>, item: u16, colours: Option<[u32; 2]>, scale: f32) -> Recipe {
     Recipe {
         emitter: Box::new(move |vars, _| {
             if let Some(n) = number {
@@ -530,7 +552,10 @@ fn recipe(part: Part, number: Option<i32>, item: u16, colours: Option<[u32; 2]>)
                 vars.emission_interval = interval;
             }
         }),
-        particle: Box::new(move |p, birth, rand| paint(part.look, p, birth, rand, item, colours)),
+        particle: Box::new(move |p, birth, rand| match part.look {
+            Look::Weapon => weapons::hit(part.kind, p, rand, item, scale),
+            look => paint(look, p, birth, rand, item, colours),
+        }),
         ..Recipe::new(part.kind)
     }
 }
@@ -584,7 +609,7 @@ fn film(first: [i32; 2], number: i32) -> impl Iterator<Item = [i32; 2]> {
 
 fn paint(look: Look, p: &mut ParticleSettings, birth: &Birth, rand: &mut Rand, item: u16, colours: Option<[u32; 2]>) {
     match look {
-        Look::None => {}
+        Look::None | Look::Weapon => {}
         Look::Shards(sheet, x, y, life, scale) => {
             shard(p, rand, life, scale);
             picture(p, sheet, [[rand.int(x[0], x[1]), y]]);

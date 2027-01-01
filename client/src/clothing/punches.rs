@@ -81,6 +81,8 @@ pub struct State {
     pub stance: clothing::stances::State,
     /// What the items of `clothing::late_emitters` remember.
     pub late: clothing::late_emitters::State,
+    /// What the items of `clothing::weapons` remember.
+    pub weapons: clothing::weapons::State,
     /// The leap of a Mystic Wolf.
     pub wolf: clothing::mask_punches::Wolf,
 }

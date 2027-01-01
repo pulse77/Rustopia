@@ -240,8 +240,13 @@ impl Session {
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
         let (v2, effects) = (&mut self.avatars.v2, &mut self.avatars.effects);
         let own = clothing::item_hits::shown(player, items, struck, broken, &mut emotes::Rand::default());
+        if let (true, Some(kind)) = (broken, own.lasting) {
+            v2.end_at(kind, struck.at);
+        }
         for (recipe, emit) in own.emits {
-            v2.add_recipe(&recipe, emit);
+            if own.lasting != Some(emit.kind) || !v2.runs_at(emit.kind, emit.at) {
+                v2.add_recipe(&recipe, emit);
+            }
         }
         for older in own.older {
             effects.show_older(older);

@@ -117,6 +117,9 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
         out.plain(emit);
         return out;
     }
+    if crate::clothing::weapons::start(player, item, target, count, rand, &mut out) {
+        return out;
+    }
     match item {
         // Bayek 1409ca520: only the transformed avatar.
         12650 if player.body.may_2019 & 1 << 23 != 0 => {
@@ -245,7 +248,7 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
 }
 
 /// A point off the line from `from` to the target.
-fn beside(from: [f32; 2], target: [f32; 2], reach: f32, scale: [f32; 2], rand: &mut Rand) -> [f32; 2] {
+pub(super) fn beside(from: [f32; 2], target: [f32; 2], reach: f32, scale: [f32; 2], rand: &mut Rand) -> [f32; 2] {
     let (sin, cos) = bearing(from, target).to_radians().sin_cos();
     let aside = rand.float(-reach, reach);
     [from[0] - sin * aside * scale[0], from[1] + cos * aside * scale[1]]
@@ -253,16 +256,16 @@ fn beside(from: [f32; 2], target: [f32; 2], reach: f32, scale: [f32; 2], rand: &
 
 /// What a class's particle callback needs of its emitter.
 #[derive(Clone, Copy)]
-struct Shot {
-    target: [f32; 2],
-    frames: [i32; 2],
+pub(super) struct Shot {
+    pub target: [f32; 2],
+    pub frames: [i32; 2],
     variant: i32,
     left: bool,
 }
-type Paint = fn(&mut ParticleSettings, Shot, &mut Rand);
+pub(super) type Paint = fn(&mut ParticleSettings, Shot, &mut Rand);
 
 /// One particle; with a time, the emitter lives and waits that long.
-fn recipe(kind: u32, single: Option<f32>, paint: Paint) -> Arc<Recipe> {
+pub(super) fn recipe(kind: u32, single: Option<f32>, paint: Paint) -> Arc<Recipe> {
     // The particle closure does not see the emitter, so the emitter leaves its values here.
     let seen = Arc::new(std::sync::Mutex::new(Shot { target: [0.; 2], frames: [0; 2], variant: 0, left: false }));
     let noted = seen.clone();
@@ -294,12 +297,12 @@ fn recipe(kind: u32, single: Option<f32>, paint: Paint) -> Arc<Recipe> {
 }
 
 /// Flies straight to the target and is there after `time`.
-fn fly(p: &mut ParticleSettings, target: [f32; 2], time: f32) {
+pub(super) fn fly(p: &mut ParticleSettings, target: [f32; 2], time: f32) {
     p.life_time = time;
     p.target_pos = target;
     p.initial_velocity = [(target[0] - p.world_pos[0]) / time, (target[1] - p.world_pos[1]) / time];
 }
-fn picture(p: &mut ParticleSettings, sheet: &'static str, cells: &[[i32; 2]]) {
+pub(super) fn picture(p: &mut ParticleSettings, sheet: &'static str, cells: &[[i32; 2]]) {
     (p.texture, p.anim_frames) = (Some(sheet.into()), cells.to_vec());
 }
 /// Bullfrog, 5.63 140383000.
@@ -396,7 +399,9 @@ pub fn voice(kind: u8, worn: &[u16; 9]) -> Option<Voice> {
         13498 => Some(Voice::File("audio/mlaunch.wav")),
         11704 | 11706 => Some(Voice::File("audio/buster.wav")),
         14292 => Some(Voice::File("audio/punch_miss.wav")),
-        11464 | 11548 | 11552 | 11558 | 11720 | 12014 | 12016 | 12018 | 12020 | 12024 | 12230 | 12232 | 12240
+        12404 => Some(Voice::File("audio/slash.wav")),
+        13060 => Some(Voice::File("audio/drumloop.wav")),
+        11464 | 11630 | 11674 | 14046 | 11548 | 11552 | 11558 | 11720 | 12014 | 12016 | 12018 | 12020 | 12024 | 12230 | 12232 | 12240
         | 12246 | 12248 | 12302 | 12350 | 12374 | 12866 | 12868 | 12992 | 13114 | 13136 | 13366 | 13412 | 13414
         | 13638 | 13970 | 14082 | 14154 | 14158 => Some(Voice::Item(item)),
         _ => None,

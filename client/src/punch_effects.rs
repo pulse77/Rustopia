@@ -235,6 +235,10 @@ pub fn sound(
     let looks = player.looks();
     let voice =
         crate::clothing::own_punches::voice(kind, &looks).or_else(|| crate::clothing::punches::voice(kind, &looks));
+    let puncher = crate::clothing::own_punches::slot(kind).map_or(0, |slot| looks[slot]);
+    if player.clothing_punches.weapons.quiet(puncher, now_ms) {
+        return Some(None);
+    }
     match voice {
         Some(crate::clothing::own_punches::Voice::Item(id)) => return Some(own(id).map(Cow::Owned)),
         Some(crate::clothing::own_punches::Voice::File(file)) => return Some(Some(Cow::Borrowed(file))),

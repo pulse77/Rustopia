@@ -387,6 +387,10 @@ pub fn update(player: &mut Player, dt: f32) {
 }
 
 impl State {
+    /// How much of the Werewolf Claws' moon is there.
+    pub fn moon(&self) -> f32 {
+        self.moon
+    }
     fn step(&mut self, m: Motion, body: Body, dt: f32) {
         let ms = dt * 1000.;
         let still = m.on_ground && m.velocity[0] == 0.;

@@ -1201,6 +1201,14 @@ impl System {
             }
         }
     }
+    /// Whether an emitter of this kind runs at exactly this place.
+    pub fn runs_at(&self, kind: u32, at: [f32; 2]) -> bool {
+        self.emitters.iter().flatten().any(|e| e.kind == kind && e.vars.pos == at)
+    }
+    /// `DisableMultiEmitters`: stops those.
+    pub fn end_at(&mut self, kind: u32, at: [f32; 2]) {
+        self.drop_emitters(|e| e.kind == kind && e.vars.pos == at);
+    }
     /// Stops every emitter of an avatar that left.
     pub fn leave(&mut self, net_id: i32) {
         self.drop_emitters(|e| e.owner.is_some_and(|k| k.0 == net_id) || net_id != 0 && e.vars.net_id == net_id);

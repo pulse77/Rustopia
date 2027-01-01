@@ -48,6 +48,8 @@ pub mod stances;
 pub mod surfing;
 /// Items whose pictures depend on what their wearer did before.
 pub mod timed;
+/// Effects of held weapons with a class of their own.
+pub mod weapons;
 /// What skates, jet skis, star fighters and mud throw up.
 pub mod trails;
 /// Items that turn the wearer into another figure, or carry the wearer.

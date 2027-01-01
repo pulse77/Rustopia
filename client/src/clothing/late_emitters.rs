@@ -95,6 +95,7 @@ fn seed(items: &ItemDatabase, id: u16) -> Option<[f32; 3]> {
 /// the block underfoot (`SorcererTunicRenderObject::GetTunicColor`, 5.43 1407057a0), a Gauntlet of
 /// Elements that of its own.
 pub fn colours(player: &mut Player, world: &World, items: &ItemDatabase) {
+    crate::clothing::weapons::look(player, world, items);
     let looks = player.looks();
     let tint = if looks[SHIRT] == TUNIC {
         let below = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1] + 1.];
@@ -125,6 +126,7 @@ pub fn update(player: &mut Player, dt: f32) {
     let own = |emit: Emit| Emit { net_id, facing_left, ..emit };
     let (mut held, mut sent) = (Vec::new(), Vec::new());
     let seen = Seen::of(player);
+    crate::clothing::weapons::hold(player, dt, &mut held);
     hand(player, &seen, &mut state, &mut held, &mut sent);
     moved(player, &seen, &mut state, dt, &mut held, &mut sent);
     rest(player, &seen, &mut state, &mut held, &mut sent);
