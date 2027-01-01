@@ -195,7 +195,7 @@ fn hair_spirits_sledges_and_the_trident_have_their_emitters() {
         (CHEST, 9008, &[0x10f][..], &[0x10f][..]),
         (CHEST, 9014, &[0x112], &[0x112]),
         (SHOES, 11456, &[], &[0x417, 0x418]),
-        (HAND, 13638, &[0x68b], &[]),
+        (HAND, 13638, &[0x68a], &[]),
         (HAND, 10052, &[0x1cb], &[0x1cb]),
         (HAIR, 5482, &[], &[]),
     ] {

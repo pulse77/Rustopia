@@ -246,6 +246,7 @@ impl Step<'_> {
             clothing::late_emitters::respawned(player);
             self.show_respawn(player);
         }
+        clothing::weapons::see(player, self.world);
         self.punch(player);
         self.move_hand(player, feet);
         clothing::stances::update(player, self.dt);

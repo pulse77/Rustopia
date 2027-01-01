@@ -1200,6 +1200,14 @@ impl Pet {
         let forced = style.map(|s| s.tint).filter(|&tint| tint != [255; 4]);
         silkworm::draw(c, texture, camera, &worm, at, body, forced, time);
     }
+    /// `m_steps[0].m_velocity`: how fast its owner went where the pet now walks.
+    pub(crate) fn led_speed(&self) -> [f32; 2] {
+        self.steps[0].speed
+    }
+    #[cfg(test)]
+    pub(crate) fn set_led_speed(&mut self, speed: [f32; 2]) {
+        self.steps[0].speed = speed;
+    }
     fn worm(&self, owner: &Owner, style: Option<&crate::pet_battle::Style>) -> silkworm::Worm {
         use silkworm::Pose;
         let [vx, vy] = self.steps[0].speed;

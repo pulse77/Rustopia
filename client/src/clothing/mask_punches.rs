@@ -62,10 +62,7 @@ pub fn held(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32, Emit)> {
 
 fn drones(player: &Player, item: u16, target: [f32; 2]) -> Vec<Emit> {
     let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
-    let [laser, boom, hit] = match item {
-        NEUROVISION => [[5, 22], [14, 4], [6, 22]],
-        _ => [[15, 22], [15, 4], [16, 22]],
-    };
+    let [laser, boom] = if item == NEUROVISION { [[5, 22], [14, 4]] } else { [[15, 22], [15, 4]] };
     let shrunk = player.state[1] & 1 << 10 != 0;
     let around = if shrunk { [sx, sy] } else { [1.; 2] };
     let lifted = if player.looks()[SHOES] == BUMBLE_BOT { -6. } else { 0. };
@@ -80,9 +77,16 @@ fn drones(player: &Player, item: u16, target: [f32; 2]) -> Vec<Emit> {
             Emit { target, frames: Some(laser), ..Emit::new(0x4bf, [x, y]) }
         })
         .collect();
-    all.push(Emit { offset: [0., -20. * sy], angle: body.dir, frames: Some(boom), ..Emit::new(0x4c0, feet) });
-    all.push(Emit { target, frames: Some(hit), ..Emit::new(0x4c1, target) });
+    // `m_isPunching`: only at the first of a row of punches.
+    let offset = [0., -20. * sy];
+    all.push(Emit { offset, angle: body.dir, frames: Some(boom), runs_on: true, ..Emit::new(0x4c0, feet) });
     all
+}
+/// What each punch of the drones ends in: a ball that glows over an empty tile, or a hit.
+pub(super) fn drones_hit(player: &Player, item: u16, target: [f32; 2]) -> Emit {
+    let column = if item == NEUROVISION { 6 } else { 16 };
+    let (kind, row) = if player.clothing_punches.weapons.solid() { (0x4c1, 22) } else { (0x4c2, 23) };
+    Emit { target, frames: Some([column, row]), ..Emit::new(kind, target) }
 }
 
 /// `punchRoot` of the little thief who follows the wearer of the mask.

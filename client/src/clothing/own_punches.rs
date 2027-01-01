@@ -8,6 +8,7 @@
 //! item. `CalculateEdgeCasesOffset`, which moves a few items on a seat or with a mermaid's tail,
 //! is not recovered; it is 0 for a standing avatar. Nothing here was compared with the running
 //! game.
+use super::mask_punches::{NEUROVISION, NEUROVISION_DARK};
 use crate::{
     avatar::Player,
     emotes::Rand,
@@ -194,7 +195,7 @@ impl Sent {
 
 /// Classes that keep the emitter of their shot and toggle it on, and whose emitter runs for a
 /// quarter of a second or longer.
-const TOGGLED: [u16; 11] = [11460, 11622, 11786, 11994, 12350, 12402, 12850, 12870, 13326, 13572, 14028];
+const TOGGLED: [u16; 13] = [11460, 11622, 11786, 11882, 11884, 11994, 12350, 12402, 12850, 12870, 13326, 13572, 14028];
 
 /// `count` is `m_punchCount` with this punch.
 pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut Rand) -> Sent {
@@ -217,6 +218,10 @@ fn sends(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut
         frames: Some([count % 2, 0]),
         ..Emit::new(kind, at)
     };
+    if matches!(item, NEUROVISION | NEUROVISION_DARK) {
+        out.plain(crate::clothing::mask_punches::drones_hit(player, item, target));
+        return out;
+    }
     let half = player.size[1] * 0.5;
     let middle = |[x, y]: [f32; 2]| body.at(x * sx, y * sy - half);
     if let Some(t) = THROWN.iter().find(|t| t.items.contains(&item)) {
@@ -440,13 +445,7 @@ fn sends(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut
             let (sin, cos) = bearing(from, target).to_radians().sin_cos();
             let aside = rand.float(-12., 12.);
             let by = [-sin * aside, cos * aside];
-            let variant = match item {
-                13488 => 1,
-                13494 => 2,
-                13492 => 3,
-                13490 => 4,
-                _ => 0,
-            };
+            let variant = fruit_row(item);
             let emit = Emit {
                 target: [target[0] + by[0], target[1] + by[1]],
                 variant,
@@ -603,6 +602,16 @@ fn school(p: &mut ParticleSettings, shot: Shot, rand: &mut Rand) {
     picture(p, P10, &[shot.frames]);
 }
 /// DefaultBussinSword EmitProjectile 140949150.
+/// `m_variantOffset` of the Bussin' Swords: the row of each fruit.
+pub(super) fn fruit_row(item: u16) -> i32 {
+    match item {
+        13488 => 1,
+        13494 => 2,
+        13492 => 3,
+        13490 => 4,
+        _ => 0,
+    }
+}
 fn fruit(p: &mut ParticleSettings, shot: Shot, rand: &mut Rand) {
     fly(p, shot.target, 0.4);
     p.rotate_with_velocity = true;

@@ -656,7 +656,13 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
     if looks[SHIRT] == TUNIC {
         for (n, kind) in [0x56, 0x57].into_iter().enumerate() {
             if kind == 0x56 || seen.punching {
-                held.push((slot(TUNIC, n as u32), Emit { tint: state.tint, angle: 0., ..Emit::new(kind, middle) }, None));
+                // The first is set up anew on every update, which makes it emit on every update.
+                let recipe = (kind == 0x56).then(|| {
+                    let mut recipe = Recipe::new(kind);
+                    recipe.emitter = Box::new(|vars, _| vars.emission_interval = 0.);
+                    recipe
+                });
+                held.push((slot(TUNIC, n as u32), Emit { tint: state.tint, angle: 0., ..Emit::new(kind, middle) }, recipe));
             }
         }
     }

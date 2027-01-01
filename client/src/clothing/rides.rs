@@ -167,8 +167,11 @@ fn rides(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
     // `AddClothingParticles` runs on every frame, and so does what it sends out.
     if player.looks()[FACE] == BUTLER {
         let pet = &player.pet;
-        if pet.vel != [0.; 2] && pet.vel[1].abs() < 0.1 {
-            let (side, angle) = if pet.left { (8., 180.) } else { (-8., 0.) };
+        let led = pet.led_speed();
+        if led != [0.; 2] && led[1].abs() < 0.1 {
+            let passed = pet.vel == [0.; 2] && player.position[0] > pet.pos[0];
+            let side = if pet.left && !passed { 8. } else { -8. };
+            let angle = if pet.left { 180. } else { 0. };
             sent.push(Emit { angle, ..Emit::new(0x1ed, [pet.pos[0] + side, pet.pos[1]]) });
         }
     }

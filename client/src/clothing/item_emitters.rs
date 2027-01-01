@@ -71,6 +71,8 @@ pub struct State {
     punches: i32,
     /// A jump was accepted since the last update.
     jumped: bool,
+    /// Seconds since a mystic bow let go of an arrow, `m_HandItemPunchParticleEmitTimer`.
+    drawn: f32,
     /// Seconds since Greg the Octopus spat, `m_BackItemPunchParticleEmitTimer`.
     spat: f32,
     /// Seconds until the parasol crackles again.
@@ -120,7 +122,7 @@ pub(super) fn update(player: &mut Player, seen: &Seen, dt: f32, held: &mut Held)
         *leap = (*leap || leaps) && if n == 2 { !player.grounded } else { !falls };
     }
     clothes(player, seen, &mut state, dt, held, &mut sent);
-    hand(player, seen, &mut state, dt, held);
+    hand(player, seen, &mut state, dt, held, &mut sent);
     let jumped = std::mem::take(&mut state.jumped);
     crate::clothing::helicopter::update(player, seen, jumped, &mut state.rand, held);
     // The Aurorasauruses raise dust on a raptor's legs, `AurasaurusRenderObject`.
@@ -378,7 +380,7 @@ fn charmed(player: &Player, seen: &Seen) -> bool {
         && crate::clothing::transformations::form(player).is_none()
 }
 
-fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut Held) {
+fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut Held, sent: &mut Vec<Emit>) {
     let (looks, body, [sx, sy], dir) = (player.looks(), seen.body, seen.scale, seen.body.dir);
     let (id, [vx, vy], ground) = (looks[HAND], player.velocity, player.grounded);
     let unseen = looks[SHIRT] == STEALTH_DEVICE;
@@ -404,7 +406,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
         // Lembuswana Trident: mist while its wearer stands, 5.43 `MistParticleCallback`.
         13638 if !seen.punching && !moves && !seen.away && !unseen => {
             let [ex, ey] = crate::clothing::shots::Stand::of(player).edge(player);
-            let mut recipe = steady(0x68b, 1, 1.5);
+            let mut recipe = steady(0x68a, 1, 1.5);
             recipe.particle = Box::new(|p, _, rand| {
                 (p.life_time, p.blending_mode) = (3., ADDITIVE);
                 one(p, "game/particles_large10.rttex", 64., [rand.int(5, 6), 10]);
@@ -412,7 +414,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
                 crate::clothing::emitter_callbacks::scale(p, &[(0., 0.5), (1., 1.)]);
             });
             let offset = [(18. * dir + ex) * sx, (ey - 6.) * sy];
-            put(0, Emit { angle: dir, scale: sx, offset, ..Emit::new(0x68b, feet) }, Some(recipe));
+            put(0, Emit { angle: dir, scale: sx, offset, ..Emit::new(0x68a, feet) }, Some(recipe));
         }
         // Falling Shamrock.
         9424 if player.effects.hand_active() && vy >= 0. => put(0, Emit::new(0x14f, crate::clothing::emitters::slot_place(player)), None),
@@ -539,6 +541,16 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
                 let at = step(hand, bearing(hand, target), 16.);
                 put(1, Emit { variant, offset: [0., -8.], ..follow(0x3fb, base, 0., 0.) }, None);
                 put(2, Emit { variant, scale: sx, ..Emit::new(0x3fa, at) }, None);
+                // `AddArrowParticle` runs while drawing: it asks for an arrow every quarter of a
+                // second of that, and gets one when the last emitter is through.
+                if state.drawn < 0.25 {
+                    state.drawn += dt * super::draws(player) as f32;
+                } else {
+                    state.drawn = 0.;
+                    sent.push(Emit { target, variant, angle: dir, waits: true, ..Emit::new(0x3f3, at) });
+                }
+            } else {
+                state.drawn = 0.25;
             }
             if vx.abs() >= 0.1 {
                 put(3, Emit { variant, ..follow(0x3f5, feet, 0., 0.) }, None);
@@ -594,6 +606,19 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
                 });
                 put(0, Emit { scale: sx, ..Emit::new(0x6a2, at) }, Some(recipe));
             }
+        }
+        // The Bussin' Swords swirl through a punch, 5.43 `DefaultBussinSwordRenderObject::EmitSwirl`.
+        13486 | 13488 | 13490 | 13492 | 13494 if seen.punching && !seen.away && item_punch(player, OWN) => {
+            let mut recipe = steady(0x670, 1, 0.35);
+            let row = 2 + crate::clothing::own_punches::fruit_row(id);
+            let left = dir < 0.;
+            recipe.particle = Box::new(move |p, _, _| {
+                (p.life_time, p.initial_scale, p.flip_x) = (0.35, [1.5; 2], left);
+                p.anim_frame_interval = 0.05;
+                let frames = (0..7).map(|n| [n, row]);
+                crate::clothing::emitters::paint(p, "game/particles_large10.rttex", 64., frames);
+            });
+            put(0, Emit::new(0x670, [feet[0] + 12. * dir * sx, feet[1] - 16. * sy]), Some(recipe));
         }
         // Sparkling Sticks, 140085ba0 and 14007cd80.
         14144 if vx.hypot(vy) > 0.1 && !seen.away && !unseen => put(0, Emit::new(0, feet), Some(sparks([sx, sy]))),

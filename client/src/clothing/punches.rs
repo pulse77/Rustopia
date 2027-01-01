@@ -206,7 +206,7 @@ pub fn update(player: &mut Player) {
         player.v2.hold(u32::from(item) * 16, emit);
     }
     for (number, emit) in clothing::mask_punches::held(player, item, target) {
-        let emit = finish(player, emit);
+        let emit = Emit { runs_on: emit.runs_on && !fresh, ..finish(player, emit) };
         player.v2.hold(u32::from(item) * 16 + number, emit);
     }
 }

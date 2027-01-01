@@ -607,6 +607,11 @@ impl Sparks {
         self.list.is_empty()
     }
 
+    /// The kind and the place of each.
+    pub fn alive(&self) -> impl Iterator<Item = (i32, [f32; 2])> {
+        self.list.iter().map(|s| (s.kind, s.at))
+    }
+
     /// Adds a particle. False when its kind lives elsewhere.
     pub fn spawn(&mut self, s: Spawn) -> bool {
         let Add { angle, value, value2, .. } = s.add;

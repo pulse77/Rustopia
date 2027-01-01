@@ -30,11 +30,16 @@ fn the_eye_shoots_over_the_head() {
 fn five_drones_fire_from_the_side_of_the_target() {
     let p = wearing(4, NEUROVISION);
     let all = held(&p, NEUROVISION, TARGET);
-    assert_eq!(kinds(&all), [0x4bf, 0x4bf, 0x4bf, 0x4bf, 0x4bf, 0x4c0, 0x4c1]);
+    assert_eq!(kinds(&all), [0x4bf, 0x4bf, 0x4bf, 0x4bf, 0x4bf, 0x4c0]);
     assert_eq!((all[0].1.at, all[1].1.at), ([1003., 445.], [973., 465.]));
     assert_eq!(held(&p, NEUROVISION, [900., 480.])[0].1.at, [997., 445.]);
     assert_eq!((all[0].1.frames, held(&p, NEUROVISION_DARK, TARGET)[0].1.frames), (Some([5, 22]), Some([15, 22])));
-    assert_eq!(all[6].1.at, TARGET);
+    let mut p = p;
+    for (solid, kind, row) in [(false, 0x4c2, 23), (true, 0x4c1, 22)] {
+        p.clothing_punches.weapons.set_solid(solid);
+        let hit = drones_hit(&p, NEUROVISION_DARK, TARGET);
+        assert_eq!((hit.kind, hit.at, hit.frames), (kind, TARGET, Some([16, row])));
+    }
 }
 
 #[test]

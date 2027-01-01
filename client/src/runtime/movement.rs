@@ -167,6 +167,10 @@ impl Client {
         if let Some((avatars, player)) = avatars.and_then(|avatars| Some((avatars, avatars.local()?))) {
             let feet = crate::punch_effects::Body::of(player).at(0., 0.);
             let old = avatars.effects.native.alive().map(|p| (format!("old {}", p.kind), p.pos));
+            // These lists hold kinds of both pools of the original.
+            let effects = &avatars.effects;
+            let own = effects.sparks.alive().chain(effects.trails.alive()).chain(effects.bits.alive());
+            let old = old.chain(own.map(|(kind, at)| (format!("own {kind}"), at)));
             let new = avatars.v2.alive().map(|(kind, at)| (format!("v2 {kind}"), at));
             parity.count_particles(feet, old.chain(new));
         }

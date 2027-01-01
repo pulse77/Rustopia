@@ -256,6 +256,10 @@ pub const ASSETS: [&str; 3] = [SHEET2, SHEET4, SHEET7];
 const MOST: usize = 512;
 
 impl Bits {
+    /// The kind and the place of each.
+    pub fn alive(&self) -> impl Iterator<Item = (i32, [f32; 2])> {
+        self.list.iter().map(|b| (b.kind, b.at))
+    }
     /// `ParticleSystem::Add` for the kinds of this list. False when the kind is not one of them.
     pub fn spawn(&mut self, s: Spawn) -> bool {
         if !matches!(s.kind, FRUIT | SPIN | SWEET | 0x13e..=0x142 | SHELL_SPARK | 0x162..=0x165 | ROSE | PETAL | STREAMER)

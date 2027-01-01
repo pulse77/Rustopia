@@ -1061,6 +1061,10 @@ pub struct Trails {
     rand: Rand,
 }
 impl Trails {
+    /// The kind and the place of each.
+    pub fn alive(&self) -> impl Iterator<Item = (i32, [f32; 2])> {
+        self.list.iter().map(|t| (t.kind, t.at))
+    }
     pub fn len(&self) -> usize {
         self.list.len()
     }

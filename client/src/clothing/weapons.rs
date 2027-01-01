@@ -329,10 +329,18 @@ pub fn yoyo(player: &Player) -> u8 {
     (player.clothing_punches.count() - i32::from(strikes)).rem_euclid(3) as u8
 }
 
+/// Whether there is anything where the player strikes. Called before the punch is begun.
+pub fn see(player: &mut Player, world: &World) {
+    let Some(target) = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target) else { return };
+    let index = crate::interaction::index(world, target.map(|v| (v / 32.).floor() as i32));
+    player.clothing_punches.weapons.solid =
+        index.is_ok_and(|i| world.tiles[i].foreground != 0 || world.tiles[i].background != 0);
+}
+
 /// What depends on the tile the wearer hits.
 pub fn look(player: &mut Player, world: &World, items: &ItemDatabase) {
     let hand = player.looks()[HAND];
-    if !matches!(hand, MUMMY | FREEZE_RAY | super::helicopter::ROYAL) {
+    if !matches!(hand, MUMMY | FREEZE_RAY) {
         return;
     }
     let Some(action) = player.pose.interaction.as_mut().filter(|a| !a.build) else { return };
@@ -347,10 +355,6 @@ pub fn look(player: &mut Player, world: &World, items: &ItemDatabase) {
         let hits = items.records.get(usize::from(id)).map_or(1, |i| i.break_hits.max(1));
         1. - f32::from(t.damage.amount.min(hits)) / f32::from(hits)
     });
-    if hand == super::helicopter::ROYAL {
-        player.clothing_punches.weapons.solid = health.is_some();
-        return;
-    }
     if hand == FREEZE_RAY {
         let down = health.unwrap_or(1.).clamp(0.1, 0.9);
         if let Some(action) = player.pose.interaction.as_mut() {
@@ -367,7 +371,7 @@ type Held = Vec<(u32, Emit, Option<Recipe>)>;
 pub(super) fn hold(player: &mut Player, dt: f32, held: &mut Held) {
     let item = player.looks()[HAND];
     if !matches!(item, VEINS | MUMMY | MIDAS | CLAWS | SPEAR) {
-        player.clothing_punches.weapons = State { song: player.clothing_punches.weapons.song, ..State::default() };
+        player.clothing_punches.weapons = State { song: player.clothing_punches.weapons.song, solid: player.clothing_punches.weapons.solid, ..State::default() };
         return;
     }
     let mut state = std::mem::take(&mut player.clothing_punches.weapons);

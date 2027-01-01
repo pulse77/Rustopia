@@ -50,6 +50,9 @@ struct Run {
     /// Per kind of particle, `v2 103` or `old 12`: how many were alive, summed over the updates, and
     /// the sum of their places beside the avatar.
     particles: BTreeMap<String, [f64; 3]>,
+    /// The same for every sixth update by itself: its number, and per kind how many and their mean
+    /// place.
+    moments: Vec<(usize, BTreeMap<String, [f64; 3]>)>,
 }
 
 impl ParityScript {
@@ -70,6 +73,7 @@ impl ParityScript {
             rows: Vec::with_capacity(updates),
             refused: Vec::new(),
             particles: BTreeMap::new(),
+            moments: Vec::new(),
         });
         Ok(updates)
     }
@@ -146,11 +150,16 @@ impl ParityScript {
     /// Counts the particles alive in this update. The same can be sampled in the original's two pools.
     pub fn count_particles(&mut self, feet: [f32; 2], alive: impl Iterator<Item = (String, [f32; 2])>) {
         let Some(run) = &mut self.run else { return };
+        let mut now = BTreeMap::<String, [f64; 3]>::new();
         for (kind, at) in alive {
-            let sum = run.particles.entry(kind).or_default();
-            sum[0] += 1.;
-            sum[1] += f64::from(at[0] - feet[0]);
-            sum[2] += f64::from(at[1] - feet[1]);
+            let one = [1., f64::from(at[0] - feet[0]), f64::from(at[1] - feet[1])];
+            let sums = [run.particles.entry(kind.clone()).or_default(), now.entry(kind).or_default()];
+            sums.into_iter().for_each(|sum| (0..3).for_each(|i| sum[i] += one[i]));
+        }
+        let update = run.rows.len();
+        if update % 6 == 0 {
+            now.values_mut().for_each(|v| (v[1], v[2]) = ((v[1] / v[0]).round(), (v[2] / v[0]).round()));
+            run.moments.push((update, now));
         }
     }
 
@@ -180,6 +189,7 @@ impl ParityScript {
                     "meta": meta,
                 },
                 "particles": run.particles,
+                "moments": run.moments,
             }));
         }
     }
