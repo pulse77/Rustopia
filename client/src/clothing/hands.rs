@@ -358,6 +358,9 @@ pub fn layers(
         out.clear();
     }
     out.extend(aimed::layers(list_name, player, fig, arms));
+    if player.looks()[5] == super::kraken::KRAKEN {
+        out.splice(..0, super::kraken::layers(list_name, player, fig, arms[1]));
+    }
     if list_name == "HandOverFrontArm" {
         out.extend(own_pictures::flash(player, fig));
         super::rides::light(player, &mut out, fig);
@@ -517,6 +520,7 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
         rows(TABLE, id).iter().chain(rows(WORN, id)).flat_map(|row| row.3).map(|p| SHEETS[p.sheet as usize]).collect();
     all.extend(aimed::sheets(id));
     all.extend(weapons::sheets(id));
+    all.extend(super::kraken::SHEETS.into_iter().filter(|_| id == super::kraken::KRAKEN));
     all.extend(own_pictures::sheets(id));
     all.extend((id == super::rides::TREE_SWORD).then_some("game/particles6.rttex"));
     all.sort_unstable();
@@ -889,8 +893,6 @@ static TABLE: &[Row] = &[
     (13828, BACK_UNDER, 64, &[p(10, 64, 32, 1, 0, &[(7, 13, 1)]).at(-7., -14.).arm(32., 8.5).turned(0., 14.75, 0.5).flags(2)]),
     (13834, FRONT_UNDER, 31, &[p(16, 32, 32, 5, 0, &[(18, 6, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (13834, FRONT_OVER, 31, &[p(17, 64, 64, 5, 0, &[(3, 7, 1)]).at(-24.2, -56.4).scale(0.6, 0.6), p(17, 64, 64, 5, 0, &[(4, 7, 1)]).at(-24.2, -56.4).scale(0.6, 0.6).alpha(0).moves(&[(4, 38)])]),
-    (13934, FRONT_UNDER, 7, &[p(17, 64, 64, 1, 100, &[(0, 9, 1), (1, 9, 1), (2, 9, 1), (3, 9, 1), (4, 9, 1), (5, 9, 1), (6, 9, 1), (7, 9, 1)]).at(0., -28.).turned(-60., 0., 0.).flags(12), p(18, 32, 32, 1, 0, &[(14, 3, 1)]).at(0., -52.).scale(0.5, 0.5).flags(4)]),
-    (13934, FRONT_UNDER, 24, &[p(18, 32, 32, 1, 0, &[(14, 3, 1)]).at(-7., -14.).arm(-1., 9.5).scale(0.5, 0.5).turned(0., 0., 1.).flags(6)]),
     (13934, FRONT_OVER, 31, &[p(16, 32, 32, 5, 0, &[(20, 6, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (13936, FRONT_OVER, 31, &[p(16, 32, 32, 2, 0, &[(17, 7, 1)]).at(-4., -4.).arm(4., 6.)]),
     (13936, IN_FRONT, 1, &[p(17, 64, 64, 2, 100, &[(0, 10, 1), (1, 10, 1), (2, 10, 1), (3, 10, 1), (4, 10, 1), (5, 10, 1), (6, 10, 1), (7, 10, 1)]).at(0., -32.)]),

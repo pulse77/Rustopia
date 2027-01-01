@@ -260,7 +260,7 @@ impl State {
 }
 
 /// A point of the world, seen from the wearer's feet.
-fn relative(player: &Player, [x, y]: [f32; 2]) -> [f32; 2] {
+pub(super) fn relative(player: &Player, [x, y]: [f32; 2]) -> [f32; 2] {
     let body = Body::of(player);
     [(x - body.middle) * body.dir, y - body.bottom]
 }

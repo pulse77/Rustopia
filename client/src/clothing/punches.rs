@@ -73,6 +73,7 @@ pub struct State {
     pub swing: crate::clothing::punch_poses::Swing,
     /// The anchor and the scythe that leave the hand.
     pub aimed: clothing::aimed::State,
+    pub kraken: clothing::kraken::State,
     /// What the items of `clothing::timed` remember.
     pub timed: clothing::timed::State,
     /// What the items of `clothing::own_pictures` remember.

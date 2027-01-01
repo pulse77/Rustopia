@@ -259,7 +259,7 @@ fn hand(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
         11786 | 11872 if !who.punch => hold(player, None, 0.),
         // Crack-a-lackin Kraken: in the hand while in the air, around the wearer otherwise.
         13934 if !who.punch && !who.ghost && (!who.hooded || who.sitting) => {
-            if who.ground || crate::body_effects::fighter(player) {
+            if who.ground || crate::body_effects::fighter(player) || super::kraken::returns(player) {
                 hold(player, None, -90.);
             }
         }

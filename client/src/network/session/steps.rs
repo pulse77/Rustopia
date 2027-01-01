@@ -399,6 +399,7 @@ impl Step<'_> {
             (tile.foreground != 0 || tile.background != 0).then_some(tile.damage.amount != 0)
         };
         clothing::aimed::update(player, starts, self.dt, hurt);
+        clothing::kraken::update(player, starts, self.dt, |at| hurt(at).is_some());
         clothing::axe::update(player, starts, self.dt, hurt);
         for weapon_punch::Shot { kind, at, add } in shots {
             let puff = Puff { kind, at, angle: add.angle, value: add.value, value2: add.value2 };
