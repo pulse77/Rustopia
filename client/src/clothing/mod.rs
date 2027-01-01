@@ -74,6 +74,7 @@ pub mod trails;
 /// Items that turn the wearer into another figure, or carry the wearer.
 pub mod ghosts;
 pub mod guests;
+mod helicopter;
 pub mod transformations;
 
 /// How often the original draws a wearer in one frame: once for the shadow and once in colour. Each

@@ -294,8 +294,17 @@ pub struct State {
     spear: Spear,
     /// When the drum or the flute may sound again.
     song: u64,
+    /// Whether the helicopter's punch hits a block or a wall.
+    solid: bool,
 }
 impl State {
+    pub(super) fn solid(&self) -> bool {
+        self.solid
+    }
+    #[cfg(test)]
+    pub(super) fn set_solid(&mut self, solid: bool) {
+        self.solid = solid;
+    }
     pub(super) fn corner(&self) -> [f32; 2] {
         self.corner
     }
@@ -323,7 +332,7 @@ pub fn yoyo(player: &Player) -> u8 {
 /// What depends on the tile the wearer hits.
 pub fn look(player: &mut Player, world: &World, items: &ItemDatabase) {
     let hand = player.looks()[HAND];
-    if !matches!(hand, MUMMY | FREEZE_RAY) {
+    if !matches!(hand, MUMMY | FREEZE_RAY | super::helicopter::ROYAL) {
         return;
     }
     let Some(action) = player.pose.interaction.as_mut().filter(|a| !a.build) else { return };
@@ -338,6 +347,10 @@ pub fn look(player: &mut Player, world: &World, items: &ItemDatabase) {
         let hits = items.records.get(usize::from(id)).map_or(1, |i| i.break_hits.max(1));
         1. - f32::from(t.damage.amount.min(hits)) / f32::from(hits)
     });
+    if hand == super::helicopter::ROYAL {
+        player.clothing_punches.weapons.solid = health.is_some();
+        return;
+    }
     if hand == FREEZE_RAY {
         let down = health.unwrap_or(1.).clamp(0.1, 0.9);
         if let Some(action) = player.pose.interaction.as_mut() {

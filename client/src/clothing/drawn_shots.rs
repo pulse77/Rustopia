@@ -5,6 +5,7 @@
 //! Read in the 5.63 runtime dump and the named 5.43 sources; the class is named at each item.
 //! Nothing was compared with the running game.
 use super::{
+    helicopter,
     own_punches::{P10, P11, Pace, Paint, Sent, Shot, fly, paced, picture, recipe},
     shots::{SHIRT, STEALTH_DEVICE, Stand, add, muzzle, tile_centre},
     weapons::{curve, jitter, large},
@@ -112,6 +113,7 @@ pub(super) fn start(player: &Player, item: u16, target: [f32; 2], count: i32, ra
     let from = |kind: u32, at: [f32; 2]| Emit { target, angle: dir, ..Emit::new(kind, at) };
     let mut send = |recipe: Arc<Recipe>, emit: Emit| out.0.push((Some(recipe), emit));
     match item {
+        helicopter::PLAIN | helicopter::ROYAL => helicopter::start(player, item, target, out),
         CORNED_BEEF => out.0.push((None, from(0x640, muzzle(player, target, 24.)))),
         // `index` runs through the six candies; the burst has the colour of the pair.
         CHOCOLATIER => {
@@ -178,6 +180,7 @@ pub(super) fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32,
     let stand = Stand::of(player);
     let from = |kind: u32, at: [f32; 2]| Emit { target, angle: stand.dir, ..Emit::new(kind, at) };
     match item {
+        helicopter::PLAIN | helicopter::ROYAL => helicopter::lasting(player, item, target),
         CORNED_BEEF => {
             let at = muzzle(player, target, 24.);
             let emit = Emit { angle: bearing(at, target), ..from(0x63d, at) };

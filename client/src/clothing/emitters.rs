@@ -1049,8 +1049,8 @@ static ROWS: &[Row] = &[
     row(CHEST, &[9344], 0x142, SidewaysOrAir, [-6., 0.]).target(0., 0.).side(0., 180.),
     row(CHEST, &[10748], 0x2cd, Sideways(0.), [-16., -14.]).facing(-1.).every(0.05, 0.3).counts(1, 3).without(STEALTHY).standing(),
     row(CHEST, &[11480], 0x424, Always, [0., -32.]).without(STEALTHY),
-    row(CHEST, &[11480], 0x425, Always, [0., -32.]).count(1).without(STEALTHY),
-    row(CHEST, &[11480], 0x425, Moving, [0., -32.]).to(0.).every(0.6, 1.).count(6).emissions(2).without(STEALTHY),
+    row(CHEST, &[11480], 0x425, Always, [0., -32.]).to(0.).every(0.6, 1.).count(6).emissions(2).without(STEALTHY),
+    row(CHEST, &[11480], 0x425, Moving, [0., -32.]).count(1).without(STEALTHY),
     row(CHEST, &[12630], 0x562, Punching, [0., -32.]).frames(9, 0).variant(1),
     row(CHEST, &[12630], 0x562, DoubleJump, [0., -32.]).frames(8, 0),
     row(CHEST, &[13428], 0x661, Always, [-10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<-45, 12>).without(STEALTHY),
@@ -1077,12 +1077,12 @@ static ROWS: &[Row] = &[
     row(CHEST, &[11714], 0x472, Stamp, [0., 0.]),
     row(CHEST, &[11470], 0x411, Always, [0., -8.]),
     row(CHEST, &[11470], 0x410, Moving, [0., -8.]),
-    row(CHEST, &[11048], 0x318, DoubleJump, [0., 0.]).fixed().target(20., -30.).to(15.),
-    row(CHEST, &[11048], 0x318, DoubleJump, [0., 0.]).fixed().target(-20., -30.).to(0.),
-    row(CHEST, &[11048], 0x317, DoubleJump, [-16., -8.]).fixed().to(0.),
-    row(CHEST, &[11048], 0x317, DoubleJump, [16., -8.]).fixed().to(0.),
-    row(CHEST, &[11048], 0x317, DoubleJump, [-16., -8.]).fixed().to(1.),
-    row(CHEST, &[11048], 0x317, DoubleJump, [16., -8.]).fixed().to(1.),
+    row(CHEST, &[11048], 0x318, Jump, [0., 0.]).fixed().target(20., -30.).to(15.),
+    row(CHEST, &[11048], 0x318, Jump, [0., 0.]).fixed().target(-20., -30.).to(0.),
+    row(CHEST, &[11048], 0x317, Jump, [-16., -8.]).fixed().to(0.),
+    row(CHEST, &[11048], 0x317, Jump, [16., -8.]).fixed().to(0.),
+    row(CHEST, &[11048], 0x317, Jump, [-16., -8.]).fixed().to(1.),
+    row(CHEST, &[11048], 0x317, Jump, [16., -8.]).fixed().to(1.),
     row(CHEST, &[13328], 0x641, Moving, [-8., -4.]),
     row(CHEST, &[12190, 12858], 0x4ef, Moving, [0., -16.]).variant(ITEM),
     row(CHEST, &[12190, 12858], 0x4f0, Moving, [0., -16.]).variant(ITEM),
@@ -1110,11 +1110,12 @@ static ROWS: &[Row] = &[
     row(CHEST, &[10576], 0x285, Punching, [0., 16.]),
     row(CHEST, &[13022, 13024], 0x5ed, Stamp, [0., -16.]).variant(ITEM),
     row(CHEST, &[13022, 13024], 0x5ee, Stamp, [0., -16.]).variant(ITEM),
-    row(CHEST, &[13022, 13024], 0x5ec, Punching, [0., -16.]).variant(ITEM),
+    // When the blade leaves the scarf.
+    row(CHEST, &[13022, 13024], 0x5ec, PunchStart, [0., -16.]).variant(ITEM),
     row(CHEST, &[13396, 13398], 0x64e, Always, [0., 0.]),
-    row(CHEST, &[13396, 13398], 0x64f, Stamp, [0., 0.]),
+    row(CHEST, &[13396, 13398], 0x64f, Jump, [0., 0.]),
     row(CHEST, &[13394], 0x643, Still, [0., -8.]),
-    row(CHEST, &[13394], 0x644, Moving, [-4., -12.]).jitter(-28., -20.),
+    row(CHEST, &[13394], 0x644, Moving, [-4., -12.]).stream(1, 0.04).jitter(-28., -20.),
     row(CHEST, &[9376], 0x7f, Always, [-2., -26.]).side(90., 270.).standing(),
     // ---- Hand, only what `AvatarRenderData::AddClothingParticles` itself starts ----
     // And `SoaringBeastRenderObject`, 5.43 1406f19c0.
@@ -1797,7 +1798,8 @@ impl Emitters {
             self.star.0 = self.star.0.map(|time| time + dt).filter(|time| !over(*time));
         }
         if self.star.0.is_some() {
-            let emit = body.emit(0x3d6, [2., body.lift - 4.]);
+            // The place takes that of the kind, 16 pixels up, away.
+            let emit = body.emit(0x3d6, [2., body.lift - 4. + 16.]);
             all.push(Ask { slot: Some(u32::from(STAR_AURA) * 16 + self.star.1), emit, recipe: None });
         }
     }

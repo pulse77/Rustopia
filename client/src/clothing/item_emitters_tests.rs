@@ -224,3 +224,13 @@ fn a_laser_runs_from_the_mouth_of_the_pet() {
         assert_eq!(ray.target, p.pose.interaction.as_ref().unwrap().target);
     }
 }
+
+#[test]
+fn greg_spits_every_quarter_of_a_second_of_punching() {
+    let mut p = wearing(&[(BACK, 9732)]);
+    let count = |p: &mut Player| (0..50).filter(|_| kinds(p).contains(&0x18f)).count();
+    assert_eq!(count(&mut p), 0);
+    punch(&mut p, 50., 0);
+    // Both passes of a frame count: once every seven of these updates.
+    assert_eq!(count(&mut p), 7);
+}

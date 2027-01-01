@@ -577,9 +577,9 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
                 curve(p, Field::Alpha, &[(0., 1.), (0.1, 0.85), (0.9, 0.4), (1., 0.)]);
                 (p.texture, p.cell, p.anim_frames) = (Some(sheet.clone()), [32.; 2], vec![cell]);
             }),
-            ..Recipe::new(0x6a2)
+            ..Recipe::new(0x6a0)
         };
-        out.emits.push((Arc::new(rises), Emit::new(0x6a2, struck.at)));
+        out.emits.push((Arc::new(rises), Emit::new(0x6a0, struck.at)));
     }
     let older = |kind, value| Spawn { kind, at: struck.at, add: Add { value, ..Add::default() } };
     if broken {

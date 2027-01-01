@@ -732,6 +732,7 @@ impl Player {
             self.sound(file);
         }
         self.emitters.jump();
+        self.clothing_punches.items.jump();
         let looks = self.looks();
         self.effects.jumped(&looks, self.motion(), self.feet(), self.size);
         if let Some((kind, at, add)) = crate::small_details::jumped(self) {

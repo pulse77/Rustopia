@@ -67,11 +67,19 @@ pub struct State {
     appears: f32,
     /// Seconds until the Golden Silk Scarf sheds again or a pizza steams.
     shed: f32,
+    /// A jump was accepted since the last update.
+    jumped: bool,
+    /// Seconds since Greg the Octopus spat, `m_BackItemPunchParticleEmitTimer`.
+    spat: f32,
     /// Seconds until the parasol crackles again.
     crackle: f32,
     rand: Rand,
 }
 impl State {
+    /// `OnJump`.
+    pub fn jump(&mut self) {
+        self.jumped = true;
+    }
     /// `OnRespawned`.
     pub fn respawned(&mut self) {
         self.appeared = None;
@@ -110,6 +118,8 @@ pub(super) fn update(player: &mut Player, seen: &Seen, dt: f32, held: &mut Held)
     }
     clothes(player, seen, &mut state, dt, held, &mut sent);
     hand(player, seen, &mut state, dt, held);
+    let jumped = std::mem::take(&mut state.jumped);
+    crate::clothing::helicopter::update(player, seen, jumped, &mut state.rand, held);
     // The Aurorasauruses raise dust on a raptor's legs, `AurasaurusRenderObject`.
     let looks = player.looks();
     if looks.iter().any(|id| matches!(id, 13824 | 13826))
@@ -182,6 +192,16 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
                 let angle = (target[1] - at[1]).atan2(target[0] - at[0]).to_degrees();
                 held.push((slot(5206, 1), Emit { target, angle, scale: sx, ..Emit::new(0x23, crate::clothing::emitters::slot_place(player)) }, None));
             }
+        }
+        // Greg, The Octopus spits at what is hit, 5.43 `GregTheOctopusRenderObject::Update`.
+        9732 if seen.punching && !fighter && player.state[0] & 0x10000 == 0 => {
+            if state.spat > 0.25 {
+                state.spat = 0.;
+                let at = [seen.base[0] - 4. * dir * sx, seen.base[1] - 16. * sy];
+                let target = seen.target.unwrap_or(at);
+                sent.push(Emit { target, frames: Some([3, 7]), ..Emit::new(0x18f, at) });
+            }
+            state.spat += dt * super::draws(player) as f32;
         }
         // Cloak of Hoveration, 5.43 `WeirdRenderObject`.
         6758 if moves => {
@@ -279,7 +299,7 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
             }
             state.shed -= dt;
             if id == 10634 && state.shed <= 0. {
-                state.shed = 0.1;
+                state.shed = 0.3;
                 for [x, y] in [[-6., -16.], [-20., 0.], [10., 0.]] {
                     let rand = &mut state.rand;
                     let at = [
@@ -555,7 +575,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
         // Soul Harvester's Scythe: shreds where it flies, 5.43 `EmitProjectileTrailParticle`.
         13828 => {
             if let Some(at) = crate::clothing::aimed::scythe(player) {
-                let mut recipe = steady(0x6a0, 3, 0.1);
+                let mut recipe = steady(0x6a2, 3, 0.1);
                 recipe.particle = Box::new(move |p, _, rand| {
                     p.life_time = 0.75;
                     p.initial_velocity = [0., rand.float(-2., 2.) * -rand.float(20., 30.)];
@@ -566,7 +586,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
                     p.world_pos[1] += rand.int(-16, 16) as f32 * sy;
                     one(p, "game/particles9.rttex", 32., [rand.int(11, 13), 20]);
                 });
-                put(0, Emit { scale: sx, ..Emit::new(0x6a0, at) }, Some(recipe));
+                put(0, Emit { scale: sx, ..Emit::new(0x6a2, at) }, Some(recipe));
             }
         }
         // Sparkling Sticks, 140085ba0 and 14007cd80.
