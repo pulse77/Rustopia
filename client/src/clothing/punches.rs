@@ -86,6 +86,8 @@ pub struct State {
     pub shots: clothing::shots::State,
     /// What the items of `clothing::rides` remember.
     pub rides: clothing::rides::State,
+    /// What the items of `clothing::worn_trails` remember.
+    pub trails: clothing::worn_trails::State,
     /// Where the ghosts of the Dark King's Crown are.
     pub ghosts: clothing::ghosts::State,
     /// When the Rose Rifle last fired.

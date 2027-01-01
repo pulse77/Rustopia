@@ -180,3 +180,16 @@ fn what_the_replicator_throws_is_what_lands() {
     let meals: Vec<i32> = (0..5).map(dish).collect();
     assert_eq!(meals, [4, 5, 6, 7, 4]);
 }
+
+#[test]
+fn a_shadow_soul_shoots_from_beyond_the_hand() {
+    let mut p = crate::avatar::tests::scene().2;
+    p.custom.other = 14028;
+    let target = [p.position[0] + 300., p.position[1]];
+    let out = begin(&mut p, 246, target, 1, &mut Rand::default()).0;
+    assert_eq!(out.iter().map(|o| o.1.kind).collect::<Vec<_>>(), [0x6ea, 0x6eb]);
+    let plain = out[0].1.at[0];
+    p.body.may_2019 |= 1 << 27;
+    let out = begin(&mut p, 246, target, 1, &mut Rand::default()).0;
+    assert!((out[0].1.at[0] - plain - 16.).abs() < 1.5, "{plain} {:?}", out[0].1.at);
+}

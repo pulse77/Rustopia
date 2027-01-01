@@ -564,6 +564,10 @@ impl State {
         self.plasma.style = style;
         self.plasma.fade = 0.;
     }
+    /// The style `set_plasma` was given.
+    pub fn plasma_style(&self) -> i32 {
+        self.plasma.style as i32
+    }
     /// `OnClothingModified` takes both hats off (5.43).
     pub fn clothing_changed(&mut self) {
         (self.mad_hat, self.bunny_hat, self.hats_on) = (0, 0, [false; 2]);

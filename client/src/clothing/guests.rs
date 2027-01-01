@@ -479,8 +479,44 @@ fn own_bursts(item: u16, side: f32) -> Vec<(EmitterFn, ParticleFn)> {
     }
 }
 
+/// What a changed Shadow Soul leaves behind (`TransformTrailParticleCallback`, 5.43).
+fn soul_trail(player: &mut Player) {
+    let side = if player.facing_left { -1. } else { 1. };
+    let falls = player.velocity[1];
+    let offset = match falls {
+        0. => [-16. * side, 0.],
+        up if up < 0. => [16. * side, 16.],
+        _ => [16. * side, -16.],
+    };
+    let mut recipe = Recipe::new(0);
+    recipe.emitter = Box::new(|vars, _| {
+        (vars.inf_life_time, vars.inf_particles) = (true, true);
+        (vars.particles_per_emission, vars.emission_interval) = (8, 0.1);
+    });
+    recipe.particle = Box::new(move |p, _, rand| {
+        p.life_time = 1.;
+        p.flip_x = side < 0.;
+        scale(p, &[(0., 1.), (1., 0.3)]);
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        p.initial_velocity = [-side * rand.float(20., 25.), 0.];
+        let [x, y] = p.world_pos;
+        p.world_pos = [x - rand.float(-2., 32.) * side, y + rand.float(-40., -8.)];
+        p.blending_mode = PREMULTIPLIED;
+        one(p, PARTICLES_11, 32., [rand.int(2, 5), 10]);
+    });
+    let at = Body::of(player).at(0., crate::avatar_render::body_lift(player));
+    player.v2.hold_recipe(SLOT + 2, &Arc::new(recipe), Emit { at, offset, ..own(player, 0) });
+}
+/// Whether the Shadow Soul has changed its wearer.
+pub(crate) fn soul_changed(player: &Player) -> bool {
+    player.custom.other == SHADOW_SOUL && player.body.may_2019 & 1 << 27 != 0
+}
+
 /// The aura and the wisps of a Shadow Soul that stands still, changed or not (5.43 1406efb50).
 pub fn aura(player: &mut Player) {
+    if soul_changed(player) {
+        soul_trail(player);
+    }
     if player.custom.other != SHADOW_SOUL || player.velocity != [0.; 2] {
         return;
     }
@@ -502,7 +538,7 @@ pub fn aura(player: &mut Player) {
             Box::new(move |p, _, rand| {
                 p.life_time = 1.5;
                 scale(p, &[(0., 1.), (0.7, 1.15), (1., 1.15)]);
-                alpha(p, &[(0., 0.), (0.4, 0.7), (0.7, 0.7), (1., 0.)]);
+                alpha(p, &[(0., 0.), (0.1, 0.7), (0.7, 0.7), (1., 0.)]);
                 p.flip_x = side < 0.;
                 soul(p, [rand.int(13, 15), 1]);
             }),

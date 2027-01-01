@@ -1069,7 +1069,7 @@ fn gatling(player: &Player, body: Body, target: [f32; 2]) -> ([f32; 2], [f32; 2]
 }
 
 /// `ZodiacCalendar::ParseZodiacDate` with today's date (UTC): 0 Aries to 11 Pisces.
-fn zodiac_today() -> i32 {
+pub(crate) fn zodiac_today() -> i32 {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());

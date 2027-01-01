@@ -36,6 +36,7 @@ const DOOMSTAFF: u16 = 9410;
 const DOOMSTAFF_SHEET: &str = "game/player_longhanditem2.rttex";
 const VANISHING_SHOES: u16 = 7762;
 const ROBOTIC_WINGS: u16 = 7582;
+const TURKS_WINGS: u16 = 12842;
 const DRAGON_KNIGHT_WINGS: u16 = 7734;
 /// Movement flag of a jump in mid-air, see `swimming::air_jump_flags`.
 const DOUBLE_JUMP: u32 = 0x400_0000;
@@ -311,6 +312,20 @@ fn killed(player: &mut Player) {
             player.v2.emit(Emit::new(kind, middle));
         }
         player.sound("audio/gauntlet_death.wav");
+    }
+    // `OnKillShoesRenderObject::OnKilled` and `TurksWingsRenderObject::OnKilled`, 5.43.
+    if player.looks()[SHOES] == VANISHING_SHOES && player.state[0] & 1 << 16 == 0 && player.state[1] & 1 << 10 == 0 {
+        let [x, y] = exact_middle(player);
+        let at = [x, y + player.size[1] * 0.5 + crate::avatar_render::body_lift(player)];
+        for kind in [0xc6, 0xc7] {
+            player.v2.emit(Emit { sound: true, ..Emit::new(kind, at) });
+        }
+        player.sound("audio/realitytear.wav");
+    }
+    if player.looks()[BACK] == TURKS_WINGS {
+        let [x, y] = exact_middle(player);
+        player.v2.emit(Emit { target: [x, y - 8.], ..Emit::new(0x24d, [x, y]) });
+        player.v2.emit(Emit::new(0x5b1, [x, y - 8.]));
     }
 }
 

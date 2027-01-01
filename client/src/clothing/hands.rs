@@ -361,6 +361,7 @@ pub fn layers(
     if list_name == "HandOverFrontArm" {
         out.extend(own_pictures::flash(player, fig));
         super::rides::light(player, &mut out, fig);
+        super::worn_trails::light(player, &mut out, fig);
     }
     if matches!(player.looks()[5], 11542 | 12860) {
         out.iter_mut().for_each(|yoyo| yoyo.cell[0] += u32::from(weapons::yoyo(player)));

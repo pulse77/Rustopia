@@ -17,7 +17,7 @@ use crate::{
     avatar::Player,
     clothing::{
         effects::{Effects, Figure, Motion, Sprite},
-        galaxy_aura, orbits, own_pictures, soulbinder, timed,
+        galaxy_aura, orbits, own_pictures, soulbinder, timed, worn_trails,
     },
 };
 
@@ -336,6 +336,7 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
                 _ => fig.ms,
             };
             orbits::draw(id, list == AURA, Figure { ms, ..fig }, &mut out);
+            worn_trails::draw(id, list == AURA, player, fig, &mut out);
             if id == soulbinder::ITEM {
                 soulbinder::draw(player, list == AURA, motion, fig, &mut out);
             }
@@ -352,6 +353,7 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
         timed::draw(id, STEPS[list as usize], player, motion, fig, &mut out);
         own_pictures::draw(id, STEPS[list as usize], player, motion, fig, &mut out);
         super::ghosts::shine(id, player, &mut out, fig);
+        worn_trails::crown_glow(id, player, &mut out, fig);
     }
     out
 }
@@ -432,6 +434,7 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
     }
     all.extend(timed::sheets(id));
     all.extend(own_pictures::sheets(id));
+    all.extend(worn_trails::sheets(id));
     all.sort_unstable();
     all.dedup();
     all
@@ -1407,8 +1410,7 @@ static TABLE: &[Row] = &[
     (13422, CHEST_BACK, 31, &[p(66, 32, 0, &[(28, 1, 1)], 0., 0.).flags(2), p(62, 32, 0, &[(24, 22, 1)], 26., -10.).flags(7)]),
     (13422, CHEST, 31, &[p(66, 32, 0, &[(28, 1, 1)], 0., 0.).flags(2)]),
     (13422, IN_FRONT, 31, &[p(62, 32, 0, &[(24, 22, 1)], -24., -10.).flags(6)]),
-    (13424, HAT, 3, &[p(66, 32, 0, &[(29, 1, 1)], 0., -16.).flags(2)]),
-    (13424, HAT, 28, &[p(66, 32, 0, &[(29, 1, 1)], 0., -16.).flags(2), p(66, 32, 0, &[(30, 1, 1)], 0., -16.).flags(2)]),
+    (13424, HAT, 31, &[p(66, 32, 0, &[(29, 1, 1)], 0., -16.).flags(2), p(66, 32, 0, &[(30, 1, 1)], 0., -16.).flags(2)]),
     (13432, BACKPACK, 1, &[p(67, 64, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1), (4, 0, 1), (5, 0, 1)], 0., 0.).flags(2)]),
     (13432, BACKPACK, 6, &[p(67, 64, 200, &[(6, 0, 1), (7, 0, 1), (8, 0, 1), (9, 0, 1), (10, 0, 1), (11, 0, 1), (12, 0, 1), (13, 0, 1)], 0., 0.).flags(2)]),
     (13432, BACKPACK, 8, &[p(67, 64, 200, &[(14, 0, 1), (15, 0, 1)], 0., 0.).flags(2)]),

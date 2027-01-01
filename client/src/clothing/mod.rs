@@ -47,6 +47,7 @@ pub mod punch_types;
 pub mod punches;
 pub mod render;
 pub mod rides;
+pub mod worn_trails;
 /// How items with a class of their own hold the wearer's arms and feet.
 pub mod soulbinder;
 pub mod stances;

@@ -189,6 +189,7 @@ pub fn update(player: &mut Player, dt: f32) {
     clam(player, &seen, &mut state, dt, &mut held);
     crate::clothing::ghosts::update(player, &seen, dt, &mut held);
     sent.extend(crate::clothing::rides::update(player, &seen, dt, &mut held));
+    sent.extend(crate::clothing::worn_trails::update(player, &seen, dt, &mut held));
     pendant(player, &seen, &mut state, dt);
     for (slot, emit, recipe) in held {
         match recipe {

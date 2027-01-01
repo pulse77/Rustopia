@@ -977,11 +977,11 @@ static ROWS: &[Row] = &[
     row(SHIRT, &[12834], 0x598, Always, [0., 6.]).variant(0),
     row(SHIRT, &[12834], 0x594, Still, [0., -32.]).variant(0).count(1).every(3., 3.).endless(),
     row(SHIRT, &[12834], 0x596, Moving, [0., 0.]).variant(0),
-    row(SHIRT, &[12834], 0x5b9, Jump, [0., -32.]).variant(0),
+    row(SHIRT, &[12834], 0x595, Jump, [0., -32.]).variant(0),
     row(SHIRT, &[12836], 0x598, Always, [0., 6.]).variant(1),
     row(SHIRT, &[12836], 0x594, Still, [0., -32.]).variant(1).count(1).every(3., 3.).endless(),
     row(SHIRT, &[12836], 0x596, Moving, [0., 0.]).variant(1),
-    row(SHIRT, &[12836], 0x5b9, Jump, [0., -32.]).variant(1),
+    row(SHIRT, &[12836], 0x595, Jump, [0., -32.]).variant(1),
     row(SHIRT, &[10276], 0x21e, Moving, [0., -9.]).side(180., 0.).trail(0., -0.3).with(HAT, 10274).also(HAND, 10278),
     // ---- Chest ----
     row(CHEST, &[9344], 0x142, SidewaysOrAir, [-6., 0.]).target(0., 0.).side(0., 180.),

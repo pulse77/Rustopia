@@ -83,6 +83,31 @@ const THROWN: &[Thrown] = &[
     thrown(&[13896], 0x6a9, 1 << 23, [16., 0.]),
 ];
 
+/// `MuzzleParticleCallback` and `ProjectileParticleCallback` of the Shadow Soul, 5.43.
+fn soul_shot(kind: u32) -> Arc<Recipe> {
+    let mut recipe = Recipe::new(kind);
+    if kind == 0x6ea {
+        recipe.emitter = Box::new(|vars, _| {
+            (vars.life_time, vars.emission_interval, vars.inf_particles) = (0.25, 0.25, true);
+            (vars.particles_to_emit, vars.check_particle_num_to_emit) = (1, true);
+        });
+    }
+    recipe.particle = Box::new(move |p, birth, _| {
+        p.life_time = 0.25;
+        if kind == 0x6ea {
+            p.vel_relative_to_emitter = true;
+            (p.interpolate_scale, p.interpolate_alpha) = (true, true);
+            (p.final_scale, p.initial_alpha, p.final_alpha) = (p.initial_scale.map(|v| v * 1.5), 1., 0.);
+            crate::clothing::emitter_callbacks::one(p, P11, 32., [0, 10]);
+        } else {
+            p.initial_velocity = [0, 1].map(|i| (p.target_pos[i] - birth.emitter[i]) * 4.);
+            p.rotate_with_velocity = true;
+            crate::clothing::emitter_callbacks::one(p, P11, 32., [4, 9]);
+        }
+    });
+    Arc::new(recipe)
+}
+
 /// What a punch sends out, in order. A recipe is there when the class shapes the particles.
 #[derive(Debug, Default)]
 pub struct Sent(pub Vec<(Option<Arc<Recipe>>, Emit)>);
@@ -130,6 +155,18 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
         return out;
     }
     match item {
+        // Shadow Soul, 5.43 `GetFireSpot`: beyond the hand, farther for the changed one.
+        14028 => {
+            let changed = crate::clothing::guests::soul_changed(player);
+            let [x, y] = if changed { [56., -6. * body.dir] } else { [40., 0.] };
+            let line = bearing(body.on_seat(player).hand(player.pose.angles[1], 0., 0.), target);
+            let (sin, cos) = line.to_radians().sin_cos();
+            let centre = middle([0., body.lift]);
+            let from = [centre[0] + x * cos - y * sin, centre[1] + x * sin + y * cos];
+            for (kind, angle) in [(0x6ea, line), (0x6eb, 0.)] {
+                out.0.push((Some(soul_shot(kind)), Emit { target, angle, scale: sx, ..Emit::new(kind, from) }));
+            }
+        }
         // Bayek 1409ca520: only the transformed avatar.
         12650 if player.body.may_2019 & 1 << 23 != 0 => {
             for kind in [0x572, 0x573] {
