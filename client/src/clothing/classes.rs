@@ -186,6 +186,23 @@ const ADDITIVE: u8 = 64;
 /// Left out of the wearer's shadow.
 const NO_SHADOW: u8 = 128;
 
+/// These ignore the tint they are given, so the pass that draws their wearer's shadow paints them a
+/// second time in full colour. With `true` they ignore the place as well, so the copy lies exactly
+/// under the picture, which makes the see-through ones stronger. Found by running every class with
+/// the arguments of that pass.
+const SHINES_IN_SHADOW: &[(u16, u8, bool)] = &[
+    (9210, AURA, true),
+    (9210, IN_FRONT, true),
+    (9730, BEHIND, true),
+    (11008, AURA, true),
+    (11750, BEHIND, false),
+    (11750, IN_FRONT, false),
+    (11752, BEHIND, false),
+    (11752, IN_FRONT, false),
+    (11766, BACKPACK, false),
+    (11988, BEHIND, false),
+];
+
 /// One picture. `at` is measured from the middle of the wearer's feet.
 #[derive(Clone, Copy)]
 struct Piece {
@@ -495,6 +512,15 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
         let poses = elsewhere(id, list, situation, usual);
         let pose = poses.into_iter().find(|pose| mine().any(|row| row.2 & pose != 0)).unwrap_or(0);
         let start = out.len();
+        let shines = SHINES_IN_SHADOW.iter().find(|one| fig.shadow && (one.0, one.1) == (id, list));
+        let fig = match shines {
+            Some(&(_, _, still)) => {
+                // The shadow's own place is four pixels to the left and below.
+                let back = if still { 4. } else { 0. };
+                Figure { center: fig.center + back, bottom: fig.bottom - back, tint: [255; 4], ..fig }
+            }
+            None => fig,
+        };
         for row in mine().filter(|row| row.2 & pose != 0) {
             for piece in row.3 {
                 piece.draw(fig, motion.left, fx.wing_frame(), &mut out);
@@ -852,7 +878,7 @@ static SITUATIONS: &[(u16, u8, u32, u16)] = &[
     (9730, BEHIND, SIT, NOTHING),
     (9736, HAT, BUILD | DANCE | DANCES | DEAD | EMOTE | FURIOUS | SLEEP, WALK),
     (9760, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
-    (10054, BACKPACK, BUILD | DANCE | DANCES | DEAD | EMOTE | FURIOUS | SLEEP, WALK),
+    (10054, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE | DANCE | DANCES | DEAD | EMOTE | FURIOUS | SLEEP, WALK),
     (10166, HAT, SLEEP, S1),
     (10168, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
     (10170, BACKPACK, HANG, IDLE),
@@ -880,7 +906,6 @@ static SITUATIONS: &[(u16, u8, u32, u16)] = &[
     (11134, IN_FRONT, SIT | SLEEP, NOTHING),
     (11140, BEHIND, SIT, NOTHING),
     (11166, BEHIND, HANG, IDLE),
-    (11242, HAT, HANG, IDLE),
     (11300, BACKPACK, HANG, IDLE),
     (11300, IN_FRONT, HANG, IDLE),
     (11318, CHEST_BACK, HANG, IDLE),
@@ -995,7 +1020,7 @@ static TABLE: &[Row] = &[
     (5322, HAT, 72, &[p(1, 32, 0, &[(1, 2, 1)], 0., -16.).flags(2)]),
     (6298, SHOES, 29, &[p(2, 32, 180, &[(0, 6, 7), (1, 6, 7)], -16., 4.).flags(6), p(2, 32, 180, &[(0, 7, 7), (1, 7, 7)], 16., 4.).flags(6)]),
     (6298, SHOES, 34, &[p(2, 32, 180, &[(0, 6, 3), (1, 6, 3)], -16., 4.).flags(6), p(2, 32, 180, &[(0, 7, 3), (1, 7, 3)], 16., 4.).flags(6)]),
-    (6298, PANTS, 31, &[p(2, 32, 180, &[(2, 6, 1), (3, 6, 1), (2, 7, 1), (3, 6, 1)], 0., 4.)]),
+    (6298, IN_FRONT, 31, &[p(2, 32, 180, &[(2, 6, 1), (3, 6, 1), (2, 7, 1), (3, 6, 1)], 0., 4.).flags(2)]),
     (6300, HAT, 31, &[p(4, 32, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1)], 0., -16.).flags(2)]),
     (6300, HAT, 1024, &[p(4, 32, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1), (4, 0, 1), (5, 0, 1), (6, 0, 1), (7, 0, 1)], 0., -16.).flags(2)]),
     (6338, SHOES, 1, &[p(5, 32, 0, &[(0, 0, 1)], -16., 0.).flags(6), p(5, 32, 0, &[(0, 1, 1)], 16., 0.).flags(6)]),
@@ -1296,10 +1321,6 @@ static TABLE: &[Row] = &[
     (11166, CHEST, 31, &[p(47, 32, 0, &[(17, 5, 1)], 0., 0.).flags(2)]),
     (11232, CHEST_BACK, 31, &[p(47, 32, 0, &[(13, 4, 1)], 0., 0.).flags(2)]),
     (11232, CHEST, 31, &[p(47, 32, 0, &[(13, 4, 1)], 0., 0.).flags(2)]),
-    (11242, HAT, 1, &[p(47, 32, 0, &[(15, 7, 1)], 0., -12.).flags(2)]),
-    (11242, HAT, 34, &[p(47, 32, 0, &[(17, 7, 1)], 0., -12.).flags(2)]),
-    (11242, HAT, 4, &[p(47, 32, 0, &[(15, 7, 1)], 0., -12.).flags(2)]),
-    (11242, HAT, 216, &[p(47, 32, 0, &[(17, 7, 1)], 0., -12.).flags(2)]),
     (11250, HAT, 27, &[p(47, 32, 0, &[(7, 4, 1)], 0., -16.).flags(2), p(47, 32, 0, &[(8, 4, 1)], 0., -16.).alpha(0).flags(2).moves(&[(4, 159)])]),
     (11250, HAT, 4, &[p(47, 32, 50, &[(7, 4, 1), (0, 0, 3)], 0., -16.).flags(2)]),
     (11288, BACKPACK, 5, &[p(53, 64, 0, &[(7, 5, 1)], 24., 15.).flags(6)]),
@@ -1786,10 +1807,10 @@ static TABLE: &[Row] = &[
     (13716, AURA, 24, &[p(67, 64, 50, &[(0, 13, 1), (1, 13, 1), (2, 13, 1), (3, 13, 1), (4, 13, 1), (5, 13, 1), (6, 13, 1), (7, 13, 1)], 0., 14.).flags(2)]),
     (13716, AURA, 1024, &[p(67, 64, 50, &[(0, 14, 1), (1, 14, 1), (2, 14, 1), (3, 14, 1), (4, 14, 1), (5, 14, 1), (6, 14, 1), (7, 14, 1)], 0., 14.).flags(2)]),
     (13718, HAT, 31, &[p(66, 32, 0, &[(20, 4, 1)], 0., -16.).flags(2)]),
-    (13718, AURA, 3, &[p(67, 64, 100, &[(0, 12, 1), (1, 12, 1), (2, 12, 1), (3, 12, 1), (4, 12, 1), (5, 12, 1), (6, 12, 1), (7, 12, 1)], 0., 14.).flags(2)]),
-    (13718, AURA, 4, &[p(67, 64, 50, &[(0, 14, 1), (1, 14, 1), (2, 14, 1), (3, 14, 1), (4, 14, 1), (5, 14, 1), (6, 14, 1), (7, 14, 1)], 0., -18.).scale(1., 0.).flags(34)]),
-    (13718, AURA, 24, &[p(67, 64, 50, &[(0, 13, 1), (1, 13, 1), (2, 13, 1), (3, 13, 1), (4, 13, 1), (5, 13, 1), (6, 13, 1), (7, 13, 1)], 0., 14.).flags(2)]),
-    (13718, AURA, 1024, &[p(67, 64, 50, &[(0, 14, 1), (1, 14, 1), (2, 14, 1), (3, 14, 1), (4, 14, 1), (5, 14, 1), (6, 14, 1), (7, 14, 1)], 0., 14.).flags(2)]),
+    (13718, AURA, 3, &[p(67, 64, 100, &[(8, 12, 1), (9, 12, 1), (10, 12, 1), (11, 12, 1), (12, 12, 1), (13, 12, 1), (14, 12, 1), (15, 12, 1)], 0., 14.).flags(2)]),
+    (13718, AURA, 4, &[p(67, 64, 50, &[(8, 14, 1), (9, 14, 1), (10, 14, 1), (11, 14, 1), (12, 14, 1), (13, 14, 1), (14, 14, 1), (15, 14, 1)], 0., -18.).scale(1., 0.).flags(34)]),
+    (13718, AURA, 24, &[p(67, 64, 50, &[(8, 13, 1), (9, 13, 1), (10, 13, 1), (11, 13, 1), (12, 13, 1), (13, 13, 1), (14, 13, 1), (15, 13, 1)], 0., 14.).flags(2)]),
+    (13718, AURA, 1024, &[p(67, 64, 50, &[(8, 14, 1), (9, 14, 1), (10, 14, 1), (11, 14, 1), (12, 14, 1), (13, 14, 1), (14, 14, 1), (15, 14, 1)], 0., 14.).flags(2)]),
     (13824, SHOES, 31, &[p(56, 32, 0, &[(5, 13, 1)], 0., 0.).flags(2)]),
     (13824, PANTS, 1, &[p(69, 64, 200, &[(0, 1, 1), (1, 1, 1), (2, 1, 1), (3, 1, 1), (4, 1, 1), (5, 1, 1), (6, 1, 1), (7, 1, 1)], 32., 24.).flags(6), p(69, 64, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1), (4, 0, 1), (5, 0, 1), (6, 0, 1), (7, 0, 1)], -32., 24.).flags(6), p(56, 32, 0, &[(5, 12, 1)], 0., 0.).flags(2)]),
     (13824, PANTS, 2, &[p(69, 64, 200, &[(8, 1, 1), (9, 1, 1), (10, 1, 1), (11, 1, 1), (12, 1, 1), (13, 1, 1)], 32., 24.).flags(6), p(69, 64, 200, &[(8, 0, 1), (9, 0, 1), (10, 0, 1), (11, 0, 1), (12, 0, 1), (13, 0, 1)], -32., 24.).flags(6), p(56, 32, 0, &[(5, 12, 1)], 0., 0.).flags(2)]),

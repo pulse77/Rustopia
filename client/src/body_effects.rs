@@ -323,13 +323,17 @@ pub fn fighter_layers<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure) ->
         .collect()
 }
 
-/// The flapping wings of one shoe; `second` is the foot drawn last. Draw each right after its
-/// own foot. Items with visual effect 31 have them, and shoes 8812.
-pub fn shoe_wings<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, second: bool) -> Option<Sprite<'a>> {
-    let id = player.looks()[SHOES];
+/// The flapping wings of a mount, `fig.bottom` being its rider's feet. Birds with visual effect 31
+/// have them, and 8812. They are drawn over the rider's arms; those of the animals that draw a
+/// carriage come right after each animal, the `second` one a step ahead.
+pub fn shoe_wings<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, id: u16, second: bool) -> Option<Sprite<'a>> {
     let item = db.records.get(id as usize).filter(|_| id != 0)?;
     let ghost = player.state[0] & 1 << 16 != 0;
     if item.visual_effect != 31 && id != 8812 || player.invisible || fighter(player) || ghost && id != 0xc02 {
+        return None;
+    }
+    // Raptor Legs leave room for only these.
+    if player.looks()[2] == 3464 && !matches!(player.looks()[SHOES], 5582 | 7144 | 7762 | 9056) {
         return None;
     }
     let other = u64::from(second);
@@ -341,6 +345,12 @@ pub fn shoe_wings<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, second
                 _ => (1, 0),
             }
         }
+        // `OnKillShoesRenderObject`: its wings begin a column further on.
+        7762 => match fig.ms / 200 + other & 3 {
+            0 => (1, 0),
+            2 => (1, 1),
+            _ => (2, 0),
+        },
         _ => (0, (fig.ms / 70 & 1 ^ other) as u32),
     };
     if id == 9056 {

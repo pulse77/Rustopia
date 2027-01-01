@@ -314,7 +314,7 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
     let feet = body.at(0., 0.);
     state.cold = (state.cold - dt).max(0.);
     // `PhoenixFeetRenderObject`, 5.43 140768690 and its `Update` 1407a7dc0.
-    if looks[SHOES] == PHOENIX_FEET && !player.dead {
+    if looks[SHOES] == PHOENIX_FEET {
         let [x, speed] = state.sway.unwrap_or([12., -20.]);
         let next = x + speed * dt;
         let mut sway = if next.abs() > 12. { [next.clamp(-12., 12.), -speed] } else { [next, speed] };
@@ -359,7 +359,7 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
     // and once more for the jump in the air.
     if looks[BACK] == 10170 && !player.grounded && vy != 0. {
         let n = usize::from(player.jumps() > 1);
-        if !player.dead && player.pose.state != AnimationState::Swim && !state.splashed[n] {
+        if !player.dead && !state.splashed[n] {
             state.splashed[n] = true;
             for x in [20., -20.] {
                 let target = [feet[0] + x * sx, feet[1] - 30. * sy];
@@ -399,6 +399,8 @@ pub(super) struct Seen {
     pub target: Option<[f32; 2]>,
     /// Dead, in bed or in a star fighter.
     pub away: bool,
+    /// In bed or in a star fighter: many classes go on for the dead.
+    pub covered: bool,
     /// The seat's place, for what follows the wearer there.
     pub base: [f32; 2],
 }
@@ -406,14 +408,14 @@ impl Seen {
     pub fn of(player: &Player) -> Self {
         let body = Body::of(player);
         let target = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target);
+        let covered = crate::furniture::sleeping_on_bed(player) || crate::body_effects::fighter(player);
         Self {
             body,
             scale: crate::clothing::area_items::scale(player),
             punching: target.is_some(),
             target,
-            away: player.dead
-                || crate::furniture::sleeping_on_bed(player)
-                || crate::body_effects::fighter(player),
+            away: player.dead || covered,
+            covered,
             base: crate::furniture::chair_position(player).unwrap_or_else(|| body.at(0., 0.)),
         }
     }
@@ -454,7 +456,7 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         // `DiamondDogRenderObject`.
         10454 => held.extend(pet.map(|pet| (slot(id, 0), Emit::new(600, pet.centre()), None))),
         // `LoveChargedHandsRenderObject`: hearts and sparkles around both hands.
-        10652 if !seen.away && (!unseen || player.extra.seat.sitting) => {
+        10652 if !seen.covered && (!unseen || player.extra.seat.sitting) => {
             let seat = crate::furniture::chair_position(player);
             let root = seat.unwrap_or(middle);
             let hands = [(8., -14., arms[0]), (-7., -12., arms[1])].map(|(x, y, arm)| {
@@ -484,7 +486,7 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
             held.push((slot(id, 0), emit, Some(recipe)));
         }
         // `SkullOfBurningHorrorsRenderObject`: flames behind the skull and sparkles on it.
-        11316 if !seen.away && !unseen && player.extra.seat.item != 0x644 => {
+        11316 if !seen.covered && !unseen && player.extra.seat.item != 0x644 => {
             let spot = |ahead: f32| {
                 let (sin, cos) = (360. - arms[1].abs()).to_radians().sin_cos();
                 [(cos * ahead * dir + sin * 8. - 8.) * sx, (cos * 8. - 16. - sin * ahead) * sy]
@@ -516,7 +518,7 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         }
         // `GauntletElementsRenderObject`: a glow at the shoulder of the front arm.
         // Tiers IV and V leave it out (5.63 `140488810`).
-        GAUNTLET if !player.dead => {
+        GAUNTLET => {
             let emit = Emit { tint: state.tint, angle: 0., ..Emit::new(0x60, body.at(-7. * sx, -14. * sy)) };
             held.push((slot(id, 0), emit, None));
         }
@@ -570,7 +572,7 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         }
     }
     // `SorcererTunicOfMysteryLogics::AddClothingParticles`: 5.43 1406f1e00.
-    if looks[SHIRT] == TUNIC && !player.dead {
+    if looks[SHIRT] == TUNIC {
         for (n, kind) in [0x56, 0x57].into_iter().enumerate() {
             if kind == 0x56 || seen.punching {
                 held.push((slot(TUNIC, n as u32), Emit { tint: state.tint, angle: 0., ..Emit::new(kind, middle) }, None));
@@ -579,7 +581,7 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
     }
     match looks[CHEST] {
         // `FloatingHBookRenderObject`: under the book that hovers beside the wearer.
-        8954 if !seen.away && !matches!(looks[FACE], 4260 | 4288) => {
+        8954 if !seen.covered && !matches!(looks[FACE], 4260 | 4288) => {
             let pulse = |period: f64| ((state.clock % period / period) * std::f64::consts::TAU).sin() as f32;
             let at = [
                 seen.base[0] - (-20. * dir + 2. * pulse(2800.)) * sx,
@@ -643,7 +645,7 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         _ => {}
     }
     // `MexicanPointyBootsRenderObject`, 5.43 `AddClothingParticles`: beans hop beside the wearer.
-    if looks[SHOES] == 9612 && ground && vx == 0. && !player.dead {
+    if looks[SHOES] == 9612 && ground && vx == 0. {
         let angle = if player.facing_left { 180. } else { 10. };
         held.push((slot(9612, 0), Emit { angle, ..Emit::new(0x15b, crate::clothing::emitters::slot_place(player)) }, None));
     }

@@ -109,6 +109,9 @@ enum X {
 }
 use {Every::*, Turn::*, When::*, X::*};
 
+/// The item whose seed colours the foam behind Neptune's Chariot.
+const FOAM_SEED: i32 = 0x1390;
+
 struct Rule {
     slot: usize,
     items: &'static [u16],
@@ -348,7 +351,7 @@ impl Gear {
             Between(a, b) => self.rand.float(a, b),
             Behind => behind(w),
         };
-        self.put(rule.kind, [w.feet[0] + x, w.feet[1] + y], angle, rule.value, rule.value2, 0);
+        self.put(rule.kind, [w.feet[0] + x, w.feet[1] + y], angle, rule.value, rule.value2, if rule.kind == 0xe8 { FOAM_SEED } else { 0 });
     }
 
     fn each_frame(&mut self, w: &Wearer) {
@@ -561,8 +564,8 @@ fn holds(when: When, m: Motion) -> bool {
 }
 
 /// Kinds `Sparks` moves and draws.
-pub const KINDS: [i32; 27] = [
-    6, 0x20, 0x3a, 0x50, 0x62, 0x71, 0x74, 0x7e, 0x82, 0x98, 0xdf, 0xe7, 0xe8, 0xe9, 0xec, 0x100, 0x101, 0x102, 0x110,
+pub const KINDS: [i32; 25] = [
+    6, 0x20, 0x3a, 0x50, 0x62, 0x71, 0x74, 0x7e, 0x82, 0x98, 0xdf, 0xe7, 0xec, 0x100, 0x101, 0x102, 0x110,
     0x112, 0x11a, 0x125, 0x126, 0x127, 0x128, 0x14c, 0x174,
 ];
 const MAX_SPARKS: usize = 512;
@@ -598,22 +601,20 @@ impl Sparks {
         if !KINDS.contains(&s.kind) || ![s.at[0], s.at[1], angle, value, value2].iter().all(|v| v.is_finite()) {
             return false;
         }
-        // Splashes. Mud and juice come from one call in four.
-        let (drop, count, reach) = match s.kind {
-            0xe8 => (0xe9, 5, 8.),
-            0x126 => (0x125, 1, 8.),
-            0x128 => (0x127, 1, 8.),
-            0x174 => (0x125, 1, 1.),
-            _ => (s.kind, 0, 0.),
-        };
-        if count == 0 {
-            self.add(s);
-        } else if count > 1 || self.rand.int(0, 4) == 0 {
-            for _ in 0..count {
-                let at = [s.at[0] + self.rand.float(-reach, reach), s.at[1] + self.rand.float(-reach, reach)];
-                let angle = (angle + self.rand.float(-80., 80.)).rem_euclid(360.);
-                self.add(Spawn { kind: drop, at, add: Add { angle, ..Add::default() } });
+        // Splashes of mud and juice come from one call in four.
+        let (drop, reach) = match s.kind {
+            0x126 => (0x125, 8.),
+            0x128 => (0x127, 8.),
+            0x174 => (0x125, 1.),
+            _ => {
+                self.add(s);
+                return true;
             }
+        };
+        if self.rand.int(0, 4) == 0 {
+            let at = [s.at[0] + self.rand.float(-reach, reach), s.at[1] + self.rand.float(-reach, reach)];
+            let angle = (angle + self.rand.float(-80., 80.)).rem_euclid(360.);
+            self.add(Spawn { kind: drop, at, add: Add { angle, ..Add::default() } });
         }
         true
     }

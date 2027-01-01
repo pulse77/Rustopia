@@ -19,6 +19,7 @@ const JET_SKI: u16 = 7518;
 const GOLDEN_JET_SKI: u16 = 7530;
 const SLEDDING_PENGUIN: u16 = 10404;
 const GO_ANYWHERE: u16 = 9648;
+const NEPTUNES_CHARIOT: u16 = 11012;
 const REBEL: u16 = 9136;
 const IMPERIAL: u16 = 9138;
 /// Slots of `particle_v2::Key` beside those of `emitters`.
@@ -111,6 +112,9 @@ pub fn update(
         put(MUD, wake, behind);
     }
     if landed && w.worn[SHOES] == GO_ANYWHERE && !m.wet && !m.ghost && !player.extra.seat.sitting {
+        put(SPLASH, [x, y - 8.], 0.);
+    }
+    if landed && w.worn[SHOES] == NEPTUNES_CHARIOT && !m.ghost && w.worn[1] != super::shots::STEALTH_DEVICE {
         put(SPLASH, [x, y - 8.], 0.);
     }
     let emit = |kind: u32| Emit { net_id: w.net_id, facing_left: m.left, ..Emit::new(kind, w.feet) };

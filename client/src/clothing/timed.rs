@@ -658,6 +658,19 @@ impl Pen<'_> {
         self.out.last_mut()
     }
 
+    /// `SteampunkClockRenderObject::RenderAura`.
+    fn clock(&mut self, clock: &Clock) {
+        let ms = self.fig.ms;
+        self.round(GEAR, 64, [3, 2], -24., 1., clock.angle, 1.);
+        self.round(GEAR, 64, [frame(ms, 1000, 4), 3], -24., 1., 0., 1.);
+        self.round(PARTICLES7, 32, [8, 4], -24., 1., clock.angle, 1.);
+        self.glows(ms);
+        for size in [clock.jump, clock.fall].into_iter().flatten() {
+            let before = self.out.len();
+            self.round(GEAR, 64, [3, 2], -24., size, clock.angle, size * 40. / 255.);
+            self.out[before..].iter_mut().for_each(|one| one.additive = true);
+        }
+    }
     /// A picture that looks the same on both sides, turned around its middle.
     /// `DrawGlow` 1406fc010: another light at another angle each time.
     fn glows(&mut self, ms: u64) {
@@ -721,6 +734,22 @@ impl Pen<'_> {
     }
 }
 
+/// The clock keeps its size and its colours whatever becomes of its wearer.
+fn clock_stays(player: &Player) -> bool {
+    let sizes = crate::clothing::area_items::scale(player);
+    player.looks()[5] == STEAMPUNK_CLOCK && (player.dead || player.styles.scale() != 1. || sizes != [1.; 2])
+}
+/// The clock of somebody who died, grows back or has another size, for behind everything else.
+pub fn clock_alone(player: &Player, fig: Figure) -> Vec<Sprite<'static>> {
+    let mut out = Vec::new();
+    let ghost = player.state[0] & 1 << 16 != 0;
+    let unseen = ghost || player.looks()[1] == crate::clothing::shots::STEALTH_DEVICE || crate::furniture::sleeping_on_bed(player);
+    if !fig.shadow && !unseen && clock_stays(player) {
+        Pen { fig: Figure { tint: [255; 4], ..fig }, left: false, out: &mut out }.clock(&player.clothing_punches.timed.clock);
+    }
+    out
+}
+
 /// What item `id` draws during `list`, after what `classes::TABLE` has for it. `RenderAura` is a
 /// step of its own here.
 pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &mut Vec<Sprite<'static>>) {
@@ -750,18 +779,7 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
             }
             pen.put(COSMETICS1, 32, [4, 29], [0., -16.], 1.);
         }
-        (STEAMPUNK_CLOCK, "RenderAura") if !fig.shadow => {
-            let clock = &state.clock;
-            pen.round(GEAR, 64, [3, 2], -24., 1., clock.angle, 1.);
-            pen.round(GEAR, 64, [frame(ms, 1000, 4), 3], -24., 1., 0., 1.);
-            pen.round(PARTICLES7, 32, [8, 4], -24., 1., clock.angle, 1.);
-            pen.glows(ms);
-            for size in [clock.jump, clock.fall].into_iter().flatten() {
-                let before = pen.out.len();
-                pen.round(GEAR, 64, [3, 2], -24., size, clock.angle, size * 40. / 255.);
-                pen.out[before..].iter_mut().for_each(|one| one.additive = true);
-            }
-        }
+        (STEAMPUNK_CLOCK, "RenderAura") if !fig.shadow && !clock_stays(player) => pen.clock(&state.clock),
         (HEART_AURA, "RenderAura") if !fig.shadow && !m.ghost => {
             pen.glows(ms);
             // Four hearts grow in the same time, `DrawAura` 140861bb0.
@@ -838,7 +856,7 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
                 }
             }
         }
-        (SMOKING_DRAGON, "RenderPants") if state.smoke > 0. => {
+        (SMOKING_DRAGON, "RenderInFront") if state.smoke > 0. => {
             let size = state.smoke;
             let at = [20. - 16. * size, 16. * size - 6.];
             if let Some(one) = pen.put(PARTICLES2, 32, [6, 1], at, (1. - size) * 0.8) {

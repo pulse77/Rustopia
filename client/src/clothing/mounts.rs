@@ -294,6 +294,8 @@ pub struct Steed {
     pub item: u16,
     /// The far one is darker.
     pub dark: bool,
+    /// Where it stands, from the rider's feet.
+    pub at: [f32; 2],
     pub halves: [Half; 2],
 }
 pub fn steeds(player: &Player, feet: [f32; 2], ms: u64) -> Vec<Steed> {
@@ -325,7 +327,7 @@ pub fn steeds(player: &Player, feet: [f32; 2], ms: u64) -> Vec<Steed> {
             for half in &mut halves {
                 half.at = [half.at[0] + at[0], half.at[1] + at[1]];
             }
-            Steed { item, dark: n == 0, halves }
+            Steed { item, dark: n == 0, at, halves }
         })
         .collect()
 }

@@ -119,7 +119,7 @@ impl Motion {
             punching: player.pose.interaction.as_ref().is_some_and(|a| !a.build),
             dancing: player.pose.emote() == Some(Emote::Dance),
             left: player.facing_left,
-            hidden: player.invisible || player.dead,
+            hidden: player.invisible,
             ghost: player.state[0] & 1 << 16 != 0,
             jump_held: false,
         }

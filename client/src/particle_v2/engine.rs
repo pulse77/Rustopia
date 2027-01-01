@@ -4,6 +4,7 @@
 //! and RenderV2 `1409d5c00`.
 use super::settings::{Birth, EmitterVars, Field, Motion, Parent, ParticleSettings, Recipe, ADDITIVE};
 use super::table::{self, Inputs, Made};
+use crate::clothing::emitters::UNDER;
 use super::{Emit, Key, Layer, Order, Outbox};
 use crate::{
     assets::TextureData,
@@ -14,6 +15,8 @@ use crate::{
 };
 use std::{borrow::Borrow, collections::HashMap, sync::Arc};
 
+/// The ice under the Boots of Deepest Winter.
+const ON_WATER: u32 = 0x5d1;
 /// ParticleSystem's pools.
 pub const MAX_EMITTERS: usize = 128;
 pub const MAX_PARTICLES: usize = 512;
@@ -741,7 +744,9 @@ impl Particle {
 
     fn layer(&self) -> Layer {
         // An ordered particle is drawn by its caller, who says where with `Emit::behind`.
-        if self.s.is_background_particle && !self.s.in_specific_order {
+        if self.kind == ON_WATER {
+            Layer::Above
+        } else if self.s.is_background_particle && !self.s.in_specific_order {
             Layer::Under
         } else if self.behind {
             Layer::Behind
@@ -844,7 +849,7 @@ impl System {
             if let Some(e) = self.emitters[slot].as_mut().filter(|e| e.kind == kind) {
                 e.held = true;
                 e.recipe = recipe;
-                (e.sound, e.behind) = (emit.sound, emit.behind);
+                (e.sound, e.behind) = (emit.sound, emit.behind || UNDER.contains(&kind));
                 e.follow(&emit, &mut self.rand);
                 return;
             }
@@ -887,7 +892,7 @@ impl System {
             count: 0,
             alive: 0,
             sound: emit.sound,
-            behind: emit.behind,
+            behind: emit.behind || UNDER.contains(&kind),
             owner,
             keyed,
             held: true,

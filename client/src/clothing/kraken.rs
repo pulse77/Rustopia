@@ -7,7 +7,7 @@
 //! The string is two pixels of the world wide here, two of the screen in the game.
 use super::{
     aimed::relative,
-    effects::{Figure, Motion, Sprite},
+    effects::{Figure, Sprite},
     hands,
 };
 use crate::{
@@ -97,7 +97,7 @@ pub fn update(player: &mut Player, starts: bool, dt: f32, block: impl Fn([f32; 2
         state.punch(target, block(target));
     }
     let fighter = crate::body_effects::fighter(player) && !player.extra.seat.sitting;
-    let hidden = Motion::of(player).hidden;
+    let hidden = player.invisible || player.dead;
     state.advance(punching, player.grounded || fighter && !hidden, dt);
     if hidden {
         state.yoyo = Yoyo::Circling;

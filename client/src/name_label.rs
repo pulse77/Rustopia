@@ -76,7 +76,7 @@ pub fn place(player: &Player, world: [u32; 2], camera: &Camera, view: [f32; 2], 
     let line = view[1] / lines(player, view[0]);
     let [width, height] = text.map(|v| v * line);
     let up = player.wardrobe.name_offset() + name_height::offset(player);
-    let centre = player.center_point();
+    let centre = player.visual_position();
     let end = world.map(|tiles| tiles as f32 * 32.);
     let x = centre[0].max(width * 0.5).min(end[0] - width * 0.5);
     let y = (centre[1] - 32. - up).max(height).min(end[1] - height * 0.5);

@@ -216,7 +216,9 @@ class Tr:
         if a==0x14086a860: s.tex=('game/gd_dth.rttex',('i',64),64); uc.mem_write(R('rdx')+0x2a0,struct.pack('<Q',s.surf(s.tex[0]))); s.clob(); s.ret(0); return True
         if a==0x1403959f0:
             nm=s.string(R('r8')); o=R('rdx'); q=s.alloc(len(nm)+1); uc.mem_write(q,nm.encode()+b'\0'); uc.mem_write(o,struct.pack('<QQQQ',q,0,len(nm),max(16,len(nm)))); s.clob(); s.ret(o); return True
-        if a in(0x140ce11a0,0x140ce1170): v=s.surf(s.string(R('rdx'))); s.clob(); s.ret(v); return True
+        if a in(0x140ce11a0,0x140ce1170):
+            # A picture that is never divided is one cell (kind 70).
+            nm=s.string(R('rdx')); s.tex=s.tex or (nm,'grid',I(1),I(1)); v=s.surf(nm); s.clob(); s.ret(v); return True
         if a==STUB+0x50:
             for n,k in s.surfs.items():
                 if SURF+0x100*k==R('rcx'): s.tex=(n,'grid',I(R('rdx')),I(R('r8')))

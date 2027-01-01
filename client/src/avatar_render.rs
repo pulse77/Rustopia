@@ -970,7 +970,7 @@ pub(crate) fn figure_layers<'a>(
             push_bare(result);
         }
         let side = 1. - 2. * f;
-        let mut push = |item: u16, mut sheet: Layer<'a>, halves: [mounts::Half; 2]| {
+        let push = |result: &mut Vec<Layer<'a>>, item: u16, mut sheet: Layer<'a>, halves: [mounts::Half; 2]| {
             let record = &db.records[item as usize];
             // Colourised shoes have a second picture beside the first, like shirts.
             let seed = db
@@ -1000,7 +1000,6 @@ pub(crate) fn figure_layers<'a>(
                 }
                 if whole && item == id && !player.surfing() {
                     let figure = effects::Figure { bottom: sole + steps[i], ..figure };
-                    result.extend(crate::body_effects::shoe_wings(player, db, figure, i == 1).map(Layer::from));
                     result.extend(crate::clothing::own_pictures::roller_light(player, figure, i == 1).map(Layer::from));
                 }
             }
@@ -1016,7 +1015,10 @@ pub(crate) fn figure_layers<'a>(
                 };
                 let mut sheet = Layer::base(asset, [32, 32], [0.; 2], 2, tint);
                 sheet.cell = [item.texture_x as u32, item.texture_y as u32];
-                push(steed.item, sheet, steed.halves);
+                push(result, steed.item, sheet, steed.halves);
+                let at = [center + side * steed.at[0], sole + steed.at[1]];
+                let figure = effects::Figure { center: at[0], bottom: at[1], ..figure };
+                result.extend(crate::body_effects::shoe_wings(player, db, figure, steed.item, !steed.dark).map(Layer::from));
             }
         }
         let halves = if whole {
@@ -1025,7 +1027,7 @@ pub(crate) fn figure_layers<'a>(
         } else {
             steps.map(|step| mounts::Half { column: 0, at: [0., step] })
         };
-        push(id, shoe, halves);
+        push(result, id, shoe, halves);
         result.extend(towed.into_iter().flatten().map(Layer::from));
     } else if whole
         && (classed(3) && !crate::clothing::classes::bare_feet(player)
@@ -1255,6 +1257,11 @@ pub(crate) fn figure_layers<'a>(
     }
     if let Some(arm) = front_back_arm {
         push_arm(&mut result, arm, false);
+    }
+    if whole && !classed(3) && !player.surfing() {
+        let figure = effects::Figure { bottom: sole, ..figure };
+        let wings = crate::body_effects::shoe_wings(player, db, figure, player.looks()[3], false);
+        result.extend(wings.map(Layer::from));
     }
     own(&mut result, "RenderInFront");
     if whole {
@@ -1560,6 +1567,11 @@ pub fn draw_pass(
     shadow: bool,
     time: std::time::Duration,
 ) {
+    if let Some(drift) = player.death_drift() {
+        let mut there = player.clone();
+        there.position = [0, 1].map(|i| there.position[i] + drift[i]);
+        return draw_pass(c, textures, camera, &there, db, shadow, time);
+    }
     let flat = crate::avatar_styles::pure_being(player).or(crate::clothing::look_changes::flash(player, &player.flashes));
     let light = !shadow && flat == Some(crate::avatar_styles::Pure::Light);
     let ms = time.as_millis() as u64;
@@ -1574,6 +1586,8 @@ pub fn draw_pass(
         });
         return crate::thrown_items::draw_ring(c, textures, camera, player, ms);
     }
+    // A few outfits are drawn in full colour even then, see `classes::SHINES_IN_SHADOW`.
+    let silhouette = |layer: &Layer<'_>| !shadow || layer.custom.is_some() || layer.tint[..3] == [0; 3];
     // Native frames show one even tone where limbs overlap: the silhouette is blended
     // once, at half opacity. Draw it solid on white, then darken the saved background.
     let center = camera.project([player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1] * 0.5]);
@@ -1588,7 +1602,7 @@ pub fn draw_pass(
         let area = Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 };
         let (tone, opacity) = if light { (1., 1.) } else { (0., 128. / 255.) };
         c.layer(area, crate::gpu_list::flat([tone; 3]), opacity, |c| {
-            draw_layers(c, textures, camera, player, db, shadow, time, 1., &Body::default());
+            draw_some(c, textures, camera, player, db, shadow, time, 1., &Body::default(), &silhouette);
         });
     }
     let rows: Vec<_> = c.held_rows(y0, y1).map(|y| c.row_start(y) + x0 * 4..c.row_start(y) + x1 * 4).collect();
@@ -1597,7 +1611,7 @@ pub fn draw_pass(
         c.pixels[row.clone()].fill(255);
     }
     if c.list.is_none() {
-        draw_layers(c, textures, camera, player, db, shadow, time, 1., &Body::default());
+        draw_some(c, textures, camera, player, db, shadow, time, 1., &Body::default(), &silhouette);
     }
     for (row, old) in rows.into_iter().zip(saved.chunks_exact((x1 - x0) * 4)) {
         for (pixel, old) in c.pixels[row].chunks_exact_mut(4).zip(old.chunks_exact(4)) {
@@ -1612,6 +1626,9 @@ pub fn draw_pass(
             }
             pixel[3] = old[3];
         }
+    }
+    if shadow {
+        draw_some(c, textures, camera, player, db, true, time, 1., &Body::default(), &|layer| !silhouette(layer));
     }
     if light {
         let body = Body { flags: Body::COLOURED_ONLY, ..Body::default() };
@@ -1740,10 +1757,28 @@ fn draw_layers(
     scale: f32,
     body: &Body,
 ) {
+    draw_some(c, textures, camera, player, db, shadow, time, scale, body, &|_| true);
+}
+#[allow(clippy::too_many_arguments)]
+fn draw_some(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    shadow: bool,
+    time: std::time::Duration,
+    scale: f32,
+    body: &Body,
+    wanted: &dyn Fn(&Layer<'_>) -> bool,
+) {
     let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
     let offset = if shadow { [-4., 4.] } else { [0., 0.] };
     for layer in crate::furniture::layers(player, db, offset, shadow, time.as_millis() as u64, body) {
         let mut layer = layer;
+        if !wanted(&layer) {
+            continue;
+        }
         let untinted = body.hides(Body::UNTINTED);
         if untinted {
             layer.tint[..3].fill(255);

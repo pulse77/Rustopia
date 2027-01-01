@@ -325,6 +325,16 @@ fn slots_follow_the_lift_and_the_seat() {
 }
 
 #[test]
+fn a_truck_smokes_at_the_ground_and_bangs_only_when_it_leaps() {
+    let mut body = walking(wearing(SHOES, 13260), 100.);
+    body.lift = -12.;
+    let smoke = once(&body).into_iter().find(|a| a.emit.kind == 0x62b).unwrap();
+    assert_eq!((smoke.emit.at, smoke.emit.offset), (body.wearer.feet, [6., -5.]));
+    let booms: Vec<_> = ROWS.iter().filter(|r| r.items.contains(&13260) && r.kind == 0x62a).collect();
+    assert_eq!(booms.len(), 1);
+}
+
+#[test]
 fn dandys_hair_leaves_a_trail_next_to_a_level_6_artifact() {
     let trail = |artifact, vx| {
         let body = Body { artifact, ..walking(wearing(HAIR, 9334), vx) };
@@ -566,14 +576,14 @@ fn the_owl_trails_sparkles_and_glows_when_its_wearer_punches() {
     let asks = once(&walking(body, 90.));
     assert_eq!(kinds(&asks), [0x367, 0x368, 0x369, 0x36a]);
     assert_eq!((vars(&asks[0]).emission_interval, vars(&asks[0]).particles_frames), (0.12, [1, 0]));
-    assert_eq!(asks.iter().map(|a| a.emit.behind).collect::<Vec<_>>(), [false, true, false, false]);
+    assert_eq!(asks.iter().map(|a| UNDER.contains(&a.emit.kind)).collect::<Vec<_>>(), [false, true, false, false]);
 }
 
 #[test]
 fn ordered_particles_lie_behind_the_wearer() {
     for (slot, id) in [(SHOES, 12344), (HAND, 13936), (TENTH, 13680)] {
         let asks = once(&walking(wearing(slot, id), 90.));
-        assert!(!asks.is_empty() && asks.iter().all(|a| a.emit.behind), "{id}");
+        assert!(!asks.is_empty() && asks.iter().all(|a| UNDER.contains(&a.emit.kind)), "{id}");
     }
 }
 
@@ -712,4 +722,38 @@ fn star_rays_last_and_come_back_while_punching() {
     let (first, second) = (slots[12].unwrap(), slots[70].unwrap());
     assert_ne!(first, second);
     assert!(slots[85].is_some() && slots[120].is_none());
+}
+
+#[test]
+fn pegasus_wings_keep_their_feathers_under_water() {
+    let mut body = wearing(BACK, 9760);
+    body.wearer.motion.on_ground = false;
+    assert!(kinds(&once(&body)).contains(&0x18b));
+    body.wearer.motion.wet = true;
+    assert!(!kinds(&once(&body)).contains(&0x18b));
+}
+
+#[test]
+fn most_particles_burn_on_in_a_death_and_shrink_with_the_body() {
+    let dead = |slot, id| Body { stops: DEAD, growth: -0.5, ..wearing(slot, id) };
+    for id in [10576, 11322] {
+        let asks = once(&dead(CHEST, id));
+        assert!(!asks.is_empty() && asks.iter().all(|a| a.emit.scale == 0.5), "{id}");
+    }
+    assert!(once(&dead(CHEST, 11750)).is_empty());
+    assert!(once(&Body { stops: GHOST, ..wearing(CHEST, 10576) }).is_empty());
+}
+
+#[test]
+fn a_clock_outlives_its_wearer() {
+    let (_, _, mut player) = crate::avatar::tests::scene();
+    player.clothing[5] = 10714;
+    let fig = crate::clothing::effects::Figure { center: 50., bottom: 60., tint: [9; 4], shadow: false, ms: 0 };
+    let alone = |player: &Player| crate::clothing::timed::clock_alone(player, fig);
+    assert!(alone(&player).is_empty());
+    player.dead = true;
+    let clock = alone(&player);
+    assert!(clock.len() >= 3 && clock[0].scale == [1.; 2] && clock[0].tint == [255; 4]);
+    player.state[0] |= 1 << 16;
+    assert!(alone(&player).is_empty());
 }

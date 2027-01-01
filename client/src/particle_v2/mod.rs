@@ -135,5 +135,7 @@ pub enum Layer {
     Under,
     Behind,
     Front,
+    /// Over water, fire and the dark: only `ON_WATER` (5.43 WR.c:10872).
+    Above,
 }
 

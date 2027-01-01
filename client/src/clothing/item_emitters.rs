@@ -159,7 +159,6 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
     let mask = looks[FACE];
     let dragon = player.body.may_2019 & crate::clothing::transformations::DRAGON_FORM != 0;
     if matches!(mask, 11506 | 11508)
-        && !player.dead
         && !seen.punching
         && looks[SHIRT] != STEALTH_DEVICE
         && player.state[1] & 1 << 10 == 0
@@ -350,7 +349,7 @@ fn astral(player: &Player, state: &mut State, id: u16, dt: f32, hidden: bool, he
 /// Whether the ring and the charm show: not with the espionage device, in bed, on the hiding
 /// seat or as something else.
 fn charmed(player: &Player, seen: &Seen) -> bool {
-    !seen.away
+    !seen.covered
         && player.looks()[SHIRT] != STEALTH_DEVICE
         && player.extra.seat.item != HIDING_SEAT
         && crate::clothing::transformations::form(player).is_none()
@@ -427,7 +426,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
             }
         }
         // Crystal Sword, 5.43 `RenderFrontArm`: four times as often while anything is going on.
-        9716 if !seen.away => {
+        9716 if !seen.covered => {
             state.shed -= dt;
             if state.shed <= 0. {
                 state.shed = if player.pose.state != AnimationState::Idle || seen.punching { 0.05 } else { 0.2 };

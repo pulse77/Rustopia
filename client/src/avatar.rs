@@ -807,7 +807,7 @@ impl Player {
             return;
         }
         self.dead = true;
-        self.death_view = self.center();
+        self.death_view = self.foot_point();
         self.hurt_flash = 0.;
         self.pose.killed();
     }
@@ -838,8 +838,18 @@ impl Player {
                 self.death_view[i] = goal[i] * t + (1. - t) * self.death_view[i];
             }
         } else {
-            self.death_view = self.center();
+            self.death_view = self.foot_point();
         }
+    }
+    /// `AvatarRenderData::m_pos`: the middle of the lower edge.
+    fn foot_point(&self) -> [f32; 2] {
+        [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1]]
+    }
+    /// How far Maw weather has carried the body away (`m_offset`, 5.43 AvatarRenderData.c:17184).
+    pub fn death_drift(&self) -> Option<[f32; 2]> {
+        let feet = self.foot_point();
+        let drift = [self.death_view[0] - feet[0], self.death_view[1] - feet[1]];
+        (self.dead && self.deaths.maw && self.pose.death_time <= 2.5 && drift.iter().any(|d| d.abs() > 0.01)).then_some(drift)
     }
     /// 5.43 NetAvatar::GetVisualPosition 140b77a80, the camera target (WorldCamera::OnUpdate
     /// 140ab7140): the death position while the death action runs (it ends after 2.5 s),
@@ -2676,9 +2686,12 @@ pub(crate) mod tests {
     fn the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle() {
         // 5.43 GetVisualPosition 140b77a80, UpdateDead 140a54900, CheckUpdateDead 140a68d10.
         let (mut world, items, mut p) = scene();
-        let start = p.visual_position();
+        let alive = p.visual_position();
         p.killed();
+        // The camera and the name go down to the feet.
+        let start = [alive[0], alive[1] + p.size[1] * 0.5];
         assert_eq!(p.visual_position(), start);
+        assert_eq!(p.death_drift(), None);
         p.step(Input::default(), &world, &items, 0.1, Duration::ZERO).unwrap();
         assert_eq!(p.visual_position(), start, "ordinary deaths stay on the avatar");
         world.environment = Some(crate::world::WorldEnvironment { fields: [9, 0, 0, 0], value: 0 });
@@ -2687,13 +2700,14 @@ pub(crate) mod tests {
         let expected = [goal[0] * 0.2 + 0.8 * start[0], goal[1] * 0.2 + 0.8 * start[1]];
         let got = p.visual_position();
         assert!((got[0] - expected[0]).abs() < 1e-3 && (got[1] - expected[1]).abs() < 1e-3, "{got:?}");
+        assert!(p.death_drift().is_some(), "the body goes there too");
         // After the 2.5 s death action the camera returns to the avatar.
         for _ in 0..30 {
             p.step(Input::default(), &world, &items, 0.1, Duration::ZERO).unwrap();
         }
-        assert_eq!(p.visual_position(), start);
+        assert_eq!(p.visual_position(), alive);
         p.respawned();
-        assert_eq!(p.visual_position(), start);
+        assert_eq!(p.visual_position(), alive);
     }
     /// Stands the probe on a Conveyor Belt (action 144) row and returns its x after `frames`.
     fn ride(flags: u16, dt: f32, frames: usize, wall: bool) -> f32 {

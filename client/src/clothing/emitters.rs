@@ -52,10 +52,12 @@ const LEGENDARY_OWL: u16 = 11142;
 /// `RenderAura`, `RenderBehind` or `RenderBackpack`, so behind the wearer. Only 0x285, 0x3d3 and
 /// the front one of 0x5a0 and 0x5a1 are drawn in `RenderInFront`. Read from 5.43.
 #[rustfmt::skip]
-const UNDER: &[u32] = &[
+pub const UNDER: &[u32] = &[
     0x229, 0x2c2, 0x2f1, 0x2f2, 0x2f6, 0x309, 0x356, 0x364, 0x368, 0x3c0, 0x3d8, 0x3dd, 0x3fc, 0x3fd, 0x412, 0x45d,
-    0x463, 0x472, 0x4b5, 0x51d, 0x51e, 0x536, 0x581, 0x58c, MATRIX_BACK, 0x5cb, 0x5d1, 0x5ea, 0x67d, 0x696, 0x697,
+    0x463, 0x472, 0x4b5, 0x51d, 0x51e, 0x536, 0x581, 0x58c, MATRIX_BACK, 0x5cb, 0x5ea, 0x67d, 0x696, 0x697,
     0x69b, 0x6bb, 0x6bf, 0x6c0, 0x6cd, 0x6fb, 0x6fc, 0x70c, 0x713, 0x714,
+    // The mystic bows, the soul cannon, a trail of the lightning boots, Master Magic, and three pets.
+    0x3f7, 0x3fb, 0x45e, 0x520, 0x544, 0x4ba, 0x5a9, 0x623,
 ];
 const MATRIX_BACK: u32 = 0x5a0;
 const HAND: usize = 5;
@@ -78,7 +80,7 @@ const LIFTED: &[u32] = &[
     0x2f6, 0x34b, 0x34c, 0x36f, 0x371, 0x373, 0x374, 0x3d1, 0x3d3, 0x3d4, 0x3d5, 0x3d7, 0x3d8, 0x3da, 0x3dd,
     0x3de, 0x40d, 0x45d, 0x462, 0x463, 0x464, 0x467, 0x469, 0x46b, 0x46c, 0x472, 0x482, 0x483, 0x489, 0x48a,
     0x48c, 0x495, 0x4b2, 0x4b3, 0x4b4, 0x4d2, 0x4ef, 0x4f0, 0x4fc, 0x519, 0x51d, 0x51e, 0x543, 0x565, 0x566,
-    0x5a0, 0x5a1, 0x5d7, 0x5dd, 0x5e9, 0x5ea, 0x5eb, 0x5ed, 0x5ee, 0x619, 0x62b, 0x641, 0x643, 0x652, 0x653,
+    0x5a0, 0x5a1, 0x5d7, 0x5dd, 0x5e9, 0x5ea, 0x5eb, 0x5ed, 0x5ee, 0x619, 0x641, 0x643, 0x652, 0x653,
     0x66a, 0x66c, 0x66d, 0x675, 0x67a, 0x67c, 0x67d, 0x683, 0x695, 0x699, 0x6c4, 0x6c5, 0x6c6, 0x6c7, 0x6cd,
     0x6d5, 0x70b, 0x70c, 0x70d,
 ];
@@ -139,6 +141,8 @@ enum When {
     Vertical,
     SidewaysOrAir,
     InAir,
+    /// In the air in the pose of a jump, which swimming takes away.
+    InDryAir,
     /// In the air with the cape or the wings open.
     Gliding,
     OnGround,
@@ -251,6 +255,8 @@ struct Row {
     gap: f32,
     loud: bool,
     frames: Option<[i32; 2]>,
+    /// One of that many pictures from there on, by chance.
+    pictures: i32,
     interval: Option<[f32; 2]>,
     count: Option<i32>,
     /// A random number of particles instead; the upper end is left out.
@@ -296,6 +302,7 @@ const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32
         gap: 0.,
         loud: false,
         frames: None,
+        pictures: 1,
         interval: None,
         count: None,
         counts: None,
@@ -381,6 +388,10 @@ impl Row {
     }
     const fn loud(mut self) -> Self {
         self.loud = true;
+        self
+    }
+    const fn of(mut self, pictures: i32) -> Self {
+        self.pictures = pictures;
         self
     }
     const fn frames(mut self, x: i32, y: i32) -> Self {
@@ -493,8 +504,9 @@ impl Row {
     }
     /// What the callbacks handed to `UpdateEmitterVars` write.
     fn adjust(&self, dir: f32, velocity: [f32; 2], vars: &mut EmitterVars, rand: &mut Rand) {
-        if let Some(frames) = self.frames {
-            vars.particles_frames = frames;
+        if let Some([x, y]) = self.frames {
+            let more = if self.pictures > 1 { rand.int(0, self.pictures) } else { 0 };
+            vars.particles_frames = [x + more, y];
         }
         if let Some([low, high]) = self.interval {
             vars.randomize_interval = low != high;
@@ -606,7 +618,7 @@ static ROWS: &[Row] = &[
     row(SHOES, &[11832], 0x4b1, Moving, [1., 0.]).frames(11, 20),
     row(SHOES, &[11834], 0x4b1, Moving, [1., 0.]).frames(13, 18),
     row(SHOES, &[11164], 0x364, Walking(0.), [-12., 0.]),
-    row(SHOES, &[12878], 0x5cb, Walking(0.), [-16., 0.]).every(0.05, 0.05).frames(0, 2),
+    row(SHOES, &[12878], 0x5cb, Walking(0.), [-16., 0.]).stream(1, 0.05).frames(22, 27).of(3),
     row(SHOES, &[11670], 0x46a, Landed, [0., 0.]).fixed().target(16., 0.),
     row(SHOES, &[11670], 0x46a, Landed, [0., 0.]).fixed().target(-16., 0.),
     row(SHOES, &[11670], 0x469, Walking(0.), [-20., -5.]).every(0.1, 0.1),
@@ -626,8 +638,6 @@ static ROWS: &[Row] = &[
     row(SHOES, &[13258, 13260], 0x62b, Walking(0.), [6., -5.]).every(0.1, 0.1).count(1),
     row(SHOES, &[13258], 0x62a, Jump, [-16., 0.]).variant(0),
     row(SHOES, &[13260], 0x62a, Jump, [-16., 0.]).variant(1),
-    row(SHOES, &[13258], 0x62a, Landed, [-16., 0.]).variant(0),
-    row(SHOES, &[13260], 0x62a, Landed, [-16., 0.]).variant(1),
     row(SHOES, &[10044], 0x1cc, Always, [0., 0.]).bits(1 << 6, 1 << 6),
     row(SHOES, &[10044], 0x1ce, Always, [0., 0.]).bits(1 << 7, 1 << 7),
     row(SHOES, &[10044], 0x1cd, Always, [0., 0.]).bits(1 << 8, 1 << 8),
@@ -673,7 +683,7 @@ static ROWS: &[Row] = &[
     row(SHOES, &[13642], 0x694, InJump, [0., -22.]).stream(1, 0.5).own(look::back_rays::<10, 2, 11>),
     row(SHOES, &[14048], 0x6ed, StillOrAir, [0., 0.]).stream(2, 0.1).own(look::throne_sparkles),
     row(SHOES, &[14048], 0x6ee, InAir, [-2., -13.5]).jitter(4., 0.).fixed().stream(2, 0.025).own(look::throne_embers),
-    row(SHOES, &[13406], 0x654, MovingOrJump, [23., -27.]).burst(1, 1.).own(look::train_smoke),
+    row(SHOES, &[13406], 0x654, MovingOrJump, [23., -27.]).steady(1, 0.3, 1.).own(look::train_smoke),
     // ---- Trousers ----
     row(PANTS, &[4946], 0xc, OnGround, [0., 0.]).side(90., 270.).standing(),
     row(PANTS, &[10914], 0x2f9, Walking(0.), [2., -16.]),
@@ -777,7 +787,7 @@ static ROWS: &[Row] = &[
     row(BACK, &[11378], 0x40d, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
     row(BACK, &[11378], 0x1eb, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
     row(BACK, &[10184], 0x207, Each(SLOW), [-20., 0.]).jitter(40., -30.).to(0.).target(0., -60.),
-    row(BACK, &[9760], 0x18b, InAir, [0., 0.]).to(0.),
+    row(BACK, &[9760], 0x18b, InDryAir, [0., 0.]).to(0.),
     row(BACK, &[9760], 0x18a, Jump, [-30., -52.]).fixed().to(1.),
     row(BACK, &[9760], 0x18a, Jump, [30., -52.]).fixed().to(0.),
     row(BACK, &[10180], 0x1fe, Jump, [-30., -52.]).fixed().to(1.),
@@ -1196,12 +1206,88 @@ fn chill(_: f32, velocity: [f32; 2]) -> ParticleFn {
 
 // ---- Running them ----
 
+/// What ends the particles of some outfits: a death, a ghost, a bed, a star fighter, another form
+/// and the box of a Tactical Stealth Device.
+const DEAD: u8 = 1;
+const GHOST: u8 = 2;
+const BED: u8 = 4;
+const FIGHTER: u8 = 8;
+const FORM: u8 = 16;
+const BOX: u8 = 32;
+/// Which of these each class asks about in `AddClothingParticles`. Most burn on in a death.
+const STOPS: &[(u8, &[u16])] = &[
+    (0, &[
+        5020, 5264, 7196, 7214, 7396, 7402, 7404, 9210, 9334, 9338, 9344, 9376, 9428, 9760, 10166, 10180,
+        10182, 10184, 10424, 10534, 10754, 10774, 10878, 10892, 10914, 11048, 11132, 11142, 11154, 11302,
+        11314, 11350, 11352, 11382, 11464, 11470, 11478, 11536, 11664, 11666, 11828, 11830, 11832, 11834,
+        11870, 11904, 11988, 12176, 12234, 12306, 12638, 12848, 12856, 13328, 13434, 13572, 13964, 14022,
+        14052, 14156,
+    ]),
+    (DEAD | BED, &[11008, 13680]),
+    (DEAD | BED | FIGHTER | FORM | BOX, &[13458, 13460]),
+    (DEAD | GHOST, &[7762, 8018, 9034, 10332, 11386, 14076]),
+    (DEAD | GHOST | BED | FIGHTER, &[11790, 12190, 12296, 12858, 12996]),
+    (DEAD | GHOST | BED | FIGHTER | BOX, &[
+        11290, 11318, 11480, 11672, 11708, 11766, 11784, 12406, 12418, 12632, 12834, 12836, 12842, 12864,
+        12890, 13106, 13228, 13424,
+    ]),
+    (DEAD | GHOST | BED | FIGHTER | FORM, &[12238]),
+    (DEAD | GHOST | BED | FIGHTER | FORM | BOX, &[
+        11750, 11752, 12182, 12396, 12636, 13320, 13370, 13372, 13394, 13406, 13498, 13564, 13604, 13642,
+        13714, 13830, 13930, 13936, 13938, 13940, 13942, 13966, 14004, 14006, 14048, 14230, 14288, 14290,
+    ]),
+    (DEAD | GHOST | BED | BOX, &[10496]),
+    (DEAD | GHOST | BED | FORM, &[13716, 13718]),
+    (DEAD | GHOST | BED | FORM | BOX, &[13422, 13500, 13566, 13692]),
+    (DEAD | GHOST | FIGHTER, &[8588, 11116, 11244, 11996]),
+    (DEAD | GHOST | FIGHTER | BOX, &[10492, 11164, 11168, 11320, 11466]),
+    (DEAD | GHOST | FIGHTER | FORM, &[12884]),
+    (DEAD | GHOST | FORM, &[13592, 14080]),
+    (DEAD | GHOST | FORM | BOX, &[11626, 11714, 13050, 13580, 14194]),
+    (DEAD | FORM | BOX, &[13396, 13398]),
+    (BED, &[11134, 11322]),
+    (BED | FIGHTER, &[11050]),
+    (BED | FIGHTER | FORM | BOX, &[13428, 13430]),
+    (BED | BOX, &[11588]),
+    (GHOST, &[
+        5422, 6300, 7432, 7654, 7696, 8576, 8578, 8580, 8582, 8898, 8900, 8902, 8904, 9064, 9408, 10054,
+        10188, 10212, 10576, 10648, 10690, 10990, 11362, 11468, 11700, 11770, 11796, 12042, 12188, 12298,
+        12414, 12892, 13062, 13164,
+    ]),
+    (GHOST | BED, &[9730, 10684, 11760]),
+    (GHOST | BED | FIGHTER, &[8486, 10044]),
+    (GHOST | BED | FIGHTER | FORM | BOX, &[13258, 13260, 13644]),
+    (GHOST | BED | BOX, &[10688, 10718, 10726, 10748, 10804, 11670, 12174]),
+    (GHOST | BED | FORM, &[11532, 13960]),
+    (GHOST | BED | FORM | BOX, &[10806, 11288, 12994, 13140, 13408, 13432]),
+    (GHOST | FIGHTER, &[10284, 12344, 12346, 13266, 13898, 13900]),
+    (GHOST | FIGHTER | BOX, &[
+        10330, 10890, 11140, 11294, 11300, 11462, 11482, 11628, 11660, 11662, 12236, 12354, 13022, 13024,
+    ]),
+    (GHOST | FIGHTER | FORM | BOX, &[12640, 13068]),
+    (GHOST | BOX, &[10148, 10426, 10678, 11356, 11378, 12878]),
+    (GHOST | FORM, &[12376, 12630]),
+    (GHOST | FORM | BOX, &[11722, 12268, 12372, 12888]),
+    (BOX, &[11992, 14088]),
+    (FORM, &[11454]),
+];
+/// For items without a class of their own.
+const USUALLY: u8 = GHOST | BED | FIGHTER | FORM | BOX;
+
+fn stops(item: u16) -> u8 {
+    STOPS.iter().find(|one| one.1.contains(&item)).map_or(USUALLY, |one| one.0)
+}
+
 /// What the emitters need to know of an avatar.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Body {
     pub wearer: Wearer,
-    /// `ShouldHideClothingParticles`, or not drawn at all.
+    /// Not drawn at all, or disguised.
     pub gone: bool,
+    /// Which of the things in `STOPS` hold.
+    pub stops: u8,
+    /// `m_scaleAdjust` less one: a dead avatar shrinks and grows again.
+    pub growth: f32,
     pub sitting: bool,
     pub in_bed: bool,
     /// The wings, glider or jump pack flag of the last jump.
@@ -1236,7 +1322,19 @@ impl Body {
     pub fn of(player: &Player, winged: bool) -> Self {
         Self {
             wearer: Wearer::of(player),
-            gone: player.invisible || player.dead || crate::clothing::look_changes::particles_hidden(player, false),
+            gone: player.invisible || player.extra.disguise != 0,
+            stops: [
+                player.dead || player.pose.state == crate::avatar_animation::AnimationState::Dead,
+                player.state[0] & 1 << 16 != 0,
+                crate::furniture::sleeping_on_bed(player),
+                crate::body_effects::fighter(player),
+                crate::clothing::transformations::form(player).is_some(),
+                player.looks()[SHIRT] == 10048,
+            ]
+            .into_iter()
+            .enumerate()
+            .fold(0, |all, (n, on)| all | u8::from(on) << n),
+            growth: player.styles.scale() * crate::clothing::area_items::scale(player)[0] - 1.,
             sitting: player.extra.seat.sitting,
             winged,
             gliding: player.effects.back_active(),
@@ -1344,6 +1442,7 @@ fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
         Vertical => vy != 0.,
         SidewaysOrAir => aside,
         InAir => !m.on_ground,
+        InDryAir => !m.on_ground && !m.wet,
         Gliding => body.gliding && !m.on_ground,
         OnGround => m.on_ground,
         Rising => vy < 0.,
@@ -1450,10 +1549,13 @@ impl Emitters {
         let mut all = Vec::new();
         if !body.gone {
             for (index, row) in ROWS.iter().enumerate() {
-                if row.items.contains(&body.worn()[row.slot]) {
+                let item = body.worn()[row.slot];
+                if row.items.contains(&item) && body.stops & stops(item) == 0 {
                     self.row(index, row, body, &events, &mut all);
                 }
             }
+        }
+        if !body.gone && body.stops & !DEAD == 0 {
             rift(body, &events, &mut all);
             festive(body, &mut all);
             self.held(body, &events, &mut all);
@@ -1475,7 +1577,7 @@ impl Emitters {
         self.shards(body, &events, &mut all);
         flagged(body, &mut all);
         for ask in &mut all {
-            ask.emit.behind |= UNDER.contains(&ask.emit.kind);
+            ask.emit.scale *= 1. + body.growth;
         }
         all
     }

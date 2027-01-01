@@ -738,6 +738,7 @@ pub(crate) fn layers<'a>(
         }
     }
     result.splice(0..0, crate::special_deaths::behind(player, circling).map(Layer::from));
+    result.splice(0..0, crate::clothing::timed::clock_alone(player, circling).into_iter().map(Layer::from));
     // A Pure Being is one flat colour; `draw_pass` turns the black figure white for a light one.
     let flash = crate::clothing::look_changes::flash(player, &player.flashes);
     let being = crate::avatar_styles::pure_being(player);

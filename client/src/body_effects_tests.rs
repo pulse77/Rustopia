@@ -180,19 +180,19 @@ fn star_fighter_unfolds_and_folds() {
 fn shoe_wings_flap_in_turns() {
     let mut db = items();
     let mut p = wearing(SHOES, 100);
-    assert!(shoe_wings(&p, &db, FIG, false).is_none());
+    assert!(shoe_wings(&p, &db, FIG, p.looks()[3], false).is_none());
     db.records[100].visual_effect = 31;
-    let cell = |p: &Player, ms, second| shoe_wings(p, &db, at(ms), second).unwrap().cell;
+    let cell = |p: &Player, ms, second| shoe_wings(p, &db, at(ms), p.looks()[3], second).unwrap().cell;
     assert_eq!((cell(&p, 0, false), cell(&p, 0, true)), ([3, 10], [3, 11]));
     assert_eq!((cell(&p, 70, false), cell(&p, 70, true)), ([3, 11], [3, 10]));
-    assert_eq!(shoe_wings(&p, &db, FIG, false).unwrap().anchor, [100., 203.]);
+    assert_eq!(shoe_wings(&p, &db, FIG, p.looks()[3], false).unwrap().anchor, [100., 203.]);
     // 8812 has slow wings without the effect.
     p.clothing[SHOES] = 8812;
     let slow: Vec<_> = (0..4).map(|k| cell(&p, k * 100, false)).collect();
     assert_eq!(slow, [[3, 10], [4, 10], [3, 11], [4, 10]]);
     assert_eq!(cell(&p, 0, true), [4, 10]);
     p.state[0] = 1 << 16;
-    assert!(shoe_wings(&p, &db, FIG, false).is_none());
+    assert!(shoe_wings(&p, &db, FIG, p.looks()[3], false).is_none());
 }
 
 #[test]

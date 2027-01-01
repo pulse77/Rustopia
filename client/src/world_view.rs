@@ -2951,6 +2951,15 @@ impl WorldRenderer {
         // Then m_pBackground->RenderForeground (`14046e04f`): snow, fog and ferns cover the
         // world, before water, fire and lock outlines; labels and the HUD stay legible.
         scene.render(c, weather, true);
+        // Both particle systems (`14046e0a0`), which water, fire and the dark then cover.
+        players.effects.draw(c, &self.textures, &camera);
+        players.effects.native.draw(c, &self.textures, &camera, db);
+        self.machines.draw(c, &self.textures, &camera);
+        players.effects.trails.draw(c, &self.textures, &camera);
+        players.effects.sparks.draw(c, &self.textures, &camera);
+        players.effects.bits.draw(c, &self.textures, &camera);
+        players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Front);
+        copies(c, crate::particle_v2::Layer::Front);
         // Water covers submerged bodies, while player labels and prompts remain legible.
         if let Some(plain) = self.textures.get("game/water.rttex") {
             for row in y0..y1 {
@@ -2999,6 +3008,8 @@ impl WorldRenderer {
         if let Some(water) = self.textures.get("game/water.rttex") {
             self.darkness.draw(c, water, world, camera);
         }
+        // Of all particles only the ice under the Boots of Deepest Winter lies on the water.
+        players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Above);
         // Native OnRender draws lock areas after water and before the selected tile.
         // GetTick(0) / 200 picks one of four rows of the animated outline.
         let outline_row = (players.visual_time.as_millis() / 200 % 4) as f32;
@@ -3025,9 +3036,7 @@ impl WorldRenderer {
         let mut wrenches = Vec::new();
         let arrows = crate::player_marks::sees_everybody(world, players);
         for player in players.actors.values() {
-            if !crate::avatar_details::label_shown(player, players.local(), world)
-                || crate::body_effects::vanished(player)
-            {
+            if !crate::avatar_details::label_shown(player, players.local(), world) {
                 continue;
             }
             if arrows && !player.local {
@@ -3164,14 +3173,6 @@ impl WorldRenderer {
             }
         }
         c.hits.extend(wrenches.into_iter().rev());
-        players.effects.draw(c, &self.textures, &camera);
-        players.effects.native.draw(c, &self.textures, &camera, db);
-        self.machines.draw(c, &self.textures, &camera);
-        players.effects.trails.draw(c, &self.textures, &camera);
-        players.effects.sparks.draw(c, &self.textures, &camera);
-        players.effects.bits.draw(c, &self.textures, &camera);
-        players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Front);
-        copies(c, crate::particle_v2::Layer::Front);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);

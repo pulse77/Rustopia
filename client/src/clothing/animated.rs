@@ -58,6 +58,7 @@ const HALO_2: u16 = 12644;
 const TORNADO: u16 = 12834;
 const TORNADO_2: u16 = 12836;
 const SNOWBOARD: u16 = 12878;
+const HARVEST_HOOD: u16 = 11242;
 const JETPACK: u16 = 13002;
 const CHAIN_SCARF: u16 = 13022;
 const CHAIN_SCARF_2: u16 = 13024;
@@ -104,6 +105,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         DIAMOND_CROWN => &[PARTICLES11, COSMETICS3],
         MANTLE => &[LARGE12],
         FLOATIE_CROWN => &[COSMETICS1],
+        HARVEST_HOOD => &[COSMETICS2],
         HOVER_CLOAK => &[BACK2],
         JELLYFISH => &[PARTICLES10],
         PETALS | PETALS_2 => &[PARTICLES11],
@@ -120,7 +122,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
 
 /// Without a row in the table the ordinary picture would be drawn as well.
 pub fn replaces(id: u16) -> bool {
-    matches!(id, SCARF | FLAMING_HAT | HOVER_CLOAK | PETALS | PETALS_2 | GLORY | GLORY_2)
+    matches!(id, SCARF | HARVEST_HOOD | FLAMING_HAT | HOVER_CLOAK | PETALS | PETALS_2 | GLORY | GLORY_2)
 }
 
 /// A straight line between the corners of a curve; `corners` are shares of the period.
@@ -409,10 +411,14 @@ impl Glory {
 /// What these items remember.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct State {
+    /// Which items this belongs to, once known: new ones start afresh.
+    worn: Option<[u16; 10]>,
     /// Seconds of standing still and idle.
     calm: f32,
     /// Milliseconds since a punch began or ended, and whether it goes on.
     since: f32,
+    /// Milliseconds since somebody set off or came to rest, and whether they are on their way.
+    under_way: (f32, bool),
     punching: bool,
     air: f32,
     /// Milliseconds since the last landing.
@@ -455,8 +461,10 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            worn: None,
             calm: 0.,
             since: 60_000.,
+            under_way: (0., false),
             punching: false,
             air: 0.,
             ground: 60_000.,
@@ -500,6 +508,13 @@ pub fn update(player: &mut Player, dt: f32) {
         player.clothing_punches.animated = State::default();
         return;
     }
+    let mut mine = [other; 10];
+    mine[..worn.len()].copy_from_slice(&worn);
+    let mine = mine.map(|id| if sheets(id).is_empty() { 0 } else { id });
+    if player.clothing_punches.animated.worn.is_some_and(|old| old != mine) {
+        player.clothing_punches.animated = State::default();
+    }
+    player.clothing_punches.animated.worn = Some(mine);
     let m = Motion::of(player);
     let idle = m.on_ground && m.velocity == [0.; 2] && !m.punching && player.pose.emote().is_none();
     let dances = player.pose.emote().is_some();
@@ -533,6 +548,8 @@ impl State {
     fn step(&mut self, m: Motion, dt: f32) {
         let ms = dt * 1000.;
         self.since = if self.punching == m.punching { self.since + ms } else { 0. };
+        let moves = m.velocity != [0.; 2];
+        self.under_way = (if self.under_way.1 == moves { self.under_way.0 + ms } else { 0. }, moves);
         self.cape = if self.punching && !m.punching { 2000. } else { self.cape + ms };
         self.punching = m.punching;
         self.air = if m.on_ground { 0. } else { self.air + ms };
@@ -814,7 +831,8 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
             let cell = match state.glory {
                 Glory::Lights(t) => [8 + ((t / 100.) as u32).min(7), row + 1],
                 Glory::Fades(t) => [15 - ((t / 100.) as u32).min(7), row + 1],
-                _ if !m.on_ground => [15 - player.effects.wing_frame() as u32, row],
+                Glory::Lit(_) if !m.on_ground => [15 - player.effects.wing_frame() as u32, row],
+                Glory::Plain if !m.on_ground => [11 - player.effects.wing_frame() as u32, row],
                 Glory::Lit(_) => [(ms / 100 % 8) as u32, row + 1],
                 Glory::Plain => [(ms / 100 % 8) as u32, row],
             };
@@ -880,7 +898,8 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
             let left = std::mem::replace(&mut pen.left, false);
             for (n, [x, y]) in state.signs.at.unwrap_or(rest).into_iter().take(count).enumerate() {
                 if let Some(one) = pen.put(PARTICLES10, 32, [n as u32, row], [x, y + 16.], 1.) {
-                    one.flipped = left;
+                    // They ignore the tint of a ghost, like the original.
+                    (one.flipped, one.tint) = (left, [255; 4]);
                 }
             }
         }
@@ -899,12 +918,20 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
                 }
             }
         }
+        // It falls back within 0.3 s of setting off and comes up again at rest.
+        (HARVEST_HOOD, "RenderHat") if !m.ghost => {
+            let (ms, moves) = state.under_way;
+            let n = (ms / 99.).min(2.) as u32;
+            pen.put(COSMETICS2, 32, [if moves { 15 + n } else { 17 - n }, 7], [0., -12.], 1.);
+        }
         (SNOWBOARD, "RenderInFront") if !fig.shadow && m.on_ground => {
             let shift = (state.walk * 0.02).min(8.) * if m.left { 1. } else { -1. };
             let n = (state.walk / 150.) as u32;
             let left = std::mem::replace(&mut pen.left, false);
             for (x, ahead) in [(-8., 0), (8., 1)] {
-                if let Some(one) = pen.put(PARTICLES9, 32, [22 + (n + ahead) % 3, 27], [x + shift, 0.], 1.) {
+                // The snow lies on the ground; the board carries its rider above it.
+                let at = [x + shift, -crate::avatar_render::body_lift_at(player, ms)];
+                if let Some(one) = pen.put(PARTICLES9, 32, [22 + (n + ahead) % 3, 27], at, 1.) {
                     one.flipped = left;
                 }
             }

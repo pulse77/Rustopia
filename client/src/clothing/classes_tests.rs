@@ -342,3 +342,25 @@ fn capes_with_a_collar_draw_it_over_the_chest() {
         assert_eq!(front.iter().map(|s| s.cell).collect::<Vec<_>>(), [cell], "{id}");
     }
 }
+
+#[test]
+fn a_phoenix_scarf_shines_in_its_shadow() {
+    let fx = Effects::default();
+    let shadow = Figure { center: 96., bottom: 204., tint: [0, 0, 0, 255], shadow: true, ..FIG };
+    let scarf = wearing(8, 9730);
+    let (own, copy) = (layers("RenderBehind", &scarf, FIG, &fx), layers("RenderBehind", &scarf, shadow, &fx));
+    assert_eq!((copy[0].anchor, copy[0].tint), (own[0].anchor, [255, 255, 255, 150]));
+    // The moon is moved with the shadow, and others are black in it.
+    let moon = wearing(8, 11750);
+    let (own, copy) = (layers("RenderBehind", &moon, FIG, &fx), layers("RenderBehind", &moon, shadow, &fx));
+    assert_eq!((copy[0].anchor[0], copy[0].tint), (own[0].anchor[0] - 4., [255; 4]));
+    assert_eq!(layers("RenderBackpack", &wearing(6, 11350), shadow, &fx)[0].tint[..3], [0; 3]);
+}
+
+#[test]
+fn the_royal_helm_has_its_own_wave() {
+    let fx = Effects::default();
+    for (id, column) in [(13716, 0), (13718, 8)] {
+        assert_eq!(pieces(AURA, &wearing(0, id), FIG, &fx)[0].cell, [column, 12]);
+    }
+}

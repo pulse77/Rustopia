@@ -63,6 +63,7 @@ fn wings_of_glory_stay_lit_for_five_seconds() {
     let mut s = State::default();
     let wing = |s: &State, m: Motion| cells(GLORY, "RenderBackpack", s, m, 0)[0];
     assert_eq!(wing(&s, still()), [0, 0]);
+    assert_eq!(wing(&s, flying(1.)), [8, 0]);
     run(&mut s, punching(), 5);
     assert_eq!(wing(&s, punching()), [9, 1]);
     run(&mut s, still(), 30);
@@ -236,4 +237,44 @@ fn halos_have_three_rings_that_trail_behind() {
     assert_eq!(calm.iter().map(|one| one.cell).collect::<Vec<_>>(), [[0, 3], [0, 2], [0, 1]]);
     let moves = drawn(HALO, "RenderAura", &s, walking(), 0);
     assert_eq!(moves.iter().map(|one| one.anchor[0]).collect::<Vec<_>>(), [-5., -2.5, 0.]);
+}
+
+#[test]
+fn a_harvest_hood_falls_back_in_three_steps() {
+    let mut s = State::default();
+    let hat = |s: &State| cells(HARVEST_HOOD, "RenderHat", s, still(), 0);
+    run(&mut s, still(), 20);
+    assert_eq!(hat(&s), [[15, 7]]);
+    run(&mut s, walking(), 1);
+    assert_eq!(hat(&s), [[15, 7]]);
+    run(&mut s, walking(), 5);
+    assert_eq!(hat(&s), [[16, 7]]);
+    run(&mut s, walking(), 20);
+    assert_eq!(hat(&s), [[17, 7]]);
+    run(&mut s, still(), 1);
+    assert_eq!(hat(&s), [[17, 7]]);
+    run(&mut s, still(), 12);
+    assert_eq!(hat(&s), [[15, 7]]);
+}
+
+#[test]
+fn a_snowboard_lies_on_its_snow() {
+    let snow = drawn(SNOWBOARD, "RenderInFront", &State::default(), still(), 0);
+    let mut player = crate::avatar::tests::scene().2;
+    player.clothing = [0; 9];
+    let lift = crate::avatar_render::body_lift_at(&player, 0);
+    assert!(snow.len() == 2 && snow.iter().all(|one| one.anchor[1] == -lift));
+}
+
+#[test]
+fn other_wings_of_glory_start_unlit() {
+    let mut p = crate::avatar::tests::scene().2;
+    p.clothing[6] = GLORY;
+    update(&mut p, DT);
+    p.clothing_punches.animated.glory = Glory::Lit(1000.);
+    update(&mut p, DT);
+    assert!(matches!(p.clothing_punches.animated.glory, Glory::Lit(_)));
+    p.clothing[6] = GLORY_2;
+    update(&mut p, DT);
+    assert!(matches!(p.clothing_punches.animated.glory, Glory::Plain));
 }
