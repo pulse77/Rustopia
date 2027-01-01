@@ -368,6 +368,8 @@ struct Clock {
     tick: f32,
     /// The size of the ring that grows once per jump.
     jump: Option<f32>,
+    /// The size the next one starts at: nothing for the very first.
+    small: f32,
     jumped: bool,
     /// The size of the one that shrinks again and again during a fall.
     fall: Option<f32>,
@@ -378,7 +380,7 @@ impl Clock {
     fn step(&mut self, speed: f32, dt: f32) {
         self.rung |= self.jump.is_some() || self.fall.is_some();
         if speed < 0. && !self.jumped {
-            self.jump = self.jump.or(Some(1.));
+            self.jump = self.jump.or(Some(self.small));
         }
         if speed > 0. {
             self.fall = self.fall.or(Some(1.5));
@@ -397,6 +399,9 @@ impl Clock {
         if let Some(size) = self.jump {
             self.jumped = true;
             self.jump = Some(size + dt).filter(|&size| size <= 1.5);
+            if self.jump.is_none() {
+                self.small = 1.;
+            }
         }
     }
 }
@@ -538,7 +543,7 @@ impl Default for State {
             scorched: Scorched::default(),
             owl: Wings::default(),
             glow: 0.,
-            clock: Clock { angle: 0., tick: 0., jump: None, jumped: false, fall: None, rung: false },
+            clock: Clock { angle: 0., tick: 0., jump: None, small: 0., jumped: false, fall: None, rung: false },
             hand: Hand::default(),
             tendrils: Tendrils::default(),
             nest: Nest::default(),

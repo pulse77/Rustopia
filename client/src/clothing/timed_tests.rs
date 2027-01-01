@@ -131,6 +131,12 @@ fn the_crown_of_the_eagle_is_always_above_it() {
 #[test]
 fn the_clock_shows_one_ring_per_jump() {
     let mut s = State::default();
+    // The very first ring grows from nothing, so it takes three times as long.
+    run(&mut s, rising(), 1.);
+    assert!((s.clock.jump.unwrap() - 1.).abs() < 0.03);
+    run(&mut s, rising(), 0.6);
+    assert_eq!(s.clock.jump, None);
+    run(&mut s, still(), 0.1);
     run(&mut s, rising(), 0.2);
     let grown = s.clock.jump.unwrap();
     assert!((grown - 1.2).abs() < 0.03, "{grown}");
@@ -140,7 +146,8 @@ fn the_clock_shows_one_ring_per_jump() {
     assert_eq!(s.clock.jump, None);
     run(&mut s, falling(), 0.5);
     assert!((s.clock.fall.unwrap() - 1.25).abs() < 0.03);
-    assert!(s.clock.angle > 200.);
+    // 3.3 seconds in the air at 150 degrees each, more than a full turn.
+    assert!((s.clock.angle - 135.).abs() < 10., "{}", s.clock.angle);
 }
 
 #[test]
