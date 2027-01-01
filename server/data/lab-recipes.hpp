@@ -212,5 +212,9 @@ inline const Recipe recipes[]={
     {5224,1,{5228,3830,3492},{1,20,10}},
     {5224,1,{5230,3830,3492},{1,20,10}},
     {5276,1,{5284,3246,3248},{1,2,1}},
+    // Newer than the reference, from growtopiawiki.com: Crystallized Time (Hour Glass, Atomic Gate,
+    // Earth Essence) and the Ancestral Orb of Time (Crystallized Time, Ancient Lens, Ancient Pin).
+    {7186,1,{7162,7184,5028},{200,4,5}},
+    {7166,1,{7186,5068,5064},{1,2,5}},
 };
 }

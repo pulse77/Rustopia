@@ -28,16 +28,18 @@ struct Recipe { uint16_t result; std::vector<Resource> needs; };
 // Artifact lines as listed by CheckIfUpgradeAbleArtifactIsInInventory @0051ae60:
 // base, then levels 2..10. The reference's level 7-10 ids (e.g. 5190-5196)
 // are null_item placeholders in the 5.63 catalog, so only base..level 6 are
-// kept. Level 6 exists in 5.63 but the reference has no recipe for it.
-inline const uint16_t families[4][6]={
+// kept. The Orb of Time is newer than the reference.
+inline const uint16_t families[5][6]={
     {5084,5180,5182,5184,5186,5188},   // Ancestral Lens of Riches     (ArtifactModel 0x13dc)
     {5080,5144,5146,5148,5150,5152},   // Ancestral Tesseract of Dimensions (0x13d8)
     {5082,5162,5164,5166,5168,5170},   // Ancestral Seed of Life        (0x13da)
     {5078,5126,5128,5130,5132,5134},   // Ancestral Totem of Wisdom     (0x13d6)
+    {7166,7168,7170,7172,7174,9212},   // Ancestral Orb of Time
 };
-// Level-5 results whose ownership selects the "maximum level" text
-// (OnRequestDialogArtifactUpgrade @00681ff0: 0x1442, 0x1430, 0x141e, 0x140c).
-inline const uint16_t max_levels[4]={5186,5168,5150,5132};
+// Top results whose ownership selects the "maximum level" text. The reference
+// (OnRequestDialogArtifactUpgrade @00681ff0) has the level-5 ids 0x1442,
+// 0x1430, 0x141e, 0x140c; level 6 is the top now.
+inline const uint16_t max_levels[5]={5188,5170,5152,5134,9212};
 
 // Riddles shared by the fixed recipes (ArtifactDB::Init @004b90a0).
 namespace riddle {
@@ -58,6 +60,11 @@ constexpr const char* nature1="In a world of growth, this is forever locked, and
 constexpr const char* nature2="In a world of growth, this is forever locked, and all the dearer for it. I'd like two.";
 constexpr const char* brilliance1="If you're smart, you probably have plenty of this to spare. Just make sure you package it nicely - a well-wrapped gift to brighten my day, but only once.";
 constexpr const char* brilliance2="If you're smart, you probably have plenty of this to spare. Just make sure you package it nicely - a well-wrapped gift to brighten my day. Twice.";
+// Not in the reference: our own wording in the same style.
+constexpr const char* storm3="Bind a storm within a sphere, and place it in my grasp. Three times.";
+constexpr const char* chimes3="The Anemoi will play their song for you with this, and with three, so shall I.";
+constexpr const char* time1="It flies but has no wings, and nobody has ever held on to it. Catch what was, what is and what will be for me, once.";
+constexpr const char* time2="It flies but has no wings, and nobody has ever held on to it. Catch what was, what is and what will be for me, twice.";
 }
 // ArtifactDB::Init @004b90a0, in push order. The first ingredient is the
 // previous level; its "riddle" string is that item's name. Ids: Soul Stone
@@ -81,6 +88,21 @@ inline const Fixed fixed[16]={
     {5128,{{5126,1,"Ancestral Totem of Wisdom : Level 2"},{5202,1,riddle::soul1},{5106,1,riddle::chimes1},{5074,1,riddle::brilliance1}}},
     {5130,{{5128,1,"Ancestral Totem of Wisdom : Level 3"},{5202,2,riddle::soul2},{5204,1,riddle::storm1},{5074,1,riddle::brilliance1}}},
     {5132,{{5130,1,"Ancestral Totem of Wisdom : Level 4"},{5202,2,riddle::soul2},{5104,2,riddle::mirror2},{5074,2,riddle::brilliance2}}},
+};
+// Newer than the reference: the Orb of Time and every level 6. Ingredients from
+// growtopiawiki.com (its level-5 rows equal the table above). Crystallized Time
+// 7186. The live game unlocks level 6 for 9,000 Royal Winter Seals; this server
+// has no seals to spend, so level 6 is open to everyone.
+inline const Fixed newer[9]={
+    {7168,{{7166,1,"Ancestral Orb of Time"},{5202,1,riddle::soul1},{5106,1,riddle::chimes1},{7186,1,riddle::time1}}},
+    {7170,{{7168,1,"Ancestral Orb of Time : Level 2"},{5202,1,riddle::soul1},{5104,1,riddle::mirror1},{7186,1,riddle::time1}}},
+    {7172,{{7170,1,"Ancestral Orb of Time : Level 3"},{5202,2,riddle::soul2},{5204,1,riddle::storm1},{7186,1,riddle::time1}}},
+    {7174,{{7172,1,"Ancestral Orb of Time : Level 4"},{5202,2,riddle::soul2},{5106,2,riddle::chimes2},{7186,2,riddle::time2}}},
+    {9212,{{7174,1,"Ancestral Orb of Time : Level 5"},{5202,2,riddle::soul2},{5104,3,riddle::mirror3},{7186,2,riddle::time2}}},
+    {5188,{{5186,1,"Ancestral Lens of Riches : Level 5"},{5202,2,riddle::soul2},{5204,3,riddle::storm3},{5072,2,riddle::wealth2}}},
+    {5152,{{5150,1,"Ancestral Tesseract of Dimensions : Level 5"},{5202,2,riddle::soul2},{5104,3,riddle::mirror3},{5070,2,riddle::reality2}}},
+    {5170,{{5168,1,"Ancestral Seed of Life : Level 5"},{5202,2,riddle::soul2},{5204,3,riddle::storm3},{5076,2,riddle::nature2}}},
+    {5134,{{5132,1,"Ancestral Totem of Wisdom : Level 5"},{5202,2,riddle::soul2},{5106,3,riddle::chimes3},{5074,2,riddle::brilliance2}}},
 };
 // ArtifactDB::SetRecipeOfTheDay @004b7870: case = day index, always count 5.
 inline const Resource daily[34]={
@@ -129,11 +151,13 @@ inline const Resource& of_the_day(int day) { return day>=0 && day<34?daily[day]:
 // the day's ingredient appended; list order is the Init order.
 inline std::vector<Recipe> build(int day) {
     std::vector<Recipe> out;
-    for(const auto& f:fixed) {
+    auto add=[&](const Fixed& f) {
         Recipe r{f.result,{f.needs,f.needs+4}};
         r.needs.push_back(of_the_day(day));
         out.push_back(std::move(r));
-    }
+    };
+    for(const auto& f:fixed) add(f);
+    for(const auto& f:newer) add(f);
     return out;
 }
 // ResetOrNot @004c14c0 / GetAllRecipe @004c1180: rebuild when the day moved.
@@ -168,7 +192,7 @@ inline bool craft(gameplay::Inventory& inv,const Recipe& r) {
     return true;
 }
 inline int family_of(uint16_t id) {
-    for(int f=0;f<4;++f) for(auto v:families[f]) if(v==id) return f;
+    for(int f=0;f<5;++f) for(auto v:families[f]) if(v==id) return f;
     return -1;
 }
 // CheckIfUpgradeAbleArtifactIsInInventory @0051ae60: any level of any line.
@@ -177,7 +201,7 @@ inline bool owns_any(const gameplay::Inventory& inv) {
     return false;
 }
 // CheckIfArtifactUpgradeAlreadyDone @0051ab10: only the level-2 results
-// (0x143c, 0x142a, 0x1406, 0x1418) check the line's levels 2+; any other id
+// (0x143c, 0x142a, 0x1406, 0x1418, and here the Orb's) check the line's levels 2+; any other id
 // returns false.
 inline bool already_done(const gameplay::Inventory& inv,uint16_t result) {
     const int f=family_of(result);
@@ -250,6 +274,9 @@ inline const std::pair<uint16_t,const char*> catalog_names[]={
     {5166,"Ancestral Seed of Life : Level 4"},{5168,"Ancestral Seed of Life : Level 5"},{5170,"Ancestral Seed of Life : Level 6"},
     {5078,"Ancestral Totem of Wisdom"},{5126,"Ancestral Totem of Wisdom : Level 2"},{5128,"Ancestral Totem of Wisdom : Level 3"},
     {5130,"Ancestral Totem of Wisdom : Level 4"},{5132,"Ancestral Totem of Wisdom : Level 5"},{5134,"Ancestral Totem of Wisdom : Level 6"},
+    {7166,"Ancestral Orb of Time"},{7168,"Ancestral Orb of Time : Level 2"},{7170,"Ancestral Orb of Time : Level 3"},
+    {7172,"Ancestral Orb of Time : Level 4"},{7174,"Ancestral Orb of Time : Level 5"},{9212,"Ancestral Orb of Time : Level 6"},
+    {7186,"Crystallized Time"},
     {5202,"Soul Stone"},{5104,"Celestial Kaleidoscope"},{5204,"Plasma Globe"},{5106,"Harmonic Chimes"},
     {5070,"Crystallized Reality"},{5072,"Crystallized Wealth"},{5074,"Crystallized Brilliance"},{5076,"Crystallized Nature"},
     // Recipe-of-the-day ingredients, day 0..33 then the default branch.
@@ -312,9 +339,9 @@ inline void self_test() {
     check(day_index(0)==0 && day_index(86399)==0 && day_index(86400)==1,"day boundaries");
     check(day_index(int64_t(86400)*34)==0 && day_index(int64_t(86400)*35+5)==1,"34-day rotation");
     check(of_the_day(0).id==872 && of_the_day(33).id==684 && of_the_day(34).id==988,"recipe of the day table");
-    // Init: 16 recipes, previous level first, daily ingredient last.
+    // Init: 16 recipes and the 9 newer ones, previous level first, daily ingredient last.
     const auto list=build(4);
-    check(list.size()==16 && list[0].result==5180 && list[15].result==5132,"recipe count and order");
+    check(list.size()==25 && list[0].result==5180 && list[15].result==5132,"recipe count and order");
     for(const auto& r:list) {
         check(r.needs.size()==5 && r.needs[4].id==1420 && r.needs[4].count==5,"daily ingredient appended");
         const int f=family_of(r.result);
@@ -322,7 +349,9 @@ inline void self_test() {
     }
     // GetRecipeFromResultId and ResetOrNot.
     check(find(list,5186) && find(list,5186)->needs[2].id==5104 && find(list,5186)->needs[2].count==3,"lookup lens level 5");
-    check(!find(list,5188) && !find(list,0) && !find(list,5084),"no recipe for base or level 6");
+    check(!find(list,0) && !find(list,5084) && !find(list,7166),"no recipe for a base artifact");
+    for(const auto& f:families) for(int i=1;i<6;++i)
+        check(find(list,f[i]) && find(list,f[i])->needs[0].id==f[i-1],"every level grows from the one below");
     db()={};
     check(all_recipes(86400*7)[3].needs[4].id==186 && db().day==7,"cache built for day 7");
     check(all_recipes(86400*8)[3].needs[4].id==780 && db().day==8,"cache rebuilt next day");
@@ -347,6 +376,8 @@ inline void self_test() {
     const auto blocked=main_dialog(base,list,name);
     check(blocked.find("upgrade-5162")==std::string::npos && blocked.find("You can only upgrade one of each")!=std::string::npos,"base blocked after upgrade");
     gameplay::Inventory top; top.add(5186,1);
+    check(main_dialog(top,list,name).find("upgrade-5188|Upgrade to #5188")!=std::string::npos,"level 5 is not the top");
+    top={}; top.add(5188,1);
     check(main_dialog(top,list,name).find("already at the maximum level")!=std::string::npos,"maximum level text");
     check(button_id("upgrade-5180","upgrade")==5180 && button_id("upgrade","upgrade")==0,"button ids");
     check(result_dialog(true).find("completecraft_success")!=std::string::npos && result_dialog(false).find("displeased")!=std::string::npos,"result dialogs");
