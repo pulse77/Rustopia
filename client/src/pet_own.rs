@@ -327,6 +327,13 @@ impl Pet {
         let at = [feet[0] - self.own.sway.offset, feet[1] - 48.];
         std::iter::once(at).chain(self.twin.map(|_| [at[0] - 34. * dir, at[1]]))
     }
+    /// Where the follower of a Minokawa or a fire ball is, and whether it looks left.
+    pub(crate) fn follower_at(&self) -> [f32; 2] {
+        self.own.at
+    }
+    pub(crate) fn follower_left(&self) -> bool {
+        self.own.steps.first().is_some_and(|step| step.left)
+    }
     /// The Enfield is off the ground.
     pub(crate) fn soars(&self) -> bool {
         self.item == ENFIELD && (self.own.flight > 0. || (self.pos[1] - self.steps[0].pos[1]).abs() > 1.)

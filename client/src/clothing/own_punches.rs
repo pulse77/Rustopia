@@ -122,7 +122,9 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
         out.plain(emit);
         return out;
     }
-    if crate::clothing::weapons::start(player, item, target, count, rand, &mut out) {
+    if crate::clothing::weapons::start(player, item, target, count, rand, &mut out)
+        || crate::clothing::shots::start(player, item, target, count, rand, &mut out)
+    {
         return out;
     }
     match item {

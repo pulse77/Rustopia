@@ -83,6 +83,7 @@ pub struct State {
     pub late: clothing::late_emitters::State,
     /// What the items of `clothing::weapons` remember.
     pub weapons: clothing::weapons::State,
+    pub shots: clothing::shots::State,
     pub shield: clothing::shields::State,
     pub soulbinder: clothing::soulbinder::State,
     pub axe: clothing::axe::State,
@@ -109,7 +110,7 @@ impl State {
 /// and `SwitchOffClothingParticles` make it.
 pub fn update(player: &mut Player) {
     let punch = player.pose.interaction.as_mut().filter(|a| !a.build && a.begun);
-    let Some(action) = punch else { return };
+    let Some(action) = punch else { return clothing::shots::rest(player) };
     // `kind` is 0 where the fist stretches.
     let kind = if action.weapon.fired != 0 { action.weapon.fired } else { action.weapon.kind };
     let target = action.target;
@@ -125,6 +126,11 @@ pub fn update(player: &mut Player) {
     if let Some((slot, recipe, emit)) = clothing::mask_punches::wings(player, target) {
         let emit = finish(player, emit);
         player.v2.hold_recipe(slot, recipe, emit);
+    }
+    let worn = clothing::own_punches::puncher(player, kind);
+    for (number, emit) in clothing::shots::lasting(player, worn, target) {
+        let emit = finish(player, emit);
+        player.v2.hold(u32::from(worn) * 16 + number, emit);
     }
     let Some(item) = puncher(kind, &player.looks()) else { return };
     if begins {
