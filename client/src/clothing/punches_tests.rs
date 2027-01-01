@@ -43,7 +43,11 @@ fn a_punch_starts_once_and_its_muzzle_lasts() {
     assert_eq!((once.len(), kinds(&held)), (0, vec![0x3ff]));
     strike(&mut p, MATRIX_VISOR);
     assert_eq!(kinds(&frame(&mut p).0), [0x400]);
+    // `OnPunchStop` comes a quarter of a second after the punch, whatever the arm does.
     p.pose.end_hand();
+    let (once, held) = frame(&mut p);
+    assert_eq!((once.len(), kinds(&held)), (0, vec![0x3ff]));
+    p.pose.clock += 251;
     let (once, held) = frame(&mut p);
     assert!(once.is_empty() && held.is_empty());
 }

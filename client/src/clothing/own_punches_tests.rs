@@ -253,3 +253,30 @@ fn no_punch_sends_off_an_endless_emitter() {
         }
     }
 }
+#[test]
+fn what_burns_for_a_punch_outlasts_the_fist_and_runs_on_into_the_next_punch() {
+    let mut p = wearing(6, 12842);
+    (p.extra.punch_type, p.pose.clock) = (246, 1000);
+    let mut system = crate::particle_v2::System::seeded(1);
+    let mut counts = Vec::new();
+    for frame in 0..60 {
+        if matches!(frame, 2 | 16 | 30) {
+            p.pose.interact(TARGET, false);
+            let action = p.pose.interaction.as_mut().unwrap();
+            (action.begun, action.weapon.fired) = (true, 246);
+        }
+        // The fist is back after twelve frames.
+        if matches!(frame, 14 | 28 | 42) {
+            p.pose.interaction = None;
+        }
+        p.pose.clock += 16;
+        crate::clothing::punches::update(&mut p);
+        let mut v2 = std::mem::take(&mut p.v2);
+        system.collect(p.net_id, &mut v2);
+        system.advance(0.016);
+        counts.push(system.alive().filter(|a| a.0 == 0x5ae).count());
+    }
+    assert!(counts[3..26].iter().all(|n| *n == 4), "{counts:?}");
+    assert!(counts[28..44].iter().all(|n| *n == 8), "{counts:?}");
+    assert_eq!(counts[50], 0, "{counts:?}");
+}

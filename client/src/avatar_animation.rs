@@ -134,9 +134,6 @@ pub struct HandAction {
     pub emit_clock: f32,
     /// Set once the punch has begun, by `weapon_punch::begin`.
     pub begun: bool,
-    /// Came while another punch was still on, whose weapon it carries until it begins. The original
-    /// does not stop that one: `OnPunchStop` comes 250 ms after the last punch (5.43 140a583a0).
-    pub follows: bool,
     /// Set once `clothing::punches` has seen the punch.
     pub announced: bool,
     /// Set once `clothing::weapons` has put the target where the tile's health wants it.
@@ -201,7 +198,6 @@ impl PlayerAnimation {
         if self.emote().is_some() {
             self.state = AnimationState::Idle;
         }
-        let before = self.interaction.take().filter(|a| !build && !a.build && (a.begun || a.follows));
         self.interaction = Some(HandAction {
             build,
             target,
@@ -210,10 +206,9 @@ impl PlayerAnimation {
             scale: [0.01; 2],
             emit_clock: 0.,
             begun: false,
-            follows: before.is_some(),
             announced: false,
             aimed: false,
-            weapon: before.map_or_else(Default::default, |a| a.weapon),
+            weapon: Default::default(),
         });
     }
     /// The stretched fist of an ordinary punch, or the arm that builds.

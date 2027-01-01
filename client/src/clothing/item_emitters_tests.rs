@@ -25,7 +25,6 @@ fn punch(p: &mut Player, ahead: f32, kind: u8) {
         scale: [1.; 2],
         emit_clock: 0.,
         begun: true,
-        follows: false,
         announced: true,
         aimed: false,
         weapon,

@@ -67,7 +67,6 @@ fn a_punch_sends_it_and_ends_with_a_flash() {
         scale: [1.; 2],
         emit_clock: 0.,
         begun: true,
-        follows: false,
         announced: true,
         aimed: false,
         weapon: Default::default(),

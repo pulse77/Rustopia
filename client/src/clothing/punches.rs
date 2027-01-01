@@ -88,6 +88,8 @@ pub struct State {
     /// What the items of `clothing::weapons` remember.
     pub weapons: clothing::weapons::State,
     pub shots: clothing::shots::State,
+    /// The punch that began last.
+    last: Option<Last>,
     /// `m_harnessHorseOffsetY`, and how much further up the towed jet ski rides on a block.
     pub harness: f32,
     pub ski: f32,
@@ -121,16 +123,35 @@ impl State {
     }
 }
 
+/// `OnPunchStop` comes this long after the last punch (5.43 140a583a0).
+const PUNCH_MS: u64 = 250;
+#[derive(Clone, Copy, Debug)]
+struct Last {
+    kind: u8,
+    target: [f32; 2],
+    since: u64,
+}
+
 /// One frame of a player. A held emitter that is not asked for again stops, as `OnPunchStop`
 /// and `SwitchOffClothingParticles` make it.
 pub fn update(player: &mut Player) {
-    let punch = player.pose.interaction.as_mut().filter(|a| !a.build && (a.begun || a.follows));
-    let Some(action) = punch else { return clothing::shots::rest(player) };
-    // `kind` is 0 where the fist stretches.
-    let kind = if action.weapon.fired != 0 { action.weapon.fired } else { action.weapon.kind };
-    let target = action.target;
-    // Not by its time: one punch can follow another before that has moved on.
-    let begins = action.begun && !std::mem::replace(&mut action.announced, true);
+    let clock = player.pose.clock;
+    let (mut begins, mut last) = (false, player.clothing_punches.last);
+    match &mut player.pose.interaction {
+        Some(action) if action.build => last = None,
+        Some(action) if action.begun => {
+            // `kind` is 0 where the fist stretches.
+            let kind = if action.weapon.fired != 0 { action.weapon.fired } else { action.weapon.kind };
+            // Not by its time: one punch can follow another before that has moved on.
+            begins = !std::mem::replace(&mut action.announced, true);
+            let since = last.filter(|_| !begins).map_or(clock, |last| last.since);
+            last = Some(Last { kind, target: action.target, since });
+        }
+        // The fist is back before `OnPunchStop` comes, and another punch may not have begun yet.
+        _ => last = last.filter(|last| clock.saturating_sub(last.since) <= PUNCH_MS),
+    }
+    player.clothing_punches.last = last;
+    let Some(Last { kind, target, .. }) = last else { return clothing::shots::rest(player) };
     if begins {
         let state = &mut player.clothing_punches;
         state.count = state.count.wrapping_add(1) & i32::MAX;
