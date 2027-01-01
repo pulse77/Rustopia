@@ -488,7 +488,7 @@ fn pose(player: &Player) -> [Arm; 2] {
     };
     let rest = if walk && looks[HAT] == 9454 {
         both(270. - f1 * 10., 280. - f2 * 10., 300.)
-    } else if walk && looks.iter().any(|id| BALANCED.contains(id)) {
+    } else if walk && (looks.iter().any(|id| BALANCED.contains(id)) || player.wardrobe.any("ShouldHover")) {
         both(315., 45., 300.)
     } else {
         [None; 2]
@@ -541,7 +541,9 @@ fn arms(player: &mut Player, before: [f32; 2], dt: f32) {
     let looks = player.looks();
     // Three of the gliding shoes keep the feet still in the air as well.
     let still = match player.pose.state {
-        AnimationState::Walk => looks.iter().any(|id| GLIDING.contains(id)),
+        AnimationState::Walk => {
+            looks.iter().any(|id| GLIDING.contains(id)) || player.wardrobe.any("ShouldHover")
+        }
         AnimationState::Air => matches!(looks[SHOES], 10390 | 11012 | 11670),
         _ => false,
     };

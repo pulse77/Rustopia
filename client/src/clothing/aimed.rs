@@ -289,6 +289,8 @@ pub fn arms(player: &Player, [back, front]: [f32; 2]) -> [f32; 2] {
         ANCHOR | ROYAL_ANCHOR if state.anchor == Anchor::Circling => return [0., front],
         // At rest the scythe lies over the shoulder.
         SCYTHE if player.pose.interaction.is_none() => return [200., front],
+        // Held level, 5.43 14073e010.
+        SPIDER_SNIPER if player.pose.interaction.is_none() && player.grounded => return [330., 10.],
         _ => {}
     }
     let Some(target) = aim(player) else { return [back, front] };

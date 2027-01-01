@@ -18,6 +18,7 @@ use crate::{
     clothing::{
         self,
         effects::{Effects, Figure, Sprite},
+        mounts::Trousers,
     },
     furniture,
     items::{ItemDatabase, ItemInfo},
@@ -33,12 +34,14 @@ const BACK: usize = 6;
 const HAIR: usize = 7;
 
 const SIT: &str = "game/player_sit.rttex";
+const SIT2: &str = "game/player_sit2.rttex";
 const HORSE_PANTS: &str = "game/player_horsepants.rttex";
 const ORB: &str = "game/player_handitem7.rttex";
 const SPARKS: &str = "game/particles10.rttex";
 /// Sheets that may be needed although no worn item names them: a server flag or a flash uses them.
-pub const ASSETS: [&str; 6] = [
+pub const ASSETS: [&str; 7] = [
     SIT,
+    SIT2,
     HORSE_PANTS,
     "game/player_faceitem6.rttex",
     "game/player_hair3.rttex",
@@ -152,6 +155,42 @@ pub struct RiderLegs {
     pub always_between: bool,
 }
 
+/// The colour of trousers that are not drawn with their own picture: the seed colour of the item,
+/// or bare skin.
+fn trouser_tint(player: &Player, db: &ItemDatabase, fig: Figure, other: u32, skin: u32) -> [u8; 4] {
+    let pants = player.looks()[PANTS];
+    let seed = db.records.get(usize::from(pants) + 1).filter(|_| pants != 0);
+    let mut colour = seed.map_or(skin, |seed| combine(seed.seed_color, other));
+    if let Some(item) = db.records.get(usize::from(pants)).filter(|_| !matches!(pants, 0 | RAPTOR_LEGS)) {
+        colour = rainbow(item, colour, fig.ms);
+    }
+    if fig.shadow { [0, 0, 0, 255] } else { color(player.extra.balloon.wash(colour)) }
+}
+/// The trousers of somebody who rides, `down` below their place. `None` for the worn picture.
+pub fn mounted_legs(
+    player: &Player,
+    db: &ItemDatabase,
+    fig: Figure,
+    [other, skin]: [u32; 2],
+    picture: Trousers,
+    down: f32,
+) -> Option<Sprite<'static>> {
+    let (sheet, cell, size, low) = match picture {
+        Trousers::Worn => return None,
+        Trousers::Astride(column) => (HORSE_PANTS, [column, 0], 16, 0.),
+        Trousers::Seated(cell) => (SIT, cell, 32, 8.),
+        Trousers::Deep(cell) => (SIT2, cell, 32, 8.),
+    };
+    if player.invisible || player.state[0] & 4 != 0 && player.looks()[PANTS] == 0 {
+        return None;
+    }
+    let tint = trouser_tint(player, db, fig, other, skin);
+    Some(Sprite {
+        flipped: player.facing_left,
+        ..sprite(sheet, cell, size, [fig.center, fig.bottom + down + low], 2, tint)
+    })
+}
+
 /// `None` for everybody who does not ride a motorcycle. `other` and `skin` are the clothes' and
 /// the skin colour of the figure.
 pub fn rider_legs(player: &Player, db: &ItemDatabase, fig: Figure, other: u32, skin: u32) -> Option<RiderLegs> {
@@ -159,15 +198,8 @@ pub fn rider_legs(player: &Player, db: &ItemDatabase, fig: Figure, other: u32, s
     if !is_motorcycle(worn[SHOES]) || ghost(player) || player.invisible || player.state[0] & 4 != 0 {
         return None;
     }
-    let pants = worn[PANTS];
-    let raptor = pants == RAPTOR_LEGS;
-    // The trousers' colour is the seed colour of the item, or bare skin.
-    let seed = db.records.get(usize::from(pants) + 1).filter(|_| pants != 0);
-    let mut colour = seed.map_or(skin, |seed| combine(seed.seed_color, other));
-    if let Some(item) = db.records.get(usize::from(pants)).filter(|_| pants != 0 && !raptor) {
-        colour = rainbow(item, colour, fig.ms);
-    }
-    let tint = if fig.shadow { [0, 0, 0, 255] } else { color(player.extra.balloon.wash(colour)) };
+    let raptor = worn[PANTS] == RAPTOR_LEGS;
+    let tint = trouser_tint(player, db, fig, other, skin);
     let [dx, dy] = if raptor { [0.; 2] } else { trouser_offset(player) };
     let at = [fig.center + dx, fig.bottom + dy - 1.];
     let leg = |sheet, cell, size, down| Sprite {

@@ -48,7 +48,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
     match id {
         HARVEST_SHAWL => &[PARTICLES3, COSMETICS1],
         EAGLE_CROWN => &[PARTICLES3, COSMETICS1],
-        STEAMPUNK_CLOCK => &[GEAR, PARTICLES7],
+        STEAMPUNK_CLOCK => &[GEAR, PARTICLES7, LARGE2],
         HELPING_HAND => &[PARTICLES7],
         CHIVO_MASK => &[COSMETICS2, LARGE2],
         FALL_WINGS => &[LARGE3],
@@ -503,6 +503,16 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
             pen.round(GEAR, 64, [3, 2], -24., 1., clock.angle, 1.);
             pen.round(GEAR, 64, [frame(ms, 1000, 4), 3], -24., 1., 0., 1.);
             pen.round(PARTICLES7, 32, [8, 4], -24., 1., clock.angle, 1.);
+            // `DrawGlow` 1406fc010: four lights, each growing for three seconds and then another
+            // one at another angle.
+            for n in 0..4 {
+                let (time, turn) = ((ms + n * 750) % 3000, (ms + n * 750) / 3000 * 4 + n);
+                let size = 0.7 + 1.05 * time as f32 / 3000.;
+                let look = turn.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32;
+                let angle = (look / 2 % 360) as f32;
+                let alpha = ((1. - size / 1.75) * 10.).min(1.);
+                pen.round(LARGE2, 64, [4 + (look % 2) as u32, 2], -24., size, angle, alpha);
+            }
             for size in [clock.jump, clock.fall].into_iter().flatten() {
                 let before = pen.out.len();
                 pen.round(GEAR, 64, [3, 2], -24., size, clock.angle, size * 40. / 255.);

@@ -1,5 +1,8 @@
 //! Layered Windows avatar. See docs/research/avatar-rendering-research/.
-use crate::clothing::effects::{self as effects, Sprite};
+use crate::clothing::{
+    effects::{self as effects, Sprite},
+    mounts,
+};
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
@@ -122,6 +125,8 @@ fn opaque(tint: u32) -> bool {
 const HURT: u32 = 0x8080_ffff;
 /// 5.63 CalcColors `1403fd345`: the dying avatar's skin and clothes.
 const DEAD: u32 = 0xdcf0_c8ff;
+/// Colourised, with bare skin as the second colour.
+const COLORIZE_WITH_SKIN: u8 = 27;
 /// Visual effects that colour an item with item id+1's seed colours and draw a second,
 /// overlay-coloured frame (mask 0xc008500000: 20, 22, 27, 38 PETCOLORED, 39).
 fn colorized(effect: u8) -> bool {
@@ -290,11 +295,12 @@ pub(crate) fn figure_layers<'a>(
         || crate::furniture::sleeping_on_bed(player)
         || player.state[0] & 1 << 16 != 0;
     let hover = if whole && !still {
-        effects::hover(&player.looks(), ms)
+        effects::hover(&player.looks(), wardrobe.any("ShouldHover"), ms)
             + crate::clothing::classes::lift(player, ms)
             + crate::clothing::hands::lift(player, ms)
             + crate::clothing::transformations::lift(player, ms)
-            + crate::lightning_punch::rider_lift(player)
+            + mounts::lift(player)
+            + mounts::carriage_lift(player)
     } else {
         0.
     };
@@ -313,6 +319,8 @@ pub(crate) fn figure_layers<'a>(
     };
     let angles = crate::clothing::hands::arm_angles(player, wardrobe.arms(player.pose.angles));
     let steps = wardrobe.feet(player.pose.bob);
+    // Shoes float along with their wearer (5.43 `RenderShoes`).
+    let sole = ground + hover;
     // Two rifles and an anchor shake both arms.
     let shaken = if whole {
         crate::clothing::aimed::shift(player, ms) * if player.facing_left { -1. } else { 1. }
@@ -344,7 +352,7 @@ pub(crate) fn figure_layers<'a>(
         }
         let shown = ["RenderHat", "RenderBackHat", "RenderHair", "RenderBackHair", "RenderFaceItem"];
         if whole || shown.contains(&list) {
-            result.extend(wardrobe.layers(list, shadow, [center, ground]).into_iter().map(|layer| Layer {
+            result.extend(wardrobe.layers(list, shadow, [center, sole]).into_iter().map(|layer| Layer {
                 custom: Some(layer),
                 ..Layer::base("", [0; 2], [0.; 2], 0, WHITE)
             }));
@@ -699,6 +707,7 @@ pub(crate) fn figure_layers<'a>(
         skin,
     );
     body.cell[0] = u32::from(player.looks()[1] != 0) | (u32::from(player.looks()[2] != 0) << 1);
+    body.cell[1] = u32::from(whole && mounts::legless(player));
     if look.portrait.is_some() {
         // The severed head is a 32x16 cell whose bottom is 16 px above the baseline.
         body = Layer::base("game/player_severedhead.rttex", [32, 16], [center, bottom - 16.], 2, skin);
@@ -714,18 +723,19 @@ pub(crate) fn figure_layers<'a>(
         }
         (false, true) if look.portrait.is_none() => {
             let mut head = Layer::base("game/player_severedhead.rttex", [32, 16], [center, bottom - 16.], 2, skin);
-            head.cell[0] = body.cell[0];
+            head.cell = [body.cell[0], 0];
             result.push(head);
         }
         _ => result.push(body),
     }
     let legs = look.portrait.is_none() && !look.hides(Body::NO_LEGS) && !hidden(part::LEGS);
-    let bare_legs = legs && !wardrobe.hides_legs();
+    let bare_legs = legs && !wardrobe.hides_legs() && !(whole && mounts::no_legs(player));
+    let stretch = if whole { mounts::leg_stretch(player) } else { 0. };
     for (i, bob) in [steps[1], steps[0]]
         .into_iter()
         .enumerate()
     {
-        let height = bob + 2.;
+        let height = bob + 2. + stretch;
         if height <= 0. || !bare_legs {
             continue;
         }
@@ -815,16 +825,38 @@ pub(crate) fn figure_layers<'a>(
             result.push(lids);
         }
     }
-    // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
-    // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
     // NO_FEET hides worn shoes as well, except the two of ItemIgnoresNoFeetFlag.
     let feet = look.portrait.is_none()
         && !hidden(part::LEGS)
         && (!look.hides(Body::NO_FEET) || matches!(player.looks()[3], 0x23b0 | 0x23b2));
+    // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
+    // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
+    let push_bare = |result: &mut Vec<Layer<'a>>| {
+        let plain = || {
+            let asset = std::str::from_utf8(&db.records.get(250)?.texture).ok().filter(|asset| !asset.is_empty())?;
+            let cells = db.records.get(832)?;
+            Some((asset, [cells.texture_x as u32, cells.texture_y as u32]))
+        };
+        let Some((asset, [column, pair])) = look.feet.or_else(plain).filter(|_| feet) else { return };
+        for i in 0..2 {
+            let mut foot = Layer::base(asset, [32, 32], [center, sole + steps[i]], 2, skin);
+            foot.cell = [column, pair * 2 + 1 - i as u32];
+            result.push(foot);
+        }
+    };
     let push_shoes = |result: &mut Vec<Layer<'a>>| if !feet {
     } else if fighter {
         let figure = effects::Figure { bottom: bottom + raised, ..figure };
         result.extend(crate::body_effects::fighter_layers(player, db, figure).into_iter().map(Layer::from));
+    } else if whole
+        && !hidden(part::LEGS)
+        && let Some(parts) =
+            mounts::carriage_parts(player, db, effects::Figure { bottom: sole, ..figure }, skin, steps)
+    {
+        result.extend(parts.into_iter().map(|part| match part {
+            mounts::Part::Picture(sprite) => Layer::from(sprite),
+            mounts::Part::Rein { from, to, colour } => Layer { tint: WHITE, ..line(from, to, colour) },
+        }));
     } else if let Some(mut shoe) = wearable(3) {
         // 5.43 RenderFoot AR:15344: the team shoes 1812..=1820 take the team's own pair.
         let team = player.extra.battle.team;
@@ -834,54 +866,69 @@ pub(crate) fn figure_layers<'a>(
         {
             shoe.cell = [item.texture_x as u32, item.texture_y as u32];
         }
-        for i in 0..2 {
-            let mut foot = Layer::base(
-                shoe.asset,
-                [32, 32],
-                [center, ground + steps[i] + crate::lightning_punch::rider_shoes(player)],
-                2,
-                shoe.tint,
-            );
-            foot.cell = [shoe.cell[0], shoe.cell[1] * 2 + 1 - i as u32];
-            result.push(foot);
-            if whole {
-                let figure = effects::Figure { bottom: ground + steps[i], ..figure };
-                result.extend(crate::body_effects::shoe_wings(player, db, figure, i == 1).map(Layer::from));
+        let id = player.looks()[3];
+        if mounts::open(id) {
+            push_bare(result);
+        }
+        let side = 1. - 2. * f;
+        let mut push = |item: u16, mut sheet: Layer<'a>, halves: [mounts::Half; 2]| {
+            let record = &db.records[item as usize];
+            // Colourised shoes have a second picture beside the first, like shirts.
+            let seed = db
+                .records
+                .get(item as usize + 1)
+                .filter(|_| !shadow && colorized(record.visual_effect) && opaque(other));
+            if let Some(seed) = seed {
+                sheet.tint = color(combine(seed.seed_color, other));
+            }
+            for (i, half) in halves.into_iter().enumerate() {
+                let at = [center + side * half.at[0], sole + half.at[1]];
+                let mut foot = Layer::base(sheet.asset, [32, 32], at, 2, sheet.tint);
+                foot.cell = [sheet.cell[0] + half.column, sheet.cell[1] * 2 + 1 - i as u32];
+                result.push(foot);
+                if let Some(seed) = seed {
+                    foot.cell[0] += 1;
+                    let own = record.visual_effect == COLORIZE_WITH_SKIN;
+                    foot.tint = if own { skin } else { color(combine(seed.seed_overlay_color, other)) };
+                    result.push(foot);
+                }
+                if whole && item == id {
+                    let figure = effects::Figure { bottom: sole + steps[i], ..figure };
+                    result.extend(crate::body_effects::shoe_wings(player, db, figure, i == 1).map(Layer::from));
+                }
+            }
+        };
+        if whole {
+            for steed in mounts::steeds(player, steps, ms) {
+                let Some(item) = worn(db, steed.item) else { continue };
+                let Ok(asset) = std::str::from_utf8(&item.texture) else { continue };
+                let tint = match (shadow, steed.dark) {
+                    (true, _) => black,
+                    (_, true) => [128, 128, 128, 255],
+                    _ => WHITE,
+                };
+                let mut sheet = Layer::base(asset, [32, 32], [0.; 2], 2, tint);
+                sheet.cell = [item.texture_x as u32, item.texture_y as u32];
+                push(steed.item, sheet, steed.halves);
             }
         }
+        let halves = if whole {
+            let rate = u64::from(db.records[id as usize].audio_volume);
+            mounts::shoes(player, if rate == 0 { 200 } else { rate }, steps, ms)
+        } else {
+            steps.map(|step| mounts::Half { column: 0, at: [0., step] })
+        };
+        push(id, shoe, halves);
     } else if whole
         && (classed(3) && !crate::clothing::classes::bare_feet(player)
             || wardrobe.replaces(3) && !wardrobe.any("NeedRenderBareFeetWithShoesItem"))
     {
-    } else if let Some((asset, [column, pair])) = look.feet {
-        for i in 0..2 {
-            let mut foot = Layer::base(asset, [32, 32], [center, ground + steps[i]], 2, skin);
-            foot.cell = [column, pair * 2 + 1 - i as u32];
-            result.push(foot);
-        }
-    } else if let (Some(texture), Some(metadata)) = (db.records.get(250), db.records.get(832)) {
-        if let Ok(asset) = std::str::from_utf8(&texture.texture) {
-            if !asset.is_empty() {
-                for i in 0..2 {
-                    let mut foot = Layer::base(
-                        asset,
-                        [32, 32],
-                        [center, ground + steps[i]],
-                        2,
-                        skin,
-                    );
-                    foot.cell = [
-                        metadata.texture_x as u32,
-                        metadata.texture_y as u32 * 2 + 1 - i as u32,
-                    ];
-                    result.push(foot);
-                }
-            }
-        }
+    } else {
+        push_bare(result);
     };
     // 5.43 AvatarRenderer::Render 140a71f70 (AR:4303-4390), ordinary path: shoes unless
     // IsForeground (item flag 0x2000, 140c992b0), pants, foreground shoes, shirt, then the
-    // chest item. Mount and vehicle shoe special cases are not reproduced.
+    // chest item. `mounts` has the order for those who ride.
     let in_front = |id: u16| db.records.get(id as usize).is_some_and(|item| id != 0 && item.flags & 0x2000 != 0);
     let shoes_in_front = in_front(player.looks()[3]);
     // The cardboard box shows only the shoes, itself, the front arm and what is in front.
@@ -904,17 +951,52 @@ pub(crate) fn figure_layers<'a>(
         result.push(ride.far.into());
         ride.near
     });
-    if between {
+    let mounted = if whole && near.is_none() { mounts::steps(player, shoes_in_front) } else { None };
+    let mount = |result: &mut Vec<Layer<'a>>, steps: &[mounts::Step]| {
+        for &step in steps {
+            match step {
+                mounts::Step::Shoes => {
+                    push_shoes(result);
+                    own(result, "RenderShoes");
+                }
+                mounts::Step::BareFeet => push_bare(result),
+                mounts::Step::Trousers(..) if !legs || wardrobe.hides_pants() => {}
+                mounts::Step::Trousers(mounts::Trousers::Worn, down) => {
+                    put(result, 2, wearable(2).map(|mut layer| {
+                        layer.anchor[1] += down;
+                        layer
+                    }));
+                    own(result, "RenderPants");
+                }
+                mounts::Step::Trousers(picture, down) => {
+                    let colours = [other, tints.skin];
+                    result.extend(
+                        crate::clothing::look_changes::mounted_legs(player, db, figure, colours, picture, down).map(|legs| {
+                            let mut legs = Layer::from(legs);
+                            if galaxy {
+                                legs.tint = black;
+                            }
+                            legs
+                        }),
+                    );
+                }
+            }
+        }
+    };
+    if let Some([before, _]) = &mounted {
+        mount(&mut result, before);
+    } else if between {
         push_shoes(&mut result);
         own(&mut result, "RenderShoes");
     }
-    if let Some(near) = near {
+    if mounted.is_some() {
+    } else if let Some(near) = near {
         result.push(near.into());
     } else if legs {
         put(&mut result, 2, wearable(2).filter(|_| !wardrobe.hides_pants()));
         own(&mut result, "RenderPants");
     }
-    if !between {
+    if mounted.is_none() && !between {
         push_shoes(&mut result);
         own(&mut result, "RenderShoes");
     }
@@ -934,6 +1016,9 @@ pub(crate) fn figure_layers<'a>(
         result.extend(effects::front(player, db, figure).into_iter().map(Layer::from));
     }
     own(&mut result, "RenderFrontpack");
+    if let Some([_, after]) = &mounted {
+        mount(&mut result, after);
+    }
     // 5.63 Render `140403336`/`140403395`: the chest item goes before the face, hair and
     // hat group, or after the hat when it has item flag 0x2000.
     let chest_in_front = in_front(player.looks()[8]);
@@ -1088,6 +1173,27 @@ fn styled(result: &mut Vec<Layer<'_>>, list: &str, player: &Player, fig: effects
         }
         _ => {}
     }
+}
+
+/// A line two pixels wide.
+fn line<'a>(from: [f32; 2], to: [f32; 2], tint: [u8; 4]) -> Layer<'a> {
+    let line = crate::item_renderer::Layer {
+        file: "",
+        size: [0.; 2],
+        cell: [0; 2],
+        at: from,
+        anchor: [0.; 2],
+        pivot: [0.; 2],
+        scale: [1.; 2],
+        angle: 0.,
+        left: false,
+        upside: false,
+        tint,
+        additive: false,
+        line: Some(to),
+        fixed: false,
+    };
+    Layer { custom: Some(line), ..Layer::base("", [0; 2], [0.; 2], 0, WHITE) }
 }
 
 /// The glow items.dat puts behind some items.

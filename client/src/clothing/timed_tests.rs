@@ -134,7 +134,8 @@ fn the_clock_shows_one_ring_per_jump() {
     run(&mut s, rising(), 0.2);
     let grown = s.clock.jump.unwrap();
     assert!((grown - 1.2).abs() < 0.03, "{grown}");
-    assert_eq!(seen(STEAMPUNK_CLOCK, "RenderAura", s, rising(), 0).len(), 4);
+    // Four pictures of the clock and its four glowing lights.
+    assert_eq!(seen(STEAMPUNK_CLOCK, "RenderAura", s, rising(), 0).len(), 8);
     run(&mut s, rising(), 1.);
     assert_eq!(s.clock.jump, None);
     run(&mut s, falling(), 0.5);

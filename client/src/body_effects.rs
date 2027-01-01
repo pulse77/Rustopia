@@ -291,7 +291,7 @@ pub fn fighter_hides_body(player: &Player) -> bool {
 pub fn fighter_raises(player: &Player) -> f32 {
     if fighter(player) && !player.body.fighter.on && player.pose.emote() != Some(Emote::Sleep) { 3. } else { 0. }
 }
-/// The star fighter, in place of the shoes: its far half, then its near half.
+/// The star fighter, in place of the shoes: its front half, then its back half.
 pub fn fighter_layers<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure) -> Vec<Sprite<'a>> {
     if !fighter(player) {
         return Vec::new();
@@ -313,9 +313,11 @@ pub fn fighter_layers<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure) ->
         .into_iter()
         .map(|(half, bob)| {
             let cell = [u32::from(item.texture_x) + column, u32::from(item.texture_y) * 2 + half + down];
+            // The front half is a cell ahead of the back one.
+            let ahead = if (half == 1) == player.facing_left { -16. } else { 16. };
             Sprite {
                 flipped: player.facing_left,
-                ..sprite(asset, cell, [fig.center, fig.bottom + bob - 2.], 2, fig.tint)
+                ..sprite(asset, cell, [fig.center + ahead, fig.bottom + bob - 2.], 2, fig.tint)
             }
         })
         .collect()

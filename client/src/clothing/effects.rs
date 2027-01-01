@@ -67,7 +67,7 @@ pub struct Sprite<'a> {
     pub additive: bool,
 }
 impl<'a> Sprite<'a> {
-    fn new(asset: &'a str, cell: [u32; 2], anchor: [f32; 2], alignment: u8, tint: [u8; 4]) -> Self {
+    pub fn new(asset: &'a str, cell: [u32; 2], anchor: [f32; 2], alignment: u8, tint: [u8; 4]) -> Self {
         Self {
             asset,
             cell,
@@ -661,8 +661,8 @@ pub fn back<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, fx: &Effects
             Some(orbs(sheet, cell, fig, m.left))
         }
         4534 | 8620 | 8862 | 9394 | 9172 | 9182 => {
-            let wide = matches!(id, 9172 | 9182);
-            let cell = if m.dancing { plain } else { plus(if wide { stroke * 2 } else { stroke }) };
+            // The picture between the two is the straps in front of most of them.
+            let cell = if m.dancing { plain } else { plus(if id == 9182 { stroke } else { stroke * 2 }) };
             let (apart, up) = if id == 9172 { (16., 6.) } else { (20., 0.) };
             Some(pair(sheet, [cell; 2], fig, apart, bottom - up))
         }
@@ -695,7 +695,7 @@ pub fn back<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, fx: &Effects
             };
             let lower = if matches!(player.looks()[PANTS], 6294 | 9950) { 3. } else { 0. };
             // They stand on the ground while the wearer hangs four pixels above it.
-            let y = bottom - 32. + lower - hover(&player.looks(), ms);
+            let y = bottom - 32. + lower - hover(&player.looks(), player.wardrobe.any("ShouldHover"), ms);
             Some(vec![Sprite {
                 size: [64; 2],
                 flipped: m.left,
@@ -723,7 +723,8 @@ fn rings<'a>(sheet: &'a str, cell: [u32; 2], fig: Figure, left: bool) -> Vec<Spr
         flipped: left,
         ..Sprite::new(sheet, cell, [fig.center, fig.bottom - 16.], 1, fig.tint)
     };
-    vec![ring(fig.ms, 1.), ring(fig.ms + 100, 1.3)]
+    // The larger one is half see-through and never coloured.
+    vec![ring(fig.ms, 1.), Sprite { tint: [255, 255, 255, 128], ..ring(fig.ms + 100, 1.3) }]
 }
 
 /// The part of a back item that is drawn over the body.
@@ -878,8 +879,9 @@ pub fn falling_arm(hand_active: bool) -> f32 {
 }
 
 /// How far below its place the avatar is drawn (negative is up) because of what it wears. Do not
-/// use it for somebody who sits, lies in bed or is transformed.
-pub fn hover(worn: &[u16; 9], ms: u64) -> f32 {
+/// use it for somebody who sits, lies in bed or is transformed. `carried` is for an item whose
+/// file says `ShouldHover` (5.43 `GetClotingAvatarOffset` 140a2ac40, flag 4).
+pub fn hover(worn: &[u16; 9], carried: bool, ms: u64) -> f32 {
     let floats = worn[HAND] == 1876
         || matches!(worn[SHOES], 1740 | 1758 | 3074 | 6372 | 8834 | 9252 | 11628)
         || worn[PANTS] == 4946
@@ -891,6 +893,7 @@ pub fn hover(worn: &[u16; 9], ms: u64) -> f32 {
     if floats {
         return -5. + 2. * pulse(ms, 1000);
     }
+    let lift = if carried { -5. + 2. * pulse(ms, 1000) } else { 0. };
     let shoes = match worn[SHOES] {
         9360 | 10066 | 10404 | 11310 => -8.,
         10668 => -10.,
@@ -905,9 +908,9 @@ pub fn hover(worn: &[u16; 9], ms: u64) -> f32 {
         _ => 0.,
     };
     if shoes != 0. {
-        return shoes;
+        return shoes + lift;
     }
-    match (worn[HAND], worn[BACK]) {
+    lift + match (worn[HAND], worn[BACK]) {
         (11326, _) => -10.,
         (13936, _) => -5.,
         (_, 8586) => -4.,

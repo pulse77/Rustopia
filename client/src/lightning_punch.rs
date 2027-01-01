@@ -473,30 +473,6 @@ pub fn stones<'a>(
     Some(crate::clothing::ancestral::soul_orb(player, item.id as u16, ms, pictures))
 }
 
-// ---- Riders ----
-
-/// How far down the figure is drawn on these vehicles (negative is up). The vehicle stays.
-pub fn rider_lift(player: &Player) -> f32 {
-    let looks = player.looks();
-    if ghost(player) || crate::clothing::transformations::form(player).is_some() {
-        return 0.;
-    }
-    match looks[SHOES] {
-        8898 | 8900 | 8902 | 8904 => -2.,
-        6376 | 7950 => -3.,
-        7296 | 7298 | 7918 | 8952 => -4.,
-        7384 if looks[PANTS] != 0xd88 => -6.,
-        _ => 0.,
-    }
-}
-/// How far below its place the vehicle itself is drawn.
-pub fn rider_shoes(player: &Player) -> f32 {
-    match player.looks()[SHOES] {
-        8956 | 8958 if !ghost(player) => 2.,
-        _ => 0.,
-    }
-}
-
 #[cfg(test)]
 #[path = "lightning_punch_tests.rs"]
 mod tests;

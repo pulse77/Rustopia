@@ -26,6 +26,7 @@ pub mod item_hits;
 pub mod look_changes;
 /// Emitters that last as long as the punch.
 pub mod mask_punches;
+pub mod mounts;
 /// Things that circle the wearer.
 pub mod orbits;
 /// The start of a punch with an item that has a class of its own.

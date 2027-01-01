@@ -156,7 +156,7 @@ fn star_fighter_unfolds_and_folds() {
     p.pose.bob = [0.; 2];
     let cells = |p: &Player, ms| fighter_layers(p, &db, at(ms)).iter().map(|s| s.cell).collect::<Vec<_>>();
     assert_eq!(cells(&p, 0), [[2, 11], [2, 10]]);
-    assert_eq!(fighter_layers(&p, &db, FIG)[0].anchor, [100., 198.]);
+    assert_eq!(fighter_layers(&p, &db, FIG).iter().map(|s| s.anchor).collect::<Vec<_>>(), [[116., 198.], [84., 198.]]);
     assert_eq!((fighter_hides_body(&p), fighter_raises(&p)), (false, 3.));
     p.body.may_2019 = TRANSFORMED;
     update(&mut p, false, 0, 0.001);

@@ -206,17 +206,3 @@ fn stones_float_beside_the_hand_and_pulse() {
     item.visual_effect = 0;
     assert_eq!(stones(&p, &item, [0.; 2], [255; 4], 0).unwrap().len(), 1);
 }
-
-#[test]
-fn riders_sit_above_their_vehicle() {
-    let mut p = player();
-    for (shoes, up, down) in [(0, 0., 0.), (6376, -3., 0.), (8958, 0., 2.), (8898, -2., 0.), (7384, -6., 0.)] {
-        p.clothing[SHOES] = shoes;
-        assert_eq!((rider_lift(&p), rider_shoes(&p)), (up, down), "{shoes}");
-    }
-    p.clothing[PANTS] = 0xd88;
-    assert_eq!(rider_lift(&p), 0.);
-    p.clothing[SHOES] = 6376;
-    p.state[0] |= 1 << 16;
-    assert_eq!(rider_lift(&p), 0.);
-}

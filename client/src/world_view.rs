@@ -1727,6 +1727,7 @@ impl WorldRenderer {
         seat.extend(crate::clothing::classes::sheets(id).into_iter().map(str::to_owned));
         seat.extend(crate::clothing::hands::sheets(id).into_iter().map(str::to_owned));
         seat.extend(crate::clothing::custom::sheets(id).iter().map(|s| s.to_string()));
+        seat.extend(crate::clothing::mounts::sheets(db, id));
         seat.extend(crate::clothing::ancestral::sheets(id).iter().map(|s| s.to_string()));
         // The same goes for the sheets of its own render file.
         let own = crate::clothing::render::sheets(db, id);

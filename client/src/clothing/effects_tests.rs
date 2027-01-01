@@ -115,13 +115,15 @@ fn stroke_wings_follow_the_jump() {
     let db = items();
     let mut p = wearing(BACK, 4534);
     let cell = |p: &Player| back(p, &db, FIG, &Effects::default()).unwrap()[0].cell;
-    assert_eq!(cell(&p), [3, 5]);
+    assert_eq!(cell(&p), [4, 5]);
     (p.grounded, p.velocity) = (false, [0., 50.]);
     assert_eq!(cell(&p), [2, 5]);
     p.velocity[1] = -50.;
-    assert_eq!(cell(&p), [3, 5]);
+    assert_eq!(cell(&p), [4, 5]);
     p.clothing[BACK] = 9172;
     assert_eq!(cell(&p), [4, 5]);
+    p.clothing[BACK] = 9182;
+    assert_eq!(cell(&p), [3, 5]);
 }
 
 #[test]
@@ -340,12 +342,15 @@ fn a_glow_is_four_faint_copies() {
 
 #[test]
 fn shoes_and_vehicles_lift_the_wearer() {
-    assert_eq!(hover(&[0; 9], 250), 0.);
-    assert_eq!(hover(&worn(SHOES, 3074), 0), -5.);
-    assert!((hover(&worn(HAND, 1876), 250) + 3.).abs() < 1e-4);
-    assert_eq!(hover(&worn(SHOES, 9360), 0), -8.);
-    assert_eq!(hover(&worn(SHOES, 7756), 0), 3.);
-    assert_eq!(hover(&worn(BACK, 8586), 0), -4.);
+    assert_eq!(hover(&[0; 9], false, 250), 0.);
+    assert_eq!(hover(&worn(SHOES, 3074), false, 0), -5.);
+    assert!((hover(&worn(HAND, 1876), false, 250) + 3.).abs() < 1e-4);
+    assert_eq!(hover(&worn(SHOES, 9360), false, 0), -8.);
+    assert_eq!(hover(&worn(SHOES, 7756), false, 0), 3.);
+    assert_eq!(hover(&worn(BACK, 8586), false, 0), -4.);
+    // A file with `ShouldHover` floats like them, on top of the height of shoes.
+    assert_eq!((hover(&[0; 9], true, 0), hover(&worn(SHOES, 9360), true, 0)), (-5., -13.));
+    assert_eq!(hover(&worn(SHOES, 3074), true, 0), -5.);
 }
 
 #[test]
