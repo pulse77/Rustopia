@@ -20,6 +20,8 @@ pub enum Setting {
 
 /// Nobody's billboard is drawn (5.43 `CLIENT_SETTING_DISABLE_BILLBOARD`).
 pub const DISABLE_BILLBOARD: u32 = 0x100;
+/// One's own guild does not show beside one's name.
+pub const DISABLE_GUILD_FLAG: u32 = 0x80;
 /// Signs, mannequins and named boards show no caption (5.63 1405183b0).
 pub const DISABLE_PLAYER_TEXT: u32 = 4;
 
@@ -38,7 +40,7 @@ pub const PERSONAL: [(&str, Setting); 10] = [
         Setting::BitAndVar(0x400, "check_no_profile_customization", 1),
     ),
     ("Disable guild invites", Setting::Bit(0x40)),
-    ("Disable guild flag", Setting::Bit(0x80)),
+    ("Disable guild flag", Setting::Bit(DISABLE_GUILD_FLAG)),
     ("Disable player text on signs and bulletin boards", Setting::Bit(DISABLE_PLAYER_TEXT)),
     ("Disable Billboard", Setting::Bit(DISABLE_BILLBOARD)),
     ("Disable In App Purchase options", Setting::Bit(8)),

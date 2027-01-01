@@ -21,6 +21,7 @@ pub struct Hud {
     pub offers_security: bool,
     /// The "Disable Billboard" setting.
     pub hide_billboards: bool,
+    pub hide_guild: bool,
     /// The "Disable player text on signs and bulletin boards" setting.
     pub hide_player_text: bool,
     /// The "Bubble Opacity" setting, for the captions of blocks.
@@ -94,6 +95,7 @@ impl Default for Hud {
             has_grow_id: false,
             offers_security: false,
             hide_billboards: false,
+            hide_guild: false,
             hide_player_text: false,
             bubble_opacity: 1.,
             authenticated: false,

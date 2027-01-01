@@ -292,11 +292,11 @@ impl SelectedTile {
 
 /// The wrench beside the name of a super supporter (state bit 24): half as large again,
 /// green and swinging. `icon` is the ordinary place. Everybody else gets `None`.
-pub fn supporter_wrench(player: &Player, icon: Rect, alpha: u8, now: Duration) -> Option<(Rect, [u8; 4], f32)> {
+pub fn supporter_wrench(player: &Player, icon: Rect, unit: f32, alpha: u8, now: Duration) -> Option<(Rect, [u8; 4], f32)> {
     if player.state[0] & 1 << 24 == 0 {
         return None;
     }
-    let rect = Rect { x: icon.x - 2., y: icon.y - 3., w: icon.w * 1.5, h: icon.h * 1.5 };
+    let rect = Rect { x: icon.x - 2. * unit, y: icon.y - 3. * unit, w: icon.w * 1.5, h: icon.h * 1.5 };
     Some((rect, [128, 255, 128, alpha], sin_pulse_by_ms(now, 3000.) * 20.))
 }
 

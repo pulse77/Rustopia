@@ -36,6 +36,7 @@ pub mod look_changes;
 pub mod mask_punches;
 pub mod mitt;
 pub mod mounts;
+pub mod name_height;
 /// Things that circle the wearer.
 pub mod orbits;
 /// Pictures that come and go, and wings with a wandering colour.

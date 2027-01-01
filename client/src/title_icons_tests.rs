@@ -53,7 +53,7 @@ fn the_usual_spawn_text_has_no_picture_and_keeps_the_usual_wrench() {
     assert_eq!(icons.titles[&3], Title::default());
     let mut c = Canvas::new(8, 8);
     let art = [&empty, &empty];
-    assert_eq!(icons.draw(&mut c, art, &db, &font(), 3, NAME, BADGES, Duration::ZERO), 0.);
+    assert_eq!(icons.draw(&mut c, art, &db, &font(), 3, NAME, BADGES, Duration::ZERO), [0.; 2]);
     let rect = Rect { x: 0., y: 0., w: 8., h: 8. };
     assert!(!icons.draw_wrench(&mut c, art, &db, 3, rect, 190, None));
 }
@@ -91,7 +91,7 @@ fn an_items_picture_is_drawn_on_the_sides_the_server_asks_for() {
         let mut c = Canvas::new(400, 200);
         // Without the emoticon the measure is twice the name's height: 20.
         let shift = icons.draw(&mut c, [&art, &art], &db, &font(), 5, NAME, BADGES, Duration::ZERO);
-        assert!((shift - moved).abs() < 0.01);
+        assert!((shift[0] - moved).abs() < 0.01);
         assert!(c.pixels.iter().any(|p| *p != 0));
         let list = places(&icons.titles[&5], NAME, 20., 1.);
         assert_eq!(list.len(), count);

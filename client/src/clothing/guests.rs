@@ -326,6 +326,11 @@ const ROYAL_BEASTFORMER: u16 = 14070;
 /// Of the emitters that keep running.
 const SLOT: u32 = 0x7_0000;
 
+/// Whether item `id` turns its wearer into one of `GUESTS`.
+pub fn belongs(id: u16) -> bool {
+    GUESTS.iter().any(|guest| guest.item == id)
+}
+
 /// Which of `GUESTS` the avatar is now. Ghosts are for the caller.
 pub fn guest(player: &Player) -> Option<usize> {
     let looks = player.looks();

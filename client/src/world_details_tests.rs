@@ -187,9 +187,9 @@ fn a_selected_tile_is_marked_for_half_a_minute() {
 fn the_wrench_of_a_supporter_is_larger_and_swings() {
     let (_, mut p) = scene();
     let icon = Rect { x: 50., y: 20., w: 12., h: 12. };
-    assert!(supporter_wrench(&p, icon, 190, NOW).is_none());
+    assert!(supporter_wrench(&p, icon, 1., 190, NOW).is_none());
     p.state[0] = 1 << 24;
-    let (rect, tint, angle) = supporter_wrench(&p, icon, 190, Duration::from_millis(750)).unwrap();
+    let (rect, tint, angle) = supporter_wrench(&p, icon, 1., 190, Duration::from_millis(750)).unwrap();
     assert_eq!([rect.x, rect.y, rect.w, rect.h], [48., 17., 18., 18.]);
     assert_eq!(tint, [128, 255, 128, 190]);
     close([angle, 0.], [20., 0.]);

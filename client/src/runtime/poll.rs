@@ -112,6 +112,7 @@ impl Client {
         }
         let bits = self.source.integer("Client", 0);
         hud.hide_billboards = bits & secondary::DISABLE_BILLBOARD != 0;
+        hud.hide_guild = bits & secondary::DISABLE_GUILD_FLAG != 0;
         hud.hide_player_text = bits & secondary::DISABLE_PLAYER_TEXT != 0;
         hud.bubble_opacity = self.settings.bubble_opacity;
         hud.offers_security = session.offers_security();

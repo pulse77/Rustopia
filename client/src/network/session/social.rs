@@ -381,7 +381,10 @@ impl Session {
                     }
                     b"OnChangeRoleSkin" => detail.role_skin = Some(number(1)?),
                     b"OnGuildDataChanged" => {
-                        detail.guild = [number(1)?, number(2)?, number(3)?, number(4)?]
+                        detail.guild = [number(1)?, number(2)?, number(3)?, number(4)?];
+                        if let Some(player) = self.avatars.actors.get_mut(&id) {
+                            player.extra.guild = detail.guild;
+                        }
                     }
                     b"OnSetFriendOfWorldOwner" => detail.owner_friend = number(1)? == 1,
                     b"OnBillboardChange" => {

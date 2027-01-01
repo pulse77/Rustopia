@@ -1042,10 +1042,6 @@ pub fn stops_walk(player: &Player) -> bool {
     let aura = &player.custom.aura;
     wears(player, INFINITY_AURA) && player.state[0] & 1 << 16 == 0 && aura.floating[aura.turn.preset]
 }
-/// How much higher the name stands (BannerBandolier GetUserNameOffset).
-pub fn name_offset(player: &Player) -> f32 {
-    if player.looks().contains(&BANDOLIER) { 35. } else { 0. }
-}
 /// `gate` for the sprites of the two render files, without and with a shadow pass.
 pub fn gates(player: &Player) -> Vec<(&'static str, [Gate; 2])> {
     const AURA: &[&str] = &["lightningSprite", "timeDilation"];

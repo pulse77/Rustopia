@@ -133,20 +133,20 @@ fn badge(faction: &Faction, now: Duration) -> Option<Badge> {
 
 /// The faction badge and bounty score of DrawPlayerNameLabel (`140508ba7`-`140508ee0`). An
 /// avatar with a faction shows it instead of its flag, guild or battle icon. `name` is the
-/// top left of the name, `height` the height of its text and `scale` the screen's scale.
+/// top left of the name, `height` the height of its text and `unit` a pixel of a 1024x768 window.
 pub(crate) fn draw_badge(
     c: &mut Canvas,
     res: &Resources,
     faction: &Faction,
     name: [f32; 2],
     height: f32,
-    scale: f32,
+    unit: [f32; 2],
     now: Duration,
 ) {
     let (Some(badge), Some(texture)) = (badge(faction, now), res.textures.get(ICONS)) else { return };
     // 12 left and 20 up, then half a 16 px frame; drawn 1.5 times its size.
-    let centre = [name[0] - 20. * scale, name[1] - 12. * scale];
-    let edge = 24. * scale;
+    let centre = [name[0] - 12. * unit[0] - 8., name[1] - 20. * unit[1] + 8.];
+    let edge = 24.;
     c.blit_rotated(
         texture,
         Rect { x: badge.frame[0] as f32 * 16., y: badge.frame[1] as f32 * 16., w: 16., h: 16. },

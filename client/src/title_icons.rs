@@ -175,10 +175,10 @@ impl TitleIcons {
         name: Name,
         badges: CountryBadges,
         now: Duration,
-    ) -> f32 {
-        let Some(title) = self.titles.get(&net_id) else { return 0. };
+    ) -> [f32; 2] {
+        let Some(title) = self.titles.get(&net_id) else { return [0.; 2] };
         let Some((texture, src)) = title.picture.as_ref().and_then(|p| find(art, items, p)) else {
-            return 0.;
+            return [0.; 2];
         };
         let measured = font.text_width(MEASURE.encode_utf8(&mut [0; 4]), name.scale * 2.);
         let em = if measured > 0. { measured } else { name.height * 2. };
@@ -281,14 +281,14 @@ fn places(title: &Title, name: Name, em: f32, pulse: f32) -> Vec<(Rect, bool)> {
     out
 }
 
-/// What comes after the name makes room for the pictures.
-fn shift(title: &Title, em: f32) -> f32 {
-    let share = match title.side {
-        1 => 0.25,
-        2 => 0.9,
-        _ => 1.25,
+/// What comes after the name makes room for the pictures, and then what stands before it.
+fn shift(title: &Title, em: f32) -> [f32; 2] {
+    let shares = match title.side {
+        1 => [0.25, 1.3],
+        2 => [0.9, 1.],
+        _ => [1.25, 2.15],
     };
-    em * title.scale * share
+    shares.map(|share| em * title.scale * share)
 }
 
 #[cfg(test)]

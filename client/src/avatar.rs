@@ -332,6 +332,8 @@ pub struct AvatarExtra {
     /// OnCountdownStart 140b79c50: seconds and score; OnCountdownEnd 140b79c30 zeroes.
     pub countdown: (f32, i32),
     pub battle: crate::battle::Member,
+    /// OnGuildDataChanged: guild, its world, emblem and role.
+    pub guild: [u32; 4],
     /// m_activeBattlePet, the pet a Battle Leash shows (game packet 33 event 0).
     pub leash_pet: u16,
     /// m_petBattleID >= 0: this player's pets are fighting.

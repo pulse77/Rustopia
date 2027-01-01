@@ -48,6 +48,7 @@ mod live_credentials;
 mod media;
 #[cfg(feature = "mod-menu")]
 mod mod_menu;
+mod name_label;
 mod network;
 mod npc_effects;
 mod npc_renderers;

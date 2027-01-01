@@ -3029,69 +3029,25 @@ impl WorldRenderer {
                 crate::player_marks::arrow(c, &self.textures, &camera, player, [w, h]);
             }
             crate::player_marks::spotlight(c, &self.textures, &camera, player, players.visual_time);
-            let label = camera.project([
-                player.position[0] + player.size[0] * 0.5,
-                player.position[1] - 22. - player.wardrobe.name_offset() - crate::clothing::custom::name_offset(player),
-            ]);
+            let lives = Some(&world.adventure).filter(|_| player.local).and_then(|a| a.lives_label());
+            let name = &crate::name_label::text(player, &lives.unwrap_or_default(), hud.hide_guild);
+            let one = 1. / res.normal.line_height as f32;
+            let text = [res.normal.text_width(name, one), res.normal.text_height(name, one)];
+            let label = crate::name_label::place(player, [world.width, world.height], &camera, [w, h], text);
+            let (height, [left, top]) = (label.height, label.at);
             // A battle shows the team's icon and colour instead (5.63 1405084ff).
             // A Balloon Warz faction's badge replaces both that and the flag.
             let faction = player.extra.balloon;
-            let team = Some(player.extra.battle.team)
-                .filter(|&team| team < 5 && players.battle.active && faction.side == 0);
-            let flag = player
-                .country
-                .as_ref()
-                .and_then(|code| res.textures.get(&format!("interface/flags/{code}.rttex")));
-            let flag = flag.filter(|_| team.is_none() && faction.side == 0);
-            let height = 10. * scale;
-            let lives = Some(&world.adventure).filter(|_| player.local).and_then(|a| a.lives_label());
-            let name = &format!("{}{}", player.name, lives.unwrap_or_default());
-            let label_width = res
-                .normal
-                .text_width(name, height / res.normal.line_height as f32);
+            let team = Some(player.extra.battle.team).filter(|&team| team < 5 && players.battle.active);
             // Held adventure items float a row above the name (5.63 1405079e9).
             if player.local {
                 let size = height * 1.2;
                 let held: Vec<u16> = world.adventure.held(world).collect();
-                let mut x = label[0] - (held.len() as f32 - 1.) * size * 0.6;
+                let mut x = left + label.width * 0.5 - (held.len() as f32 - 1.) * size * 0.6;
                 for item in held.iter().filter_map(|&id| db.records.get(id as usize)) {
-                    let r = Rect { x: x - size * 0.5, y: label[1] - height - size * 0.5, w: size, h: size };
+                    let r = Rect { x: x - size * 0.5, y: top - height - size * 0.5, w: size, h: size };
                     crate::tile_visuals::draw_icon(c, &res.textures, item, r);
                     x += size;
-                }
-            }
-            let lead = if flag.is_some() || team.is_some() { 18. * scale } else { 0. };
-            let left = (label[0] - (label_width + lead) * 0.5).round();
-            crate::balloon_warz::draw_badge(c, res, &faction, [left, label[1]], height, scale, players.visual_time);
-            if let (Some(team), Some(icons)) = (team, res.textures.get(crate::battle::ICONS)) {
-                let edge = (9. * scale).round();
-                let dst = Rect { x: left, y: label[1], w: edge, h: edge };
-                c.blit(icons, crate::battle::icon(team), dst, WHITE, false);
-            }
-            if let Some(texture) = flag {
-                c.texture(
-                    texture,
-                    Rect {
-                        x: left,
-                        y: label[1],
-                        w: (13. * scale).round(),
-                        h: (9. * scale).round(),
-                    },
-                    WHITE,
-                );
-            }
-            if let Some(role) = player.styles.role_icon {
-                let middle = [left + 6.5 * scale, label[1] + 4.5 * scale];
-                let gap = 7. * scale;
-                let icons =
-                    crate::avatar_styles::role_icon(player, role, middle, height, gap, players.visual_time);
-                for icon in icons {
-                    let texture = icon.sheet.map_or(flag, |sheet| self.textures.get(sheet));
-                    if let Some(texture) = texture {
-                        let additive = std::mem::replace(&mut c.additive, icon.additive);
-                        c.texture(texture, icon.rect, icon.tint);
-                        c.additive = additive;
-                    }
                 }
             }
             let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
@@ -3107,23 +3063,38 @@ impl WorldRenderer {
             c.label(
                 res,
                 name,
-                left + lead,
-                label[1],
-                height,
+                left,
+                top,
+                label.line,
                 team.map(crate::battle::team_color)
                     .or_else(|| players.titles.name_colour(player.net_id, players.visual_time))
                     .unwrap_or(WHITE),
                 true,
             );
             let place = crate::title_icons::Name {
-                x: left + lead,
-                y: label[1],
-                width: label_width,
-                height,
-                scale: height / res.normal.line_height as f32,
+                x: left,
+                y: top,
+                width: label.width,
+                height: label.line,
+                scale: label.line / res.normal.line_height as f32,
             };
             let (id, time) = (player.net_id, players.visual_time);
-            let moved = players.titles.draw(c, art, db, &res.normal, id, place, player.badges, time);
+            let [moved, back] = players.titles.draw(c, art, db, &res.normal, id, place, player.badges, time);
+            let pen = [left + moved - back, top];
+            if faction.side != 0 {
+                let big = if player.state[0] & 1 << 24 != 0 { 1.33 } else { 1. };
+                crate::balloon_warz::draw_badge(c, res, &faction, pen, label.line, label.unit.map(|u| u * big), time);
+            } else {
+                crate::name_label::Beside {
+                    textures: &self.textures,
+                    res,
+                    db,
+                    battle: players.battle.active,
+                    hide_own_guild: hud.hide_guild,
+                    now: time,
+                }
+                .draw(c, player, &label, pen);
+            }
             // DrawPlayerNameLabel (5.63 `140506950`, Android `011762a4`): eIconState 1 blits
             // busy_chatting at y + 2*SinPulseByMS(2000), 2 blits busy_brb still. Both use
             // BlitScaledAnim frame (0,0), the camera scale, ALIGNMENT_UPPER_LEFT and rgba
@@ -3141,8 +3112,8 @@ impl WorldRenderer {
                 c.texture(
                     texture,
                     Rect {
-                        x: label[0],
-                        y: label[1] + height * 0.5 + bob,
+                        x: label.middle[0],
+                        y: label.middle[1] + bob,
                         w: texture.original_width as f32 * scale,
                         h: texture.original_height as f32 * scale,
                     },
@@ -3155,15 +3126,15 @@ impl WorldRenderer {
             {
                 let edge = height * 1.2;
                 let rect = Rect {
-                    x: left + lead + moved + label_width + 5.,
-                    y: label[1],
+                    x: left + moved + label.width + 5. * label.unit[0],
+                    y: top,
                     w: edge,
                     h: edge,
                 };
                 if rect.x < w && rect.x + edge > 0. && rect.y < h && rect.y + edge > 0. {
                     let alpha = wrench_marker_alpha(time);
                     let mut rect = rect;
-                    let own = crate::world_details::supporter_wrench(player, rect, alpha, time);
+                    let own = crate::world_details::supporter_wrench(player, rect, label.unit[1], alpha, time);
                     if players.titles.draw_wrench(c, art, db, id, rect, alpha, own) {
                         rect = own.map_or(rect, |own| own.0);
                     } else {
