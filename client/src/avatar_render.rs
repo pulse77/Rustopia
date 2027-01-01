@@ -1865,8 +1865,9 @@ fn draw_some(
             anchor[0] + layer.pivot_offset[0] * camera.zoom,
             anchor[1] + layer.pivot_offset[1] * camera.zoom,
         ];
-        let additive = c.additive;
+        let before = (c.additive, c.darkens);
         c.additive |= layer.additive;
+        c.darkens = crate::clothing::timed::darkens(player, layer.asset, layer.size[0], layer.cell);
         c.blit_rotated(
             texture,
             src,
@@ -1876,7 +1877,7 @@ fn draw_some(
             layer.angle,
             pivot,
         );
-        c.additive = additive;
+        (c.additive, c.darkens) = before;
     }
 }
 

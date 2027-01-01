@@ -2,7 +2,7 @@
 //! The running system. 5.63 routines: ParticleSystem::Update `1409d37c0`, AddEmitter `1409d1650`,
 //! ParticleEmitter::Update `1409cda40`, EmitParticle `140862070`, ParticleV2::Update `1409d6840`
 //! and RenderV2 `1409d5c00`.
-use super::settings::{Birth, EmitterVars, Field, Motion, Parent, ParticleSettings, Recipe, ADDITIVE};
+use super::settings::{Birth, EmitterVars, Field, Motion, Parent, ParticleSettings, Recipe, ADDITIVE, NORMAL};
 use super::table::{self, Inputs, Made};
 use crate::clothing::emitters::UNDER;
 use super::{Emit, Key, Layer, Order, Outbox};
@@ -824,9 +824,10 @@ impl Particle {
             angle += 180.;
             corner = [2. * pivot[0] - corner[0] - w, 2. * pivot[1] - corner[1] - h];
         }
-        let additive = std::mem::replace(&mut canvas.additive, s.blending_mode == ADDITIVE);
+        let before = (canvas.additive, canvas.darkens);
+        (canvas.additive, canvas.darkens) = (s.blending_mode == ADDITIVE, s.blending_mode == NORMAL);
         canvas.blit_rotated(texture, src, Rect { x: corner[0], y: corner[1], w, h }, tint, flipped, angle, pivot);
-        canvas.additive = additive;
+        (canvas.additive, canvas.darkens) = before;
     }
 }
 

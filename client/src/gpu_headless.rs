@@ -158,6 +158,17 @@ mod tests {
         });
         assert!(flash < 0.001, "flash recolour {flash}");
 
+        let light = apart(&mut gpu, size, |c| {
+            scene(c);
+            for (n, angle) in [0., 0., 33., 33.].into_iter().enumerate() {
+                (c.additive, c.darkens) = (n % 2 == 0, n % 2 == 1);
+                let at = Rect { x: 20. + 70. * n as f32, y: 60., w: 64., h: 64. };
+                c.blit_rotated(&t, whole, at, [255, 200, 255, 180], false, angle, [at.x + 32., 92.]);
+            }
+            (c.additive, c.darkens) = (false, false);
+        });
+        assert!(light < 0.001, "blend modes {light}");
+
         // A changed copy, as the mirrored cloud is, must not reuse the original's upload.
         let mut copy = t.clone();
         copy.rgba.reverse();

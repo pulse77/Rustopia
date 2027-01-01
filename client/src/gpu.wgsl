@@ -44,7 +44,11 @@ fn texel(v: Varying, x: u32, y: u32) -> vec4<f32> {
     let size = v.area.zw;
     // RTTEX rows start at the bottom.
     let at = vec2(min(x, size.x - 1u), size.y - 1u - min(y, size.y - 1u));
-    return floor(textureLoad(sheet, v.area.xy + at, v.mode >> 8u, 0) * 255.0 + 0.5);
+    let color = floor(textureLoad(sheet, v.area.xy + at, v.mode >> 8u, 0) * 255.0 + 0.5);
+    if (v.mode & 16u) != 0u {
+        return vec4(floor(color.rgb * color.a / 255.0 + 0.5), color.a);
+    }
+    return color;
 }
 
 fn tinted(color: vec4<f32>, tint: vec4<u32>) -> vec4<f32> {

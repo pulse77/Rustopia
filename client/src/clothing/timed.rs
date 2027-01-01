@@ -17,6 +17,7 @@ use crate::{
 };
 
 const HARVEST_SHAWL: u16 = 10148;
+const NEON_WINGS: u16 = 10172;
 const EAGLE_CROWN: u16 = 10330;
 const STEAMPUNK_CLOCK: u16 = 10714;
 const HELPING_HAND: u16 = 10754;
@@ -370,9 +371,12 @@ struct Clock {
     jumped: bool,
     /// The size of the one that shrinks again and again during a fall.
     fall: Option<f32>,
+    /// A ring was drawn, and its blending stays on the sheet.
+    rung: bool,
 }
 impl Clock {
     fn step(&mut self, speed: f32, dt: f32) {
+        self.rung |= self.jump.is_some() || self.fall.is_some();
         if speed < 0. && !self.jumped {
             self.jump = self.jump.or(Some(1.));
         }
@@ -534,7 +538,7 @@ impl Default for State {
             scorched: Scorched::default(),
             owl: Wings::default(),
             glow: 0.,
-            clock: Clock { angle: 0., tick: 0., jump: None, jumped: false, fall: None },
+            clock: Clock { angle: 0., tick: 0., jump: None, jumped: false, fall: None, rung: false },
             hand: Hand::default(),
             tendrils: Tendrils::default(),
             nest: Nest::default(),
@@ -731,6 +735,21 @@ impl Pen<'_> {
         if let Some(one) = self.put(PARTICLES7, 32, cell, at, alpha) {
             one.scale = [scale; 2];
         }
+    }
+}
+
+/// The worn pictures that the original draws in blend mode 0 (`Canvas::darkens`): the Neon Wings
+/// (5.43 `NeonWingsRenderObject::RenderWings` 14080cb60), the smoke of two shawls
+/// (`HarvestShawlRenderObject::Init`), and the clock once its first ring has come and gone.
+pub fn darkens(player: &Player, asset: &str, size: u32, cell: [u32; 2]) -> bool {
+    match asset.strip_prefix("game/") {
+        Some("wn_none.rttex") => player.looks()[6] == NEON_WINGS && cell[1] < 2,
+        Some("particles3.rttex") => {
+            size == 64 && (cell[1] == 2 || player.looks()[6] == NEON_WINGS && cell[1] == 4)
+        }
+        Some("particles_large4.rttex") => size == 64 && cell[1] == 7,
+        Some("wn_quaa.rttex") => player.looks()[5] == STEAMPUNK_CLOCK && player.clothing_punches.timed.clock.rung,
+        _ => false,
     }
 }
 

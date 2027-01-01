@@ -23,6 +23,8 @@ pub const ROTATED: u32 = 4;
 /// Lays a layer onto the frame through a colour matrix.
 pub const PASTE: u32 = 5;
 pub const FLIPPED: u32 = 8;
+/// The texels' colours are multiplied by their alpha before anything else.
+pub const TWICE: u32 = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Blend {

@@ -495,8 +495,13 @@ pub struct Canvas {
     pub pixels: Vec<u8>,
     pub hits: Vec<Hit>,
     pub clip: Option<Rect>,
-    /// Textures add their light instead of covering (native blend mode 1).
+    /// Textures add their light instead of covering (native blend mode 1), times their alpha twice.
     pub additive: bool,
+    /// Textures cover with native blend mode 0. Every picture is loaded with its colours times its
+    /// alpha (5.43 `Surface::LoadRTTexture` 14125a700 with `TYPE_GUI`, which `ResourceManager`
+    /// always asks for), and modes 0 and 1 multiply by the alpha once more: half-clear parts come
+    /// out darker than in the usual mode 2.
+    pub darkens: bool,
     samples: Vec<SampleX>,
     /// First screen row `pixels` holds and how many; the whole canvas except while banded.
     top: usize,
@@ -511,7 +516,7 @@ fn premultiplied(tap: [u8; 4]) -> [u8; 4] {
         if k == 3 {
             tap[3]
         } else {
-            (f32::from(tap[k]) * f32::from(tap[3]) / 255.).round() as u8
+            ((u32::from(tap[k]) * u32::from(tap[3]) + 127) / 255) as u8
         }
     })
 }
@@ -570,6 +575,7 @@ impl Canvas {
             hits: Vec::new(),
             clip: None,
             additive: false,
+            darkens: false,
             samples: Vec::new(),
             top: 0,
             rows: h as usize,
@@ -661,7 +667,7 @@ impl Canvas {
             band.top = n * part;
             band.rows = part.min(height - band.top);
             band.hits.clone_from(&self.hits);
-            (band.clip, band.additive) = (self.clip, self.additive);
+            (band.clip, band.additive, band.darkens) = (self.clip, self.additive, self.darkens);
         }
         let draw = &draw;
         let run = move |band: &mut Canvas, pixels: &mut [u8]| {
@@ -885,6 +891,7 @@ impl Canvas {
             return;
         };
         let additive = self.additive;
+        let twice = !PREMULTIPLY && (additive || self.darkens);
         if self.list.is_some() {
             let kind = if PREMULTIPLY { gpu_list::PREMULTIPLIED } else if linear { gpu_list::LINEAR } else { gpu_list::NEAREST };
             let blend = if PREMULTIPLY { Blend::Premultiplied } else if additive { Blend::Additive } else { Blend::Alpha };
@@ -894,7 +901,7 @@ impl Canvas {
                 src: [src.x, src.y, src.w, src.h],
                 turn: [0.; 4],
                 tint,
-                mode: kind | if flipped { gpu_list::FLIPPED } else { 0 },
+                mode: kind | if flipped { gpu_list::FLIPPED } else { 0 } | if twice { gpu_list::TWICE } else { 0 },
                 texture: 0,
                 blend,
             });
@@ -951,11 +958,12 @@ impl Canvas {
                             continue;
                         }
                         if taps[1..].iter().all(|t| *t == taps[0]) {
-                            Self::mix(pixel, Self::tinted(taps[0], tint), additive);
+                            let tap = if twice { premultiplied(taps[0]) } else { taps[0] };
+                            Self::mix(pixel, Self::tinted(tap, tint), additive);
                             continue;
                         }
                     }
-                    let taps = if PREMULTIPLY { taps.map(premultiplied) } else { taps };
+                    let taps = if PREMULTIPLY || twice { taps.map(premultiplied) } else { taps };
                     let color = bilinear(taps, s.fraction, fy);
                     let color = Self::tinted(color, tint);
                     if PREMULTIPLY {
@@ -980,6 +988,7 @@ impl Canvas {
                     if color[3] == 0 {
                         continue;
                     }
+                    let color = if twice { premultiplied(color) } else { color };
                     Self::mix(pixel, Self::tinted(color, tint), additive);
                 }
             }
@@ -1082,6 +1091,7 @@ impl Canvas {
             .fold(f32::NEG_INFINITY, f32::max)
             .min(self.height as f32)
             .ceil() as i32;
+        let twice = self.additive || self.darkens;
         if self.list.is_some() {
             // The CPU path clips these pixel by pixel.
             let area = Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 };
@@ -1095,7 +1105,9 @@ impl Canvas {
                 src: [src.x, src.y, src.w, src.h],
                 turn: [sin, cos, pivot[0], pivot[1]],
                 tint,
-                mode: gpu_list::ROTATED | if flipped { gpu_list::FLIPPED } else { 0 },
+                mode: gpu_list::ROTATED
+                    | if flipped { gpu_list::FLIPPED } else { 0 }
+                    | if twice { gpu_list::TWICE } else { 0 },
                 texture: 0,
                 blend,
             });
@@ -1120,11 +1132,9 @@ impl Canvas {
                     continue;
                 }
                 let i = ((t.height - 1 - sy) * t.width + sx) as usize * 4;
-                let mut c = [0; 4];
-                for k in 0..4 {
-                    c[k] = ((t.rgba[i + k] as u32 * tint[k] as u32 + 127) / 255) as u8;
-                }
-                self.pixel(x, y, c);
+                let texel: [u8; 4] = t.rgba[i..i + 4].try_into().unwrap();
+                let texel = if twice { premultiplied(texel) } else { texel };
+                self.pixel(x, y, Self::tinted(texel, tint));
             }
         }
     }
@@ -2402,6 +2412,24 @@ mod parallel_tests {
         }
     }
 
+    /// Pictures are loaded with their colours times their alpha, and blend modes 0 and 1 multiply by
+    /// it once more; seen with the glow of Master Magic (12432) in the running game.
+    #[test]
+    fn additive_and_darkening_pictures_count_their_alpha_twice() {
+        let mut t = sprite();
+        t.rgba.chunks_exact_mut(4).for_each(|p| p.copy_from_slice(&[200, 200, 200, 128]));
+        let whole = Rect { x: 0., y: 0., w: 16., h: 16. };
+        let drawn = |additive: bool, darkens: bool, angle: f32| {
+            let mut c = Canvas::new(16, 16);
+            c.fill([40, 40, 40, 255]);
+            (c.additive, c.darkens) = (additive, darkens);
+            c.blit_rotated(&t, whole, whole, WHITE, false, angle, [8., 8.]);
+            c.pixels[(8 * 16 + 8) * 4]
+        };
+        for angle in [0., 90.] {
+            assert_eq!([(false, false), (false, true), (true, false)].map(|(a, d)| drawn(a, d, angle)), [120, 70, 90]);
+        }
+    }
     #[test]
     fn banded_drawing_matches_a_single_pass() {
         let t = sprite();
