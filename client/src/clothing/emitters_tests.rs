@@ -579,3 +579,23 @@ fn both_sickles_burn_until_they_are_thrown() {
     state.jump();
     assert_eq!(vars(&state.ask(&leaping, FRAME)[0]).emission_interval, 0.05);
 }
+
+#[test]
+fn the_ghastly_robe_and_zephyr_helm_smoke_by_the_holiday() {
+    let robe = wearing(SHIRT, 5088);
+    let only = |body: &Body, slot: u32| {
+        once(body).into_iter().filter(|a| a.slot == Some(slot * 16)).map(|a| (a.emit.kind, a.emit.angle)).collect::<Vec<_>>()
+    };
+    assert_eq!(only(&robe, 5088), [(0x19, 0.)]);
+    assert_eq!(only(&walking(robe, 50.), 5088), [(0x1a, 90.)]);
+    assert_eq!(only(&Body { holiday: 8, ..walking(robe, -50.) }, 5088), [(0x20, 270.)]);
+    let mut ghost = robe;
+    ghost.wearer.motion.ghost = true;
+    assert!(only(&ghost, 5088).is_empty());
+
+    let helm = wearing(HAT, 5322);
+    assert!(only(&helm, 5322).is_empty());
+    assert_eq!(only(&walking(helm, 50.), 5322), [(0x29, 0.)]);
+    assert_eq!(only(&Body { holiday: 9, ..walking(helm, 50.) }, 5322), [(0x2a, 0.)]);
+    assert!(only(&Body { fighter: true, ..walking(helm, 50.) }, 5322).is_empty());
+}

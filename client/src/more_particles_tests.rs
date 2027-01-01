@@ -217,3 +217,15 @@ fn pictures_come_from_the_right_sheet_and_cell() {
     let tint = look(&p, 0., |id| (id == 49).then_some(u32::from_le_bytes([255, 1, 2, 3]))).unwrap().tint;
     assert_eq!(tint, [1, 2, 3, 255]);
 }
+
+#[test]
+fn three_kinds_stay_with_the_local_player() {
+    for (kind, follows) in [(0x17b, true), (0x17c, true), (0x17d, true), (0x6f, false)] {
+        let mut all = add(kind, Add { value: 1., ..Add::default() });
+        all.tick(0.01, &Scene { local: Some([10., 20.]), ..scene() });
+        let before = all.iter().next().unwrap().pos;
+        all.tick(0.01, &Scene { local: Some([15., 18.]), ..scene() });
+        let after = all.iter().next().unwrap().pos;
+        assert_eq!([after[0] - before[0], after[1] - before[1]] == [5., -2.], follows, "{kind:#x}");
+    }
+}

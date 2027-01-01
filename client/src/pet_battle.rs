@@ -85,6 +85,25 @@ pub struct Def {
     pub sound: String,
     pub hit_sound: String,
     pub animation: Option<Animation>,
+    pub cage: Option<CageIcon>,
+}
+/// The pet's picture in a Battle Pet Cage, drawn over the whole tile.
+#[derive(Debug)]
+pub struct CageIcon {
+    pub file: String,
+    pub size: [u32; 2],
+    pub frame: [u32; 2],
+}
+/// Needs a file and a frame size above zero; `frame` is 0,0 without one.
+fn cage_icon(body: &str) -> Option<CageIcon> {
+    let (head, _) = *elements(body, "CageIcon").first()?;
+    let pair = |name: &str| -> Option<[u32; 2]> {
+        let (x, y) = attribute(head, name)?.split_once(',')?;
+        Some([x.trim().parse().ok()?, y.trim().parse().ok()?])
+    };
+    let file = attribute(head, "file").filter(|f| !f.is_empty())?.to_owned();
+    let size = pair("frameSize").unwrap_or([32; 2]);
+    (size[0] > 0 && size[1] > 0).then(|| CageIcon { file, size, frame: pair("frame").unwrap_or_default() })
 }
 
 fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
@@ -175,6 +194,7 @@ pub fn parse(xml: &str) -> Vec<Def> {
                 sound: text(body, "PowerSound"),
                 hit_sound: text(body, "PowerHitSound"),
                 animation: animation(body),
+                cage: cage_icon(body),
             })
         })
         .collect()

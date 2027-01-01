@@ -28,12 +28,12 @@ you find one, and delete it when it is fixed.
 ## Open gaps
 
 - **Newer effects, ParticleV2** (`particle_v2/`, [parked-particle-v2.md](parked-particle-v2.md)): built
-  on 2026-12-24 with a table of 1,817 of the 1,818 kinds, generated from 5.63. All kinds were drawn
+  on 2026-12-24 with a table of all 1,818 kinds, generated from 5.63. All kinds were drawn
   with the original's sheets in a test; 69 of them point at cells that are empty in the shipped game.
   The entries below say which items use them. All of it has unit tests only and was never compared
-  with the running original, which 2.994 cannot show. Missing: kinds that draw an item's picture
-  (0x7d, 0xde, 0xe0) or a second avatar (0x1dd), the older particles 168 and 303 that 0xd2 and 0xfe
-  add, avatar shadows and drawing fixed to the screen.
+  with the running original, which 2.994 cannot show. Since 2027-01-01 three kinds throw an
+  item's picture (0x7d, 0xde, 0xe0), a dash leaves copies of the avatar (0x1dd, 5.43 only), and 0xd2
+  and 0xfe add their older particles. Missing: avatar shadows and drawing fixed to the screen.
 - **Dungeons** ([dungeons-and-finders.md](dungeons-and-finders.md)): live dungeon worlds (terraform 25,
   server protocol 217 and up) with snapshots, prediction, monsters, punch, shots, panels and the party
   panel. Packet layouts, gates and physics constants were read in 5.63; collisions, hit stages and
@@ -250,8 +250,8 @@ you find one, and delete it when it is fixed.
 - **Whole-body effects** (`body_effects.rs`): the enchanted robe, dumb rock and present goblin figures,
   force shield, guardian pineapple, orbiting ghosts, star fighter shoes, winged shoes, thruster boot
   sparks, the airlock death and the Dance Master were read in 5.63. Read in 5.43 only: that tile 6398
-  starts the airlock death, and the dance music's file. Missing: holiday pineapples (the client does
-  not know the active holiday), the face alone when "no body" is set on such a figure, stopping the
+  starts the airlock death, and the dance music's file. The pineapples of the
+  pineapple holiday orbit (`active_holiday`, 5.63 GameLogic +0x3bc). Missing: the face alone when "no body" is set on such a figure, stopping the
   dance music when leaving a world, Diamond Dust's mannequin and the static
   beach ball. Our own reading: each dance item uses its own reach; 5.43
   swaps one. Seen in the Rust client: both goblins, a circling ghost, the folded star fighter, the
@@ -293,7 +293,6 @@ you find one, and delete it when it is fixed.
   - a hand pet worn beside the Blood Dragon or a Mystic Wolf should give the punch to that pet;
   - the arm of the Astral Crest (14146, 14148) and the changing face of 13188;
   - the pose of a wearer of face item 4288, which 5.63 takes from punch type 27;
-  - particles 0x17b and 0x17c do not follow the local player (`particles.rs`);
   - avatar scale is used for the shoulder only, not for eyes and heads;
   - outside flames, the pet attacks briefly at the start for some punch types and not at all for
     others, where 5.43 keeps it attacking for the first 0.2 s;
@@ -365,8 +364,8 @@ you find one, and delete it when it is fixed.
   set, and the classes the client does not draw.
 - **Lightning weapons, Legendbot, Cape of Shadows and two-coloured item pictures**
   (`lightning_punch.rs`, `small_details.rs`): read in 5.63, mostly unit tests only. Our server
-  sends no punch types, so the lightning was not seen in play. Missing: the shadow copies of state
-  bit 18 and of item 8488, and rainbow colours on inventory icons.
+  sends no punch types, so the lightning was not seen in play. The shadow copies of state
+  bit 18 and of item 8488 are in `state_particles.rs`. Missing: rainbow colours on inventory icons.
 - **Machines and display tiles:** mannequins (all special bodies and stands), portraits, crystal
   colours and the Chi Harmonizer frame, fish mounts, Forge glow, Display Block items, item
   suckers, auto-action blocks, the Art Canvas, fish tanks and Fishgotchi are drawn
@@ -382,8 +381,8 @@ you find one, and delete it when it is fixed.
   - also from 5.43 only: the fish tank update rules (when a tank resets, the level effect) and
     the Fishgotchi field order. Tile changes are noticed by a 0.1 s scan, and premultiplied
     blending is not used;
-  - the pet or item icon in a Battle Pet Cage (item 3548), which 5.43 `DrawTile` draws
-    (unverified in 5.63);
+  - a Battle Pet Cage (3548) shows its first pet: the picture that `BattlePets.xml` names, or else
+    the item (5.43 only);
   - no heat label is drawn (none was found in 5.43 `DrawTile` either);
   - not compared with the running original.
 - **Balloon Warz** (`balloon_warz.rs`): the hit colour, drips, the splash of game update 36 with
@@ -451,7 +450,6 @@ you find one, and delete it when it is fixed.
   (`network/session/avatar_updates.rs` `remote_punch`), not for thrown items. 5.63 ignores update 23 from the
   server too (its switch at 0x1405683f0 has no case for it). Whether biting and the mod fights now start is untested.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
-  and `OnDisableRemoveIAPScreen` are only stored. The `active_holiday` login setting is kept with
-  the other settings but never read. `OnSetBux` does not read the supporter values.
+  and `OnDisableRemoveIAPScreen` are only stored. `OnSetBux` does not read the supporter values.
 - **Instruments:** the note particles of `OnParticleEffect` (0x4a-0x4c, 0xe0) are drawn. Their
   fourth value shifts the pitch (`14046f8c0`). Not compared with the running original.

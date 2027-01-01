@@ -279,6 +279,30 @@ fn draw_forge(c: &mut Canvas, p: &Place) {
 
 // ---- Display Block (item 2946, extra 23) ---------------------------------------------------
 
+/// The first pet of a Battle Pet Cage (5.43 `BattleCageData`).
+fn caged_pet(tile: &Tile) -> Option<u16> {
+    const CAGE: u16 = 3548;
+    if tile.foreground != CAGE {
+        return None;
+    }
+    let pet = tile.component_value()?.ok()?.get("pet")?.item(0)?.as_i64()?;
+    u16::try_from(pet).ok().filter(|id| *id != 0)
+}
+/// Its picture from `BattlePets.xml`, or else the pet as an item.
+fn draw_caged(c: &mut Canvas, textures: &Textures, db: &ItemDatabase, p: &Place) {
+    let Some(id) = caged_pet(p.tile) else { return };
+    let cage = crate::pet_battle::def(id).and_then(|d| d.cage.as_ref());
+    if let Some((cage, t)) = cage.and_then(|cage| Some((cage, textures.get(&cage.file)?))) {
+        let [w, h] = cage.size.map(|v| v as f32);
+        let src = Rect { x: cage.frame[0] as f32 * w, y: cage.frame[1] as f32 * h, w, h };
+        c.blit(t, src, p.rect, WHITE, false);
+    } else if let Some(item) = db.records.get(usize::from(id)) {
+        if !crate::small_details::draw_item(c, textures, db, item, p.rect, WHITE, Some(p.now), false) {
+            icon(c, textures, item, p.rect, WHITE, false);
+        }
+    }
+}
+
 fn draw_displayed(c: &mut Canvas, textures: &Textures, db: &ItemDatabase, p: &Place) {
     let id = known(p.tile, 23).and_then(|bytes| word(bytes, 0)).map_or(0, item_id);
     if let Some(item) = db.records.get(usize::from(id)).filter(|_| id != 0) {
@@ -496,6 +520,7 @@ pub(crate) fn items(tile: &Tile, action: u8) -> Vec<u16> {
     if let Some(a) = auto_action(tile, action) {
         ids.extend([a.item, u32::from(shown(a)), a.sucker.item].map(item_id));
     }
+    ids.extend(caged_pet(tile));
     ids.retain(|id| *id != 0);
     ids
 }
@@ -566,6 +591,7 @@ pub(crate) fn draw_over(c: &mut Canvas, textures: &Textures, db: &ItemDatabase, 
     if p.item.id == u32::from(DISPLAY_BLOCK) && p.detail >= 0.5 {
         draw_displayed(c, textures, db, p);
     }
+    draw_caged(c, textures, db, p);
 }
 
 #[cfg(test)]
@@ -593,6 +619,24 @@ mod tests {
     }
     fn words(values: &[u32]) -> Vec<u8> {
         values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+
+    #[test]
+    fn a_battle_cage_shows_its_first_pet() {
+        let cage = |body: &[u8]| {
+            let mut t = tile(36, vec![]);
+            (t.foreground, t.component) = (3548, Some(body.to_vec()));
+            t
+        };
+        // {"pet": [3000, 2, 3]}
+        let full = [0xa1, 0x63, b'p', b'e', b't', 0x83, 0x19, 0x0b, 0xb8, 2, 3];
+        assert_eq!(caged_pet(&cage(&full)), Some(3000));
+        assert_eq!(items(&cage(&full), 0), [3000]);
+        assert_eq!(caged_pet(&cage(&[0xa1, 0x63, b'p', b'e', b't', 0x83, 0, 0, 0])), None);
+        assert_eq!(caged_pet(&cage(&[0xa0])), None);
+        let mut other = cage(&full);
+        other.foreground = 2;
+        assert_eq!(caged_pet(&other), None);
     }
 
     #[test]

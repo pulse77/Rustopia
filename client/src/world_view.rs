@@ -1727,6 +1727,7 @@ impl WorldRenderer {
         seat.extend(crate::clothing::effects::item_sheets(db, id));
         seat.extend(crate::clothing::classes::sheets(id).into_iter().map(str::to_owned));
         seat.extend(crate::clothing::hands::sheets(id).into_iter().map(str::to_owned));
+        seat.extend(crate::pet_battle::def(id).and_then(|d| Some(d.cage.as_ref()?.file.clone())));
         seat.extend(crate::clothing::custom::sheets(id).iter().map(|s| s.to_string()));
         seat.extend(crate::clothing::mounts::sheets(db, id));
         seat.extend(crate::clothing::ancestral::sheets(id).iter().map(|s| s.to_string()));
@@ -2855,6 +2856,11 @@ impl WorldRenderer {
         }
         crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, false);
         players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Behind);
+        for (id, feet, colour) in players.v2.avatars() {
+            if let Some(player) = players.actors.get(&id) {
+                crate::avatar_render::draw_tinted(c, &self.textures, &camera, player, db, feet, colour, now);
+            }
+        }
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if !crate::avatar_details::seen_by(player, players.local())

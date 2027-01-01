@@ -75,6 +75,8 @@ pub struct Scene<'a> {
     pub water: &'a dyn Fn([f32; 2]) -> bool,
     /// Width and height of the world in pixels.
     pub world: [f32; 2],
+    /// Where the local player is.
+    pub local: Option<[f32; 2]>,
 }
 
 /// A scene without anybody in it, for tests.
@@ -89,6 +91,7 @@ pub const QUIET: Scene = Scene {
     feet: &|_| None,
     water: &|_| false,
     world: [3200., 1920.],
+    local: None,
 };
 
 /// The end of a player's arm.
@@ -120,6 +123,8 @@ pub struct Particles {
     pub flash: bool,
     /// Where something smelled in the last update, for the player there.
     pub smells: Vec<([f32; 2], Smell)>,
+    /// Where the local player was on the last tick.
+    followed: Option<[f32; 2]>,
     /// Milliseconds, for the sine pulses.
     clock: f64,
     /// The camera size of the last update.
@@ -134,6 +139,7 @@ impl Default for Particles {
             music: Vec::new(),
             flash: false,
             smells: Vec::new(),
+            followed: None,
             clock: 0.,
             camera: [1024., 768.],
         }
@@ -1271,8 +1277,17 @@ impl Particles {
         self.clock += f64::from(dt) * 1000.;
         self.camera = scene.camera;
         self.smells.clear();
+        let moved = match (self.followed, scene.local) {
+            (Some(from), Some(to)) => [to[0] - from[0], to[1] - from[1]],
+            _ => [0.; 2],
+        };
+        self.followed = scene.local;
         for i in 0..self.slots.len() {
             let Some(mut p) = self.slots[i].take() else { continue };
+            // 5.43 `avataRenderData`: these three stay with the local player, whoever caused them.
+            if matches!(p.kind, 0x17b..=0x17d) {
+                p.pos = [p.pos[0] + moved[0], p.pos[1] + moved[1]];
+            }
             // New particles may take this slot's neighbours, never this one.
             let mut children = Vec::new();
             let alive = self.update(&mut p, dt, scene, &mut children);

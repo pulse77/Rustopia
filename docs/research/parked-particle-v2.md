@@ -25,21 +25,19 @@ was compared with the running game yet: 2.994 has no ParticleV2, so only live 5.
 | --- | --- |
 | In the table | 1816 |
 | Written by hand in `table.rs` (0x589, three of four stars copy another particle) | 1 |
-| Left out (0xde) | 1 |
+| Written by hand in `table.rs` (0xde, the tracer stops at the item catalogue) | 1 |
 
 204 kinds write no particle settings: their callers supply them. Without a `Recipe` they do nothing.
 
-## Not supported
+## Drawn without the table alone
 
-`table::UNSUPPORTED` lists the kinds that do nothing, with the reason:
-
-- 0x7d, 0xde and 0xe0 draw the picture of an item.
-- 0x1dd draws the avatar a second time.
-- 0xfe only adds particles (kind 303) to the older system.
+- 0x7d and 0xe0 draw one of three hats at random (items 7314, 7316, 7318 and 8070, 8072, 8074, 5.43).
+- 0xde draws the item whose number is the emitter's angle (5.63 `140922854`).
+- 0x1dd draws the avatar a second time at the emitter's place (5.43 only).
+- 0xfe and 0xd2 add kind 303 and kind 168 to the older system (5.63 `140963859`, `140924e73`).
 
 Partly done or approximate:
 
-- 0xd2 also adds a particle (kind 168) to the older system, which is missing.
 - 0x169, 0x15e and 0x15f draw a cell of `vilpix` that the caller chooses with `Emit::frames`.
 - Blending 2, the default, is drawn as normal alpha blending. No kind uses 3 (multiply) or
   4 (darken).
@@ -158,7 +156,5 @@ sound).
 ## What remains
 
 1. Compare a few kinds with a live 5.63 recording: size, blending and timing.
-2. Item pictures (0x7d, 0xde, 0xe0) and the second avatar (0x1dd).
-3. The older system's kinds 168 and 303 for 0xd2 and 0xfe.
-4. No caller starts 0x1fc and 0x1fd (fried wings) yet. 5.43 `FriedWingsRenderObject.c` has their
+2. No caller starts 0x1fc and 0x1fd (fried wings) yet. 5.43 `FriedWingsRenderObject.c` has their
    places, targets and lives.

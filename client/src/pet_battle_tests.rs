@@ -8,12 +8,16 @@ const XML: &str = r#"<Pets><!-- <Pet itemID="ITEM_ID_CALF_LEASH"></Pet> -->
 <PowerSound>"audio/a.wav"</PowerSound><PowerHitSound>""</PowerHitSound>
 <BattleAnimation file="game/x.rttex" frameSize="32,32"><Animation type="Attack" frameInterval="100">
 <Frame>0,1</Frame><Frame>1, 1</Frame></Animation></BattleAnimation></Pet>
+<Pet itemID="ITEM_ID_COOL_CAPYBARA"><CageIcon file="game/pets/a.rttex" frameSize="64,32" frame="1, 2"/></Pet>
 <Pet itemID="ITEM_ID_UNKNOWN"></Pet></Pets>"#;
 
 #[test]
 fn pet_definitions_are_read_by_item_name() {
     let defs = parse(XML);
-    assert_eq!(defs.len(), 1);
+    assert_eq!(defs.len(), 2);
+    let cage = defs[1].cage.as_ref().unwrap();
+    assert_eq!((cage.file.as_str(), cage.size, cage.frame), ("game/pets/a.rttex", [64, 32], [1, 2]));
+    assert!(defs[0].cage.is_none());
     let d = &defs[0];
     assert_eq!((d.item, d.power_name.as_str(), d.element, d.power), (16460, "Rock & Roll", 2, Power::Attack));
     assert_eq!((d.flags, d.anim, d.shot, d.hit, d.emitter), (16, 10, 43, 11, 47));

@@ -180,7 +180,9 @@ impl Session {
             scene_revision: &mut self.scene_revision,
             stepped: &mut avatars.stepped,
         };
+        let holiday = self.server.settings.as_ref().and_then(|s| s.number("active_holiday"));
         for player in avatars.actors.values_mut() {
+            player.body.holiday = holiday.unwrap_or(0) as u32;
             let moved = dungeon.and_then(|moves| moves.get(&player.net_id));
             step.avatar(player, moved)?;
         }

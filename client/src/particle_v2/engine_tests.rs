@@ -38,9 +38,7 @@ fn cell(size: u32) -> TextureData {
 #[test]
 fn every_line_of_the_table_is_read_and_all_its_names_are_known() {
     let missing: Vec<u32> = (1..=table::LAST).filter(|&k| table::kind(k).is_none()).collect();
-    let mut expected: Vec<u32> = table::UNSUPPORTED.iter().map(|(k, _)| *k).collect();
-    expected.sort();
-    assert_eq!(missing, expected);
+    assert_eq!(missing, [0u32; 0]);
     assert!(table::kind(0).is_none() && table::kind(table::LAST + 1).is_none() && table::kind(u32::MAX).is_none());
     // Unknown names would trip the debug assertions here.
     let [own, emitters] = table::names();
@@ -218,7 +216,7 @@ fn the_pools_have_the_original_sizes() {
 fn unknown_unsupported_and_broken_calls_do_nothing() {
     let mut system = System::seeded(7);
     let bad = [f32::NAN, f32::INFINITY];
-    for kind in [0, table::LAST + 1, u32::MAX, 0x714].into_iter().chain(table::UNSUPPORTED.map(|(k, _)| k)) {
+    for kind in [0, table::LAST + 1, u32::MAX, 0x714] {
         assert!(!system.add(Emit::new(kind, AT)), "{kind:#x}");
         system.hold((1, 1), Emit::new(kind, AT));
     }
@@ -663,4 +661,58 @@ fn one_sheet_as_a_picture() {
         p[3] = 255;
     }
     image::save_buffer(get("GT_EFFECTS_OUT").join("sheet.png"), &rgba, t.width, t.height, image::ColorType::Rgba8).unwrap();
+}
+
+#[test]
+fn some_kinds_throw_the_picture_of_an_item() {
+    let Some(root) = std::env::var_os("LOCALAPPDATA").map(|v| std::path::PathBuf::from(v).join("Growtopia")) else { return };
+    let Ok(bytes) = std::fs::read(root.join("cache/items.dat")) else { return };
+    let db = Arc::new(crate::items::ItemDatabase::parse_offline(&bytes).unwrap());
+    for (kind, hats) in [(0x7d, [7314usize, 7316, 7318]), (0xe0, [8070, 8072, 8074])] {
+        let mut system = System { items: Some(db.clone()), ..System::seeded(3) };
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..40 {
+            system.add(Emit { target: [100., 50.], single: true, ..Emit::new(kind, [0.; 2]) });
+        }
+        for p in system.particles() {
+            let is = |id: &&usize| {
+                let item = &db.records[**id];
+                let sheet = format!("game/{}", String::from_utf8_lossy(&item.texture));
+                p.settings.texture.as_deref() == Some(sheet.as_str())
+                    && p.settings.anim_frames == [[i32::from(item.texture_x), i32::from(item.texture_y)]]
+            };
+            seen.insert(*hats.iter().find(is).expect("one of the hats"));
+            assert_eq!(p.settings.initial_velocity, [500., 250.]);
+        }
+        assert_eq!(seen.len(), 3, "{kind:#x}");
+        assert!(!system.missing_sheets(&HashMap::new()).is_empty());
+    }
+    // The item number is the angle; it flies 500 pixels a second.
+    let mut system = System { items: Some(db.clone()), ..System::seeded(3) };
+    system.add(Emit { angle: 2., target: [0., 250.], single: true, ..Emit::new(0xde, [0.; 2]) });
+    let p = system.particles().next().unwrap();
+    assert_eq!((p.settings.initial_velocity, p.settings.life_time, p.scale), ([0., 500.], 0.5, [0.5; 2]));
+    assert_eq!(p.settings.initial_rotation_rate, 760.);
+}
+
+#[test]
+fn a_dash_leaves_the_avatar_behind_and_two_kinds_add_older_particles() {
+    let mut system = System::seeded(3);
+    system.add(Emit { net_id: 7, ..Emit::new(0x1dd, [100., 200.]) });
+    system.advance(0.01);
+    system.advance(0.01);
+    let (id, at, colour) = system.avatars().next().unwrap();
+    assert_eq!((id, at), (7, [100., 200.]));
+    assert!((110..=127).contains(&colour[3]), "{colour:?}");
+    system.advance(0.25);
+    system.advance(0.25);
+    assert_eq!(system.avatars().count(), 0);
+
+    let mut system = System::seeded(3);
+    system.add(Emit { scale: 3478., single: true, ..Emit::new(0xd2, [5., 6.]) });
+    assert_eq!(system.older, [(0xa8, [5., 6.], 0., 0x171b_ef00u32 as f32)]);
+    system.older.clear();
+    system.add(Emit { single: true, ..Emit::new(0xfe, [50., 60.]) });
+    let (kind, [x, y], _, value) = system.older[0];
+    assert!(kind == 0x12f && (42.0..=58.).contains(&x) && (52.0..=68.).contains(&y) && value == 16.);
 }

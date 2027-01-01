@@ -1138,6 +1138,10 @@ pub struct Body {
     pub wing_stamp: bool,
     /// Where the Ultra Sportsball Bat floats.
     pub bat: Option<[f32; 2]>,
+    /// The active holiday.
+    pub holiday: u32,
+    /// The star fighter's shoes are worn as a pair.
+    pub fighter: bool,
 }
 impl Body {
     pub fn of(player: &Player, winged: bool) -> Self {
@@ -1155,6 +1159,8 @@ impl Body {
             wing_trail: player.custom.wings.trail(),
             wing_stamp: player.custom.wings.stamp(),
             bat: player.clothing_punches.aimed.bat(),
+            holiday: player.body.holiday,
+            fighter: crate::body_effects::fighter(player),
         }
     }
     fn worn(&self) -> [u16; 10] {
@@ -1339,6 +1345,7 @@ impl Emitters {
                 }
             }
             rift(body, &events, &mut all);
+            festive(body, &mut all);
             self.held(body, &events, &mut all);
             self.wyvern(body, &mut all);
             Self::owl(body, &mut all);
@@ -1658,6 +1665,34 @@ fn rift(body: &Body, events: &Events, all: &mut Vec<Ask>) {
             }
         }
         _ => {}
+    }
+}
+
+/// Two items whose smoke depends on the holiday: the Ghastly Robe (5.63 1401df150) and the Zephyr
+/// Helm (5.63 14004c7b0).
+fn festive(body: &Body, all: &mut Vec<Ask>) {
+    const ROBE: u16 = 5088;
+    const HELM: u16 = 5322;
+    const HALLOWEEN: u32 = 8;
+    const WINTERFEST: u32 = 9;
+    let m = &body.wearer.motion;
+    if m.ghost {
+        return;
+    }
+    let moving = m.velocity != [0.; 2];
+    if body.wearer.worn[SHIRT] == ROBE {
+        let kind = match (moving, body.holiday) {
+            (false, _) => 0x19,
+            (true, HALLOWEEN) => 0x20,
+            (true, _) => 0x1a,
+        };
+        // The moving smoke is blown backwards.
+        let angle = if !moving { 0. } else if m.left { 270. } else { 90. };
+        all.push(Ask { slot: Some(u32::from(ROBE) * 16), emit: Emit { angle, ..body.emit(kind, [0.; 2]) }, recipe: None });
+    }
+    if body.wearer.worn[HAT] == HELM && moving && !body.fighter {
+        let kind = if body.holiday == WINTERFEST { 0x2a } else { 0x29 };
+        all.push(Ask { slot: Some(u32::from(HELM) * 16), emit: Emit { angle: 0., ..body.emit(kind, [0.; 2]) }, recipe: None });
     }
 }
 

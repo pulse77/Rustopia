@@ -430,7 +430,7 @@ impl Airlock {
 pub struct State {
     /// The `OnFlagMay2019` word.
     pub may_2019: u32,
-    /// The active holiday; the client does not know it yet, so it stays 0.
+    /// `GameLogic::m_activeHoliday` (5.63 +0x3bc), from the login setting `active_holiday`.
     pub holiday: u32,
     fighter: Fighter,
     dance: Dance,

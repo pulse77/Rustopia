@@ -335,6 +335,14 @@ impl ServerSettings {
     pub fn get(&self, key: &str) -> Option<&str> {
         self.tokens.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
     }
+    /// The number at the start of a value, as `atoi` reads it.
+    pub fn number(&self, key: &str) -> Option<i32> {
+        let text = self.get(key)?.trim_start();
+        let digits = text.strip_prefix(['-', '+']).unwrap_or(text);
+        let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+        let value = digits[..end].parse().unwrap_or(0);
+        Some(if text.starts_with('-') { -value } else { value })
+    }
 }
 
 #[derive(Default)]

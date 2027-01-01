@@ -9,6 +9,7 @@ use crate::{
     assets::TextureData,
     avatar::Camera,
     emotes::Rand,
+    items::{ItemDatabase, ItemInfo},
     render::{Canvas, Rect},
 };
 use std::{borrow::Borrow, collections::HashMap, sync::Arc};
@@ -62,6 +63,8 @@ struct Particle {
     /// `pSecondaryEmitter`, and whether it ends with the particle, as a recipe's does.
     follower: Option<u64>,
     follower_ends: bool,
+    /// Where the emitter sent it out, before its kind moved it.
+    from: [f32; 2],
 }
 
 /// An emitter waiting for the pool to be free.
@@ -117,6 +120,10 @@ impl Above {
 pub struct System {
     /// Sounds started since the session last took them, with their world position.
     pub sounds: Vec<(&'static str, [f32; 2])>,
+    /// Particles for the older system since the session last took them: kind, place, angle, value.
+    pub older: Vec<(i32, [f32; 2], f32, f32)>,
+    /// The catalogue, for the kinds that draw an item.
+    pub items: Option<Arc<ItemDatabase>>,
     emitters: Vec<Option<Emitter>>,
     particles: Vec<Option<Particle>>,
     queue: Vec<Start>,
@@ -733,6 +740,9 @@ impl Particle {
     }
 
     fn draw(&self, canvas: &mut Canvas, textures: &HashMap<String, TextureData>, camera: &Camera) {
+        if self.kind == table::AVATAR {
+            return;
+        }
         let s = &self.s;
         let Some(texture) = textures.get(s.texture.as_deref().unwrap_or(SHEET)) else { return };
         let byte = |v: f32| (v * 255.).floor().clamp(0., 255.) as u8;
@@ -793,7 +803,7 @@ impl System {
         Self { rand: Rand::seeded(seed), ..Self::default() }
     }
 
-    /// AddEmitter. False when the kind is unknown, not supported (see `table::UNSUPPORTED`) or
+    /// AddEmitter. False when the kind is unknown or
     /// has no particles of its own. A full system gives up its least important emitter.
     pub fn add(&mut self, emit: Emit) -> bool {
         self.begin(emit.kind, None, emit, None)
@@ -986,8 +996,22 @@ impl System {
         } else if let Some(kind) = table::kind(e.kind) {
             let made = kind.particle(e.inputs(index, slot, self.clock), &mut self.rand);
             settle(&mut s, &made);
-            if e.kind == table::STARS {
-                self.stars(&mut s, index, slot);
+            match e.kind {
+                table::STARS => self.stars(&mut s, index, slot),
+                table::MAD_HATTER | table::BUNNY_HAT | table::THROWN_ITEM => self.picture(e, &mut s),
+                table::PAINT_SPLASH => {
+                    // The original hands over the packed colour as a float.
+                    let colour = table::paint(e.vars.scale_modifier[0] as i32);
+                    self.older.push((0xa8, s.world_pos, 0., colour as f32));
+                }
+                table::OLDER => {
+                    let [x, y] = e.vars.pos;
+                    let angle = self.rand.float(0., 360.);
+                    let y = y + self.rand.float(-8., 8.);
+                    let x = x + self.rand.float(-8., 8.);
+                    self.older.push((0x12f, [x, y], angle, 16.));
+                }
+                _ => {}
             }
             if made.get("free").is_some_and(|v| v != 0.) {
                 parent = None;
@@ -1053,7 +1077,49 @@ impl System {
             s,
             follower,
             follower_ends,
+            from: [e.vars.pos[0] + e.vars.offset[0], e.vars.pos[1] + e.vars.offset[1]],
         }
+    }
+
+    /// The picture of an item, for the three kinds that throw one.
+    fn picture(&mut self, e: &Emitter, s: &mut ParticleSettings) {
+        let Some(items) = self.items.clone() else { return };
+        let of = |id: i32| usize::try_from(id).ok().and_then(|id| items.records.get(id));
+        let sheet = |item: &ItemInfo| -> Option<Arc<str>> {
+            let name = std::str::from_utf8(&item.texture).ok().filter(|n| !n.is_empty())?;
+            Some(format!("game/{name}").into())
+        };
+        s.cell = [32.; 2];
+        if e.kind != table::THROWN_ITEM {
+            let first = if e.kind == table::MAD_HATTER { 7314 } else { 8070 };
+            let Some(item) = of(first + 2 * self.rand.int(0, 3)) else { return };
+            s.texture = sheet(item);
+            s.anim_frames = vec![[i32::from(item.texture_x), i32::from(item.texture_y)]];
+            return;
+        }
+        let Some(item) = of(e.vars.angle as i32) else { return };
+        const TINTED_ACTION: u8 = 0x24;
+        if let Some(seed) = of(item.id as i32 + 1).filter(|_| item.action == TINTED_ACTION) {
+            let c = seed.seed_overlay_color;
+            s.initial_rgb = [c >> 8, c >> 16, c >> 24].map(|v| (v & 255) as f32 / 255.);
+        }
+        let way = [e.vars.particle_target[0] - e.vars.pos[0], e.vars.particle_target[1] - e.vars.pos[1]];
+        let far = way[0].hypot(way[1]);
+        let unit = if far == 0. { [0.; 2] } else { way.map(|v| v / far) };
+        s.initial_velocity = unit.map(|v| v * 500.);
+        s.life_time = far / 500.;
+        s.target_pos = e.vars.particle_target;
+        s.anim_frames = vec![crate::tile_visuals::icon_frame(item).map(|v| v as i32)];
+        // Without a sheet the original falls back to the one of dirt.
+        s.texture = sheet(item).or_else(|| sheet(of(2)?));
+    }
+
+    /// The avatars that are drawn a second time: whose, where their feet are, and the colour.
+    pub fn avatars(&self) -> impl Iterator<Item = (i32, [f32; 2], [u8; 4])> {
+        self.particles.iter().flatten().filter(|p| p.kind == table::AVATAR && p.life > 0.).map(|p| {
+            let [r, g, b] = p.rgb;
+            (p.net_id, p.from, [r, g, b, p.alpha].map(|v| (v * 255.).floor().clamp(0., 255.) as u8))
+        })
     }
 
     /// The living particles, for tests of what other modules start.
@@ -1301,7 +1367,7 @@ impl System {
     }
 
     pub fn clear(&mut self) {
-        *self = Self::default();
+        *self = Self { items: self.items.take(), ..Self::default() };
     }
 
     /// The sheets that running emitters and living particles need and `have` does not hold.

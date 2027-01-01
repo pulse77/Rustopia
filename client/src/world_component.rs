@@ -43,6 +43,10 @@ impl Cbor {
             _ => None,
         }
     }
+    pub fn item(&self, index: usize) -> Option<&Cbor> {
+        let Self::Array(items) = self else { return None };
+        items.get(index)
+    }
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             Self::Float(v) => Some(*v),

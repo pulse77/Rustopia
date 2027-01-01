@@ -110,7 +110,7 @@ impl Session {
     fn tick_particles(&mut self, dt: f32) {
         let ear = self.ear();
         let (Some(world), Some(items)) = (&self.world, &self.items) else { return };
-        let actors = &self.avatars.actors;
+        let (actors, local) = (&self.avatars.actors, self.avatars.local_id);
         let solid = |at: [f32; 2]| {
             let [x, y] = at.map(|v| (v / 32.).floor());
             if x < 0. || y < 0. || x >= world.width as f32 || y >= world.height as f32 {
@@ -140,6 +140,7 @@ impl Session {
                     inside && tile.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0)
                 },
                 world: [world.width, world.height].map(|v| v as f32 * 32.),
+                local: local.and_then(|id| actors.get(&id)).map(|p| p.position),
             },
         );
         for (file, at) in std::mem::take(&mut native.sounds) {
@@ -190,6 +191,7 @@ impl Session {
             })
             .collect();
         let v2 = &mut self.avatars.v2;
+        v2.items = self.items.clone();
         self.avatars.balloon_warz.advance(v2, &wearers);
         for (id, player) in &mut self.avatars.actors {
             v2.collect(*id, &mut player.v2);
@@ -198,6 +200,9 @@ impl Session {
             v2.add(emit);
         }
         v2.advance(dt);
+        for (kind, at, angle, value) in std::mem::take(&mut v2.older) {
+            self.avatars.effects.native.add(kind, at, particles::Add { angle, value, ..Default::default() });
+        }
         for (file, at) in std::mem::take(&mut v2.sounds) {
             queue_at(&mut self.positioned_sounds, file, at);
         }

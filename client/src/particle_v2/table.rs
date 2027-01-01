@@ -10,20 +10,24 @@ use std::sync::{Arc, OnceLock};
 /// The last kind.
 pub const LAST: u32 = 0x71a;
 
-/// Kinds that send out nothing here, and why.
-pub const UNSUPPORTED: [(u32, &str); 5] = [
-    (0x7d, "draws the picture of the avatar's hat (Mad Hatter punch), which needs the item's sheet"),
-    (0xde, "draws the picture of an item in a shifted colour, which needs the item's sheet"),
-    (0xe0, "draws the picture of the avatar's hat (bunny hat punch), which needs the item's sheet"),
-    (0xfe, "only adds particles (kind 303) to the older effects system"),
-    (0x1dd, "draws the avatar a second time, faded"),
-];
+/// These throw the picture of one of three hats at the target.
+pub const MAD_HATTER: u32 = 0x7d;
+pub const BUNNY_HAT: u32 = 0xe0;
+/// Throws the picture of the item whose number is the emitter's angle (5.63 `140922854`).
+pub const THROWN_ITEM: u32 = 0xde;
+/// Draws the avatar a second time (5.43 `RenderDuplicatedAvatar` 140fed1e0).
+pub const AVATAR: u32 = 0x1dd;
+/// These two add a particle to the older system (5.63 `140924e73` and `140963859`).
+pub const PAINT_SPLASH: u32 = 0xd2;
+pub const OLDER: u32 = 0xfe;
 
 const TEXT: &str = include_str!("kinds.txt");
 /// The stars of the Starfire Crown. The tracer cannot follow the particle that three of four copy
 /// from the first, so this line is written by hand and the engine's `stars` does the rest. 5.63
 /// confirms the emitter, sheet, life, blending and scale; the alpha is from 5.43 only.
 pub const STARS: u32 = 0x589;
+/// The tracer stops at the item catalogue; the engine's `picture` adds the rest.
+const THROWN_ITEM_LINE: &str = "222 num= 1 life= 1 | scale.x= .5 scale.y= .5 spin= 760";
 const STARS_LINE: &str = "1417 num= 1 inf= 1 life= .4 every= .2 per= 32 check= 1 | $ + 1 rem i 4 \
     blend= 0 life= .75 scale.x= + .2 * .2 t0 scale.y= + .2 * .2 t0 sheet= game/particles10.rttex 32 \
     curve= alpha 2 0 + .4 * .15 t0 1 0";
@@ -148,7 +152,7 @@ pub fn pulse(clock: f64, ms: f64) -> f64 {
 }
 /// ParticleEmitter::GetPaintballColor `140862a30` as its two callers ask, without alpha: blue,
 /// green and red from the highest byte down.
-fn paint(item: i32) -> u32 {
+pub(super) fn paint(item: i32) -> u32 {
     match item {
         0xd96 => 0x171b_ef00,
         0xd98 => 0x27e8_ff00,
@@ -460,12 +464,12 @@ fn read(line: &'static str) -> Option<Kind> {
 /// A supported kind. Each line is read when its kind is first used.
 pub fn kind(id: u32) -> Option<&'static Kind> {
     static KINDS: OnceLock<Vec<(&'static str, OnceLock<Option<Kind>>)>> = OnceLock::new();
-    if id == 0 || id > LAST || UNSUPPORTED.iter().any(|(k, _)| *k == id) {
+    if id == 0 || id > LAST {
         return None;
     }
     let all = KINDS.get_or_init(|| {
         let mut lines = vec![""; LAST as usize + 1];
-        for line in TEXT.lines().filter(|l| !l.starts_with('#')).chain([STARS_LINE]) {
+        for line in TEXT.lines().filter(|l| !l.starts_with('#')).chain([STARS_LINE, THROWN_ITEM_LINE]) {
             let id = line.split(' ').next().and_then(|n| n.parse::<usize>().ok());
             if let Some(slot) = id.and_then(|id| lines.get_mut(id)) {
                 *slot = line;
