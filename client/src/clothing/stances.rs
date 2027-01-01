@@ -160,8 +160,8 @@ fn shoes(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
                 (0..2).for_each(|i| turn(player, i, 180., 900., dt));
             }
         }
-        // Boosted Boots.
-        13104 => still(player, false),
+        // Boosted Boots, while they burn.
+        13104 if player.clothing_punches.late.thrusts() && !who.ghost => still(player, false),
         // Candy Cane Cruiser, Radical Stage, Rainbow Cloud Rider and Class D Loader.
         11468 | 11532 | 11722 | 12050 if !who.air && !who.ghost => still(player, true),
         // Mean Machine.

@@ -162,6 +162,8 @@ fn what_carries_the_wearer_keeps_the_feet_still() {
     assert_eq!(held(&[(SHOES, 12042), (PANTS, LEGLESS)], walk).1, [0.; 2]);
     // Boosted Boots stop the steps before they begin.
     let mut p = wearing(&[(SHOES, 13104)]);
+    p.grounded = false;
+    crate::clothing::late_emitters::update(&mut p, 0.016);
     update(&mut p, 0.016);
     assert_eq!((p.pose.bob, p.pose.targets), ([-1.; 2], [0.; 2]));
 }

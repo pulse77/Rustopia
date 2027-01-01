@@ -32,7 +32,6 @@ const STEALTH_DEVICE: u16 = 10048;
 pub const ROYAL_CLAM: u16 = 11308;
 const TUNIC: u16 = 6892;
 /// The gauntlets that glow: tiers IV and V and the exquisite one.
-const GAUNTLET_4: u16 = 6874;
 const GAUNTLET: u16 = 6878;
 const PHOENIX_FEET: u16 = 12186;
 const RAPTOR_LEGS: u16 = 6294;
@@ -64,6 +63,8 @@ pub struct State {
     splashed: [bool; 2],
     /// Where the wearer of Raptor Legs died, the milliseconds since, and whether it has burnt.
     crater: Option<([f32; 2], f64, bool)>,
+    /// Until when the thrusters of Boosted Boots burn.
+    thrust: f64,
     /// The claws of Raptor Legs.
     claws: Claws,
     /// When the Growformer's next step sounds.
@@ -85,6 +86,11 @@ impl State {
     /// Whether the claws of Raptor Legs are on their second picture.
     pub fn claws_up(&self) -> bool {
         self.claws.up
+    }
+    /// Whether Boosted Boots 13104 burn: in the air and for five seconds after
+    /// (`BoostedBootsRenderObject::Update`, 5.63 `140378630`).
+    pub fn thrusts(&self) -> bool {
+        self.clock < self.thrust
     }
     fn tap(&mut self, idle: bool, skating: bool) {
         let claws = &mut self.claws;
@@ -182,7 +188,7 @@ pub fn colours(player: &mut Player, world: &World, items: &ItemDatabase) {
         let tile = index.filter(|_| player.grounded && player.state[0] & GHOST == 0).map(|i| &world.tiles[i]);
         let id = tile.map(|t| if t.foreground != 0 { t.foreground } else { t.background });
         id.and_then(|id| seed(items, id + 1)).or_else(|| seed(items, TUNIC + 1))
-    } else if let GAUNTLET_4..=GAUNTLET = looks[HAND] {
+    } else if looks[HAND] == GAUNTLET {
         seed(items, looks[HAND] + 1)
     } else {
         return;
@@ -206,6 +212,11 @@ pub fn update(player: &mut Player, dt: f32) {
     let own = |emit: Emit| Emit { net_id, facing_left, ..emit };
     let (mut held, mut sent) = (Vec::new(), Vec::new());
     let seen = Seen::of(player);
+    if player.looks()[SHOES] != 13104 {
+        state.thrust = 0.;
+    } else if !player.grounded {
+        state.thrust = state.clock + 5000.;
+    }
     crate::clothing::weapons::hold(player, dt, &mut held);
     hand(player, &seen, &mut state, &mut held, &mut sent);
     moved(player, &seen, &mut state, dt, &mut held, &mut sent);
@@ -504,7 +515,8 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
             held.push((slot(id, 0), Emit { angle: dir, ..Emit::new(0x468, at) }, None));
         }
         // `GauntletElementsRenderObject`: a glow at the shoulder of the front arm.
-        GAUNTLET_4..=GAUNTLET if !player.dead => {
+        // Tiers IV and V leave it out (5.63 `140488810`).
+        GAUNTLET if !player.dead => {
             let emit = Emit { tint: state.tint, angle: 0., ..Emit::new(0x60, body.at(-7. * sx, -14. * sy)) };
             held.push((slot(id, 0), emit, None));
         }

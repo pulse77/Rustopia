@@ -166,3 +166,21 @@ fn punching_hair_plays_after_five_still_seconds() {
     run(&world, &mut p, 0.1);
     assert_eq!(seen(&p, 7, "RenderHair", 0)[0].0, [0, 0]);
 }
+
+#[test]
+fn boosted_boots_burn_in_the_air_and_for_five_seconds_after() {
+    let mut p = crate::avatar::tests::scene().2;
+    p.clothing[3] = BOOSTED_BOOTS;
+    p.grounded = true;
+    crate::clothing::late_emitters::update(&mut p, 0.1);
+    assert!(thruster(&p, figure(0), false).is_none());
+    p.grounded = false;
+    crate::clothing::late_emitters::update(&mut p, 0.1);
+    p.grounded = true;
+    let flame = thruster(&p, figure(50), false).unwrap();
+    assert_eq!((flame.cell, flame.asset), ([27, 10], PARTICLES10));
+    for _ in 0..51 {
+        crate::clothing::late_emitters::update(&mut p, 0.1);
+    }
+    assert!(thruster(&p, figure(50), true).is_none());
+}

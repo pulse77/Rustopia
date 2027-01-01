@@ -976,6 +976,10 @@ pub(crate) fn figure_layers<'a>(
                 if whole && item == 9648 && player.surfing() {
                     foot.cell = surfing::cells(item)[i];
                 }
+                if whole && item == id && !player.surfing() {
+                    let figure = effects::Figure { bottom: sole + steps[i], ..figure };
+                    result.extend(crate::clothing::own_pictures::thruster(player, figure, i == 1).map(Layer::from));
+                }
                 result.push(foot);
                 if let Some(seed) = seed {
                     foot.cell[0] += 1;

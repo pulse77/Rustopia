@@ -89,6 +89,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         SHOWMAN => &[COSMETICS2, LARGE9],
         ROLLERS => &[PARTICLES6],
         BLACK_ROLLERS => &[PARTICLES9],
+        BOOSTED_BOOTS => &[PARTICLES10],
         VOLCANIC | VOLCANIC_BLUE | MANTLE | SMORES => &[COSMETICS3],
         FEDORA => &[COSMETICS3, PARTICLES11],
         ASTRAL | ROYAL_ASTRAL => &[COSMETICS3, PARTICLES11, LARGE12],
@@ -98,7 +99,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
 /// Whether the ordinary picture is left out. Two of them only add to it, and the Northern Lights
 /// are particles and nothing else.
 pub fn replaces(id: u16) -> bool {
-    id == NORTHERN_LIGHTS || !matches!(id, FINGER_GUN | PANDA_ONESIE | ROLLERS | BLACK_ROLLERS) && !sheets(id).is_empty()
+    id == NORTHERN_LIGHTS || !matches!(id, FINGER_GUN | PANDA_ONESIE | ROLLERS | BLACK_ROLLERS | BOOSTED_BOOTS) && !sheets(id).is_empty()
 }
 /// Shoes whose class keeps to one cell although items.dat says they have two.
 pub fn one_cell(id: u16) -> bool {
@@ -126,6 +127,19 @@ pub fn roller_light(player: &Player, fig: Figure, second: bool) -> Option<Sprite
     let cell = cells[(fig.ms / 150 % 3) as usize];
     let light = Sprite::new(sheet, cell, at, 2, [255; 4]);
     Some(Sprite { flipped: player.facing_left, additive: true, ..light })
+}
+const BOOSTED_BOOTS: u16 = 13104;
+const PARTICLES10: &str = "game/particles10.rttex";
+/// The flame under one of the Boosted Boots, drawn before that boot
+/// (`BoostedBootsRenderObject::RenderShoes`, 5.63 `14036b670`).
+pub fn thruster(player: &Player, fig: Figure, second: bool) -> Option<Sprite<'static>> {
+    let burns = player.looks()[3] == BOOSTED_BOOTS && !fig.shadow && player.clothing_punches.late.thrusts();
+    burns.then(|| {
+        let side = if player.facing_left != second { -6. } else { 6. };
+        let cell = [26 + (fig.ms / 50 % 5) as u32, 10];
+        let flame = Sprite::new(PARTICLES10, cell, [fig.center + side, fig.bottom - 1.], 5, fig.tint);
+        Sprite { flipped: player.facing_left, ..flame }
+    })
 }
 const ROLLERS: u16 = 10492;
 const BLACK_ROLLERS: u16 = 11382;
