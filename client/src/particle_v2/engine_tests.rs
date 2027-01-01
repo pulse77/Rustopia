@@ -701,12 +701,12 @@ fn a_dash_leaves_the_avatar_behind_and_two_kinds_add_older_particles() {
     system.add(Emit { net_id: 7, ..Emit::new(0x1dd, [100., 200.]) });
     system.advance(0.01);
     system.advance(0.01);
-    let (id, at, colour) = system.avatars().next().unwrap();
+    let (id, at, colour) = system.avatars(Layer::Behind).next().unwrap();
     assert_eq!((id, at), (7, [100., 200.]));
     assert!((110..=127).contains(&colour[3]), "{colour:?}");
     system.advance(0.25);
     system.advance(0.25);
-    assert_eq!(system.avatars().count(), 0);
+    assert_eq!(system.avatars(Layer::Behind).count(), 0);
 
     let mut system = System::seeded(3);
     system.add(Emit { scale: 3478., single: true, ..Emit::new(0xd2, [5., 6.]) });

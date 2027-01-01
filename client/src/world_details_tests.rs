@@ -194,3 +194,28 @@ fn the_wrench_of_a_supporter_is_larger_and_swings() {
     assert_eq!(tint, [128, 255, 128, 190]);
     close([angle, 0.], [20., 0.]);
 }
+
+#[test]
+fn whoever_changes_its_layer_comes_last_there() {
+    let (_, p) = scene();
+    let mut players = crate::avatar::Players::default();
+    for id in 1..=3 {
+        let mut player = p.clone();
+        player.net_id = id;
+        players.actors.insert(id, player);
+    }
+    let order = |players: &mut crate::avatar::Players| {
+        settle_layers(players);
+        draw_order(&players.actors).iter().map(|p| p.net_id).collect::<Vec<_>>()
+    };
+    let sit = |players: &mut crate::avatar::Players, id, on| {
+        players.actors.get_mut(&id).unwrap().extra.seat.sitting = on;
+    };
+    assert_eq!(order(&mut players), [1, 2, 3]);
+    sit(&mut players, 2, true);
+    assert_eq!(order(&mut players), [2, 1, 3]);
+    sit(&mut players, 1, true);
+    assert_eq!(order(&mut players), [2, 1, 3]);
+    sit(&mut players, 2, false);
+    assert_eq!(order(&mut players), [1, 3, 2]);
+}

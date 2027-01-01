@@ -1146,6 +1146,7 @@ pub struct WorldRenderer {
     missing_effects: std::collections::HashSet<std::sync::Arc<str>>,
     pub(crate) screen_color: ScreenColor,
     pub(crate) fish: crate::fish_tank::FishTanks,
+    pub(crate) music: crate::world_music::WorldMusic,
     pub(crate) darkness: crate::darkness::Darkness,
     pub(crate) machines: crate::tile_machines::Machines,
     pub(crate) emitters: crate::tile_emitters::Emitters,
@@ -1373,6 +1374,13 @@ const SHADOW: [u8; 4] = [0, 0, 0, 128];
 
 /// Vertex tint for a tile sprite. The shadow is black at alpha 0x80 (5.63 OnRender
 /// `14046d7c2`, offset -4,+4). Paint (5.63 `140696d10`) replaces white on either layer.
+/// How the note blocks look: their owner can hide them from visitors.
+#[derive(Clone, Copy, PartialEq)]
+enum Notes {
+    Plain,
+    Faint,
+    Hidden,
+}
 /// The background dimming to 180 is the 2.994 value; no such constant was found in the
 /// 5.63 DrawTile, so it stays as before and the paint is multiplied into it.
 /// Rotated tile draws in 5.63 DrawTile (`14045da90`), centred on the tile.
@@ -2062,6 +2070,8 @@ impl WorldRenderer {
     /// Drops what belongs to the world just left.
     pub(crate) fn forget_world(&mut self) {
         self.fish.clear();
+        self.music = Default::default();
+        crate::sound::force_music(false);
         self.darkness = Default::default();
         self.machines = Default::default();
         self.emitters = Default::default();
@@ -2178,6 +2188,11 @@ impl WorldRenderer {
             .clamp(0, world.width as i32) as usize;
         let y1 = (((camera.origin[1] + h / camera.zoom) / 32.).ceil() as i32 + 1)
             .clamp(0, world.height as i32) as usize;
+        let notes = match crate::world_music::hidden(world) {
+            false => Notes::Plain,
+            true if crate::world_music::has_key(world, players.local().and_then(|p| p.user_id)) => Notes::Faint,
+            true => Notes::Hidden,
+        };
         // Selection and eligibility are constant across all empty cells in this frame.
         let placement = players.local().and_then(|player| {
             let selected = db.records.get(inventory.selected as usize)?;
@@ -2274,10 +2289,13 @@ impl WorldRenderer {
                     let layer = |id: u16| (id != 0).then(|| &db.records[id as usize]);
                     let (bg_item, fg_item) = (layer(tile.background), layer(tile.foreground));
                     // 5.43 DrawBackgroundTiles 140ac2c60 (5.63 `140459980`): weather 34 fills
-                    // cells whose background is empty or has item flag 0x2000. The music-note
-                    // exception for locked worlds is not reproduced.
+                    // cells whose background is empty or has item flag 0x2000, and the
+                    // note blocks that visitors may not see.
                     if pass == TilePass::Background
-                        && !bg_item.is_some_and(|b| !crate::tile_visuals::in_front(b))
+                        && !bg_item.is_some_and(|b| {
+                            !crate::tile_visuals::in_front(b)
+                                && (b.action != crate::world_music::NOTE || notes != Notes::Hidden)
+                        })
                         && let Some((item, texture)) = blocks
                         && !hidden(column, row, [-1, 1], [-1, 1])
                     {
@@ -2345,6 +2363,10 @@ impl WorldRenderer {
                         if crate::pve::hides_tile(item.action) {
                             continue;
                         }
+                        let note = item.action == crate::world_music::NOTE;
+                        if note && notes == Notes::Hidden {
+                            continue;
+                        }
                         if !background {
                             if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
                                 self.draw_tree(c, db, item, tile, tree, x, y, scale, shadow);
@@ -2387,6 +2409,9 @@ impl WorldRenderer {
                             self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
                         } else if let Some(texture) = atlas {
                             let mut frame = sprite(i, background);
+                            if note && self.music.lights(world, column, row) {
+                                frame[0] += 1;
+                            }
                             if !background {
                                 frame[0] += crate::surgery::cells(tile);
                                 self.extras.frame(i, tile, item, ms, &mut frame);
@@ -2418,6 +2443,9 @@ impl WorldRenderer {
                                 w: 32.,
                                 h: 32.,
                             };
+                            if note && notes == Notes::Faint {
+                                tint[3] = (u16::from(tint[3]) * 0x60 / 255) as u8;
+                            }
                             if background && id == FLICKER_BACKGROUND {
                                 tint = background_flicker(tint, &self.screen_color);
                             }
@@ -2858,11 +2886,14 @@ impl WorldRenderer {
         }
         crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, false);
         players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Behind);
-        for (id, feet, colour) in players.v2.avatars() {
-            if let Some(player) = players.actors.get(&id) {
-                crate::avatar_render::draw_tinted(c, &self.textures, &camera, player, db, feet, colour, now);
+        let copies = |c: &mut Canvas, layer| {
+            for (id, feet, colour) in players.v2.avatars(layer) {
+                if let Some(player) = players.actors.get(&id) {
+                    crate::avatar_render::draw_tinted(c, &self.textures, &camera, player, db, feet, colour, now);
+                }
             }
-        }
+        };
+        copies(c, crate::particle_v2::Layer::Behind);
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if !crate::avatar_details::seen_by(player, players.local())
@@ -2893,6 +2924,13 @@ impl WorldRenderer {
         // 5.63 OnRender draws DrawObjects (`140a0cee0`, dropped items) after DrawTiles(1) and
         // the robots, so drops cover players and front tiles.
         crate::dropped_items::draw(c, res, &self.textures, world, db, &camera, now, false);
+        // The column of the song that sounds now.
+        if notes != Notes::Hidden
+            && let Some([column, row]) = self.music.strip(world)
+        {
+            let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
+            c.rect(Rect { x, y, w: size, h: size * 14. }, [255, 255, 255, 0x20]);
+        }
         // Then m_pBackground->RenderForeground (`14046e04f`): snow, fog and ferns cover the
         // world, before water, fire and lock outlines; labels and the HUD stay legible.
         scene.render(c, weather, true);
@@ -3138,6 +3176,7 @@ impl WorldRenderer {
         players.effects.sparks.draw(c, &self.textures, &camera);
         players.effects.bits.draw(c, &self.textures, &camera);
         players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Front);
+        copies(c, crate::particle_v2::Layer::Front);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);

@@ -29,6 +29,7 @@ pub struct Weapon {
 }
 
 pub const MUSIC: u8 = 18;
+pub const SONIC_WAVE: u8 = 64;
 const SKULL: u8 = 72;
 const PET_PUNCH: u8 = 7;
 const THROW_BALL: u8 = 53;

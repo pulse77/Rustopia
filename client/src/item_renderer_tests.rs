@@ -334,6 +334,9 @@ fn installed_files_are_read() {
             Ok(r) => {
                 read += 1;
                 partial += usize::from(!r.missing.is_empty());
+                if !r.missing.is_empty() {
+                    println!("{}: {:?}", name.to_string_lossy(), r.missing);
+                }
             }
             Err(error) => refused.push(format!("{}: {error}", name.to_string_lossy())),
         }
@@ -388,4 +391,19 @@ fn particles_and_rules_share_variables() {
     shared.lock().unwrap().insert("turn".into(), Value::of(&[9.]));
     play.take_shared(&shared);
     assert_eq!(variable(&play, "turn"), 9.);
+}
+
+#[test]
+fn music_names_a_file_or_an_item_and_plays_while_its_rule_holds() {
+    let r = file(
+        "",
+        r#"<RenderHat>
+             <MusicSource><Set name="MusicFile">audio/mp3/made_up.mp3</Set></MusicSource>
+             <MusicSource><Set name="ItemID">ITEM_ID_MUSICAL_MAESTRO</Set><Set name="FadeOutTimeMs">300</Set></MusicSource>
+           </RenderHat>"#,
+    );
+    assert!(r.missing.is_empty());
+    let out = draw(&mut Play::new(r), &input(), [0.; 2], 0.);
+    let tune = |file: &str, item, fade_ms| Tune { file: file.into(), item, fade_ms, range: 250, looping: true };
+    assert_eq!(out.tunes, [&tune("audio/mp3/made_up.mp3", 0, 1500), &tune("", 14886, 300)]);
 }

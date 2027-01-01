@@ -12,15 +12,31 @@ pub(super) struct Sounds<'w, 's> {
     assets: Res<'w, AssetServer>,
 }
 
+impl Client {
+    /// Notes of the world, its players and its machines.
+    fn take_notes(&mut self) -> Vec<crate::world_music::Note> {
+        let mut notes = self.world_renderer.music.take_notes();
+        if let Some(session) = self.session_mut() {
+            notes.append(&mut session.notes);
+            session.avatars.actors.values_mut().for_each(|player| notes.append(&mut player.notes));
+        }
+        notes
+    }
+}
+
 impl Sounds<'_, '_> {
     /// Plays a file once. `loudness` is its share of the player's volume.
     pub fn play(&mut self, client: &Client, file: impl Into<String>, loudness: f32) {
-        if client.no_audio {
+        self.start(client, file.into(), client.settings.sfx_volume * loudness);
+    }
+
+    fn start(&mut self, client: &Client, file: String, volume: f32) {
+        if client.no_audio || volume <= 0. {
             return;
         }
-        let volume = Volume::Linear(client.settings.sfx_volume * loudness);
+        let volume = Volume::Linear(volume);
         self.commands.spawn((
-            AudioPlayer::new(self.assets.load(file.into())),
+            AudioPlayer::new(self.assets.load(file)),
             PlaybackSettings { volume, ..PlaybackSettings::DESPAWN },
         ));
     }
@@ -43,6 +59,9 @@ impl Sounds<'_, '_> {
             if (0. ..=size[0]).contains(&x) && (0. ..=size[1]).contains(&y) {
                 self.play(client, sound.file, 1.);
             }
+        }
+        for note in client.take_notes() {
+            self.start(client, note.file.clone(), note.volume(client.settings.music_volume));
         }
         // Avatar sounds (5.63 NetAvatar::PlayPositioned 0x140516a70) and packet sounds
         // fade with distance from the view centre (0x140563e90).
@@ -120,8 +139,14 @@ pub(super) fn music_channel(
         let clock = connection.clock();
         while let Some(event) = connection.session.server.take_music(clock) {
             match event {
-                MusicEvent::Play { file, .. } => sound::play_music(&file, 0),
-                MusicEvent::Stop => sound::stop_music(),
+                MusicEvent::Play { file, .. } => {
+                    sound::force_music(true);
+                    sound::play_music(&file, 0);
+                }
+                MusicEvent::Stop => {
+                    sound::force_music(false);
+                    sound::stop_music();
+                }
             }
         }
     }
@@ -130,7 +155,8 @@ pub(super) fn music_channel(
     }
     changes.extend(channel.update(now));
     let volume = |path: &str| {
-        Volume::Linear(sound::music_volume(path, client.settings.music_volume, client.settings.start_volume))
+        let world = if client.page == Page::World { client.world_renderer.music.volume() } else { 1. };
+        Volume::Linear(world * sound::music_volume(path, client.settings.music_volume, client.settings.start_volume))
     };
     for change in changes {
         if let Some(entity) = playing.take() {

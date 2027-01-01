@@ -9,7 +9,7 @@ use crate::swear_filter::SwearFilter;
 use crate::world::World;
 use crate::world_hud::Hud;
 use crate::world_view::{HiddenCaptions, WorldRenderer};
-use crate::{auction_page, darkness, dungeon_view, party_ui, server_messages, tile_machines};
+use crate::{auction_page, darkness, dungeon_view, party_ui, server_messages, tile_machines, world_music};
 
 /// Shown where a Fishgotchi gains a level.
 const LEVEL_UP_PARTICLE: i32 = 0x2e;
@@ -32,6 +32,8 @@ struct Step<'a> {
 impl Client {
     /// Copies what the HUD shows out of the session.
     pub fn update_hud(&mut self) {
+        let messages = self.connection.as_mut().map(|c| &mut c.session.avatars.messages);
+        let closes_chat = messages.is_some_and(|m| std::mem::take(&mut m.close_chat));
         let connection = self.connection.as_ref();
         let session = connection.map(|connection| &connection.session);
         let hud = &mut self.hud;
@@ -41,6 +43,9 @@ impl Client {
         hud.has_grow_id = session.is_some_and(|session| session.has_grow_id);
         hud.authenticated = self.auth_account_mode && self.auth.state.is_authenticated();
         let mode = session.map(|session| session.screen_mode).unwrap_or_default();
+        if closes_chat {
+            hud.chat_open = false;
+        }
         if mode != hud.mode {
             hud.mode = mode;
             if mode.resets_panels() {
@@ -130,8 +135,12 @@ impl Client {
 /// Moves everything that the renderer animates by itself, and starts the effects it asks for.
 fn animate(renderer: &mut WorldRenderer, players: &mut Players, step: &Step) {
     let &Step { world, items, inventory, swear, emoticons, camera, size, dt, detail, hidden } = step;
+    crate::world_details::settle_layers(players);
+    renderer.weather.day = players.server_clock.seconds(players.visual_time);
     renderer.advance_sky(dt, detail, world, &camera, size);
     renderer.fish.advance(dt, world, items);
+    let forced = crate::sound::forced_music();
+    renderer.music.wings(players, world, forced, dt);
     renderer.advance_captions(world, items, players, (swear, emoticons), hidden);
     renderer.darkness.advance(&darkness::Input {
         dt,
@@ -151,6 +160,10 @@ fn animate(renderer: &mut WorldRenderer, players: &mut Players, step: &Step) {
     }
     let ms = players.visual_time.as_millis() as u32;
     let input = tile_machines::Input { dt, ms, world, db: items, darkness: &renderer.darkness, camera, size };
+    let view = tile_machines::visible(&input);
+    let scene = world_music::Scene { dt, ms, world, db: items, players, view, forced };
+    renderer.music.advance(&scene);
+    renderer.music.take_changes().into_iter().for_each(world_music::play);
     let scents = renderer.machines.advance(&input);
     let started = renderer.emitters.advance(&input, &players.actors);
     renderer.emitters.show(&mut players.v2, started, ms);

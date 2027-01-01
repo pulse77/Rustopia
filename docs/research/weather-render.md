@@ -129,8 +129,8 @@ Punching a machine sends an ordinary punch. The server decides and replies with 
 * Scenes 0-46 except 34 were recorded in the patched 2.994 client; see Native comparison below. Automatic checks cover strip offsets, walking scroll, rain columns and machine state; the rest was compared by eye, in frozen pictures. Nothing here is a parity claim for 5.62.
 * 0-46 follow the decompiled classes. Placement and motion of random objects use our own random stream, so individual clouds, plants, leaves and hazes sit elsewhere than in a given native session. Still approximate: cloud sizes and drift in 33-37, sway curves, aurora phase and hue timing, smoke lifetime, jungle plant order, Party's random stream, Growch2's extra particles.
 * 47 and above: see "The weathers of 5.x" below.
-* 500 Infinity shows the default sky. Its cycle list is stored in an undecoded tile extra. The server may instead send each ID in turn, which already works.
-* CheckWeatherCycle (00946d2c), the timed 38/39/40 rotation, is not implemented.
+* 500 Infinity shows the default sky in the original too. Its cycle list is for the server, which sends each weather in turn; nothing in the client reads it (5.43).
+* CheckWeatherCycle (00946d2c), the timed 38/39/40 rotation, has no callers in the client: the server sends each weather.
 
 ## The weathers of 5.x
 

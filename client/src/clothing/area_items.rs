@@ -334,7 +334,9 @@ impl PlayerAnimation {
 /// after the last punch. Call it once per punch, after `weapon_punch::begin`.
 pub fn punched(player: &mut Player) {
     let music = |a: &crate::avatar_animation::HandAction| !a.build && a.weapon.kind == crate::weapon_punch::MUSIC;
-    if player.pose.interaction.as_ref().is_some_and(music) {
+    if let Some(action) = player.pose.interaction.as_ref().filter(|a| music(a)) {
+        let target = action.target;
+        crate::world_music::trumpet(player, target);
         player.area.stop = Some(player.pose.clock + MUSIC_PUNCH_MS);
         player.pose.act(b"/dance");
     }

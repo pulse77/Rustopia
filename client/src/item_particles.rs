@@ -1086,10 +1086,11 @@ fn fill(vars: &Vars, out: &mut EmitterVars) {
 impl Born {
     fn settle(&self, systems: &Systems, index: usize, behind: bool, out: &mut ParticleSettings) {
         let (system, vars) = (&systems.list[index], &self.vars);
+        out.shows_avatar = vars.on("useAvatarShadow");
         if let Some(sheet) = self.sprite.map(|i| &systems.sheets[i]) {
             out.texture = Some(sheet.file.clone());
             out.cell = sheet.size;
-        } else {
+        } else if !out.shows_avatar {
             // The original has no surface to draw then.
             out.activation_time = f32::INFINITY;
             out.interpolate_alpha = true;

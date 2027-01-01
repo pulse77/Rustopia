@@ -357,3 +357,26 @@ fn a_shot_flies_towards_its_target() {
     let context = Context { aim: [0., -1.], ..owner() };
     close(born(&systems, &birth(0, 0), &context).vars.pair("initialVelocity"), [0., -150.]);
 }
+
+#[test]
+fn a_shadow_particle_shows_its_owner_where_it_was_born() {
+    use crate::particle_v2::{Emit, Layer, Outbox, System};
+    let systems = file(
+        r#"<Emitter><Set name="infLifeTime">true</Set><Set name="infParticles">true</Set><Set name="particlesPerEmission">1</Set>
+           <Set name="emissionInterval">0.05</Set><Set name="useCharacterPos">true</Set></Emitter>"#,
+        r#"<Particle><Set name="useAvatarShadow">true</Set><Set name="lifeTime">0.5</Set><Set name="isBackgroundParticle">true</Set></Particle>"#,
+    );
+    let context = Arc::new(owner());
+    let emitter = systems.emitter(0, &context, &mut Rand::seeded(1));
+    let recipe = systems.recipe(0, &emitter, false, &context, &mut Rand::seeded(1));
+    let mut outbox = Outbox::default();
+    outbox.hold_recipe(0, &recipe, Emit::new(0, emitter.at));
+    let mut system = System::seeded(3);
+    system.collect(7, &mut outbox);
+    for _ in 0..8 {
+        system.advance(0.01);
+    }
+    let (id, at, colour) = system.avatars(Layer::Behind).next().unwrap();
+    assert_eq!((id, at, colour), (7, owner().own, [255; 4]));
+    assert_eq!(system.avatars(Layer::Front).count(), 0);
+}

@@ -236,6 +236,16 @@ impl Session {
             | b"OnBillboardChange"
             | b"OnEquipNewItem"
             | b"OnTransmutateLinkDataModified" => {
+                if let Some(player) = self.avatars.actors.get_mut(&id) {
+                    match name {
+                        b"OnMusicalMaestro" => player.custom.maestro = raw(1),
+                        b"OnPianoWingsUpdate" => {
+                            let notes = text(1).unwrap_or_default().to_vec();
+                            player.piano.set(notes, f32::from_bits(raw(2) as u32), number(3).unwrap_or(0) == 1);
+                        }
+                        _ => {}
+                    }
+                }
                 if let Some(player) = self.avatars.actors.get_mut(&id)
                     && (player.custom.receive(name, slots) || receive_style(&mut player.styles, name, raw))
                 {

@@ -294,6 +294,8 @@ pub struct Session {
     pub tile_sounds: VecDeque<crate::hazards::TileSound>,
     /// Game-packet audio played through 5.63 `PlayPositioned` (0x140563e90).
     pub positioned_sounds: VecDeque<crate::sound::PositionedSound>,
+    /// Notes to play at the music volume.
+    pub notes: Vec<crate::world_music::Note>,
     /// End of the shared object spawn/modify sound gap (5.63 0x141b14b48).
     object_sound_until: Duration,
 

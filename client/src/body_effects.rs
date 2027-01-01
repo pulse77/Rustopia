@@ -563,6 +563,7 @@ pub fn update_dances(actors: &mut BTreeMap<i32, Player>, db: &ItemDatabase, dt: 
             let music = dancers.iter().any(|d| d.master && (d.id == id || distance(d) < 320.));
             if music != player.body.dance.music {
                 player.body.dance.music = music;
+                crate::sound::force_music(music);
                 let hat = db.records.get(DANCE_MASTER as usize).map(|i| String::from_utf8_lossy(&i.extra_file));
                 match hat.filter(|_| music) {
                     Some(file) if !file.is_empty() => crate::sound::play_music(&file, 0),

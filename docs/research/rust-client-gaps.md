@@ -9,10 +9,11 @@ you find one, and delete it when it is fixed.
 - **Inventory and chat stay as they are.** Both follow the older 2.994-style interface on purpose,
   because the project owner prefers it. The 5.63 client has different interfaces for them (the
   inventory's favourites tab and search filter, for example). That is a known difference, not a bug:
-  do not port them now. Moving to the newer ones may be looked at later.
+  do not port them now. Moving to the newer ones may be looked at later. The newer chat also has channel
+  tags and the server's time before each line (`GetChatSetting`, option `chatTimestamp`).
 - **Future work, low priority:** the Seed Diary, card battles, pet battles, and items that very few
   players use. Everyday gameplay comes first. What already works of these stays in.
-- **Skipped for now:** the mailbox, music, build grids and ad placement.
+- **Skipped for now:** the mailbox, build grids and ad placement.
 - **Partly done:** pets with their own drawing code; 21 are left ([parked-pets.md](parked-pets.md)).
 - **Needs the original running next to ours:** about 170 `partial` rows of
   [coverage-status.tsv](coverage/coverage-status.tsv), mostly exact looks and timing.
@@ -34,7 +35,7 @@ you find one, and delete it when it is fixed.
   with the running original, which 2.994 cannot show. Since 2027-01-01 three kinds throw an
   item's picture (0x7d, 0xde, 0xe0), a dash leaves copies of the avatar (0x1dd, 5.43 only), and 0xd2
   and 0xfe add their older particles. Particles fixed to the screen run in
-  weathers. Missing: avatar shadows.
+  weathers. ChiggaLam's Hachimaki (14706) leaves rainbow copies of its wearer (`UseAvatarShadow`, 5.43 only).
 - **Dungeons** ([dungeons-and-finders.md](dungeons-and-finders.md)): live dungeon worlds (terraform 25,
   server protocol 217 and up) with snapshots, prediction, monsters, punch, shots, panels and the party
   panel. Packet layouts, gates and physics constants were read in 5.63; collisions, hit stages and
@@ -81,7 +82,8 @@ you find one, and delete it when it is fixed.
   `OnSetFreezeState(0)`. Server note: our `use_door` answers a door inside the same world with a bare
   `OnSetPos` or a chat line, which would leave the original frozen. A door closes an open dialog
   without an answer, and the tutorial keeps the main door shut (`access_zoom.rs`, read in 5.63).
-  Missing: the second tutorial condition (feature 6), and door keys while a dialog is open.
+  Missing: the second tutorial condition (feature 6). An open dialog stops every key, door keys
+  included, in the original too (`OnArcadeInput`, `DialogIsOpened`, 5.43).
 - **New players and help** (`guide_popups.rs`): the tutorial popup, the camera lock, the help window,
   the Community Hub and "Secure My Account" (it only asks the server; no account details are handled).
   The calls and records were read in 5.63; sizes, colours, the hub's field order, what its buttons
@@ -118,14 +120,13 @@ you find one, and delete it when it is fixed.
 - **Server messages** (`server_messages.rs`): mission timer, boss health, storyline numbers, NPC
   lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
   them. Arrows also point at items, blocks, drops, wrenches and empty tiles (`small_gaps.rs`).
-  Missing: surgery buttons as arrow targets, the "nothing nearby" messages, closing the chat on
-  `OnShowDialogMessage`.  Read in 5.43
+  Missing: surgery buttons as arrow targets, the "nothing nearby" messages.  Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.
 - **Items that act on others, and dances** (`clothing/area_items.rs`): Conquest's Helm, Howling Pineapple Crown,
   Royal Mean Machine, both marching batons, the instruments' dances, the maracas, loud items' waves,
   the Mirage Platform's sizes and the flag pole slide were read in 5.63. Read in 5.43 only: the music
   punch starting a dance, the slide's arms, the Funhouse Mirror, The Fattenator, the sizes set by state
-  bits and how fast a size changes. Missing: dance music, the wave of the
+  bits and how fast a size changes. Missing: the wave of the
   baton arm, a baton holder sliding on ice, and the slide's hidden arm. What an item does to a second
   player has unit tests only.
 - **Deaths and what they leave behind** (`special_deaths.rs`): the angel, ghost, bats, flames and spirits,
@@ -168,7 +169,7 @@ you find one, and delete it when it is fixed.
   is a guess. Server note: our server sends none of these calls, so there are unit tests only.
 - **Special blocks** (`tile_extras_view.rs`): the Haunted Portrait, Doppelganger Projector, Demon
   Crystal and Undersea Mine were seen in the Rust client; the trap walls, playing cards, hidden block,
-  guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Missing: the boom box's choice of the nearest music, and the Winterfest Calendar's ripe frame. Read in 5.43 only: the card
+  guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Missing: the Winterfest Calendar's ripe frame. Read in 5.43 only: the card
   sheet's name, the silkworm's fields and growth, when the emblem is drawn, the calendar caption.
   Server note: our server did not place a trap wall (6154) and gave no message.
 - **Punch effects** (`punch_effects.rs`, `punch_particles.rs`): laser beams, the thrown rose, the
@@ -185,7 +186,7 @@ you find one, and delete it when it is fixed.
   server's settings. Most drawing was recorded by running the 5.63 code. Read in 5.43 only: the cape's
   change frames after the first, the dragons' blending, the EQ Aura waking on a dance, seated places,
   and how the Infinity files name their parts. The Rift Cape's and Wings' emitters run. Missing: the
-  Infinity Crown's rays, the Minokawa Wings' laser, muzzle and hit, the Minokawa pet, and the sound of the Piano Wings and the Musical Maestro.
+  Infinity Crown's rays, the Minokawa Wings' laser, muzzle and hit, and the Minokawa pet.
 - **Looks set by the server** (`avatar_styles.rs`): role skins and icons, bought deaths, the two party
   hats, balloon and plasma styles, Pure Being, the pizza paddle and the billboard. On ordinary servers
   a bought death leaves the avatar standing still: 5.63 moves the body only when the server's protocol
@@ -244,16 +245,15 @@ you find one, and delete it when it is fixed.
   kangaroo figures were seen or tested in the Rust client only. `seat_details.rs` adds the Hiding
   Horse (16438), the running Burrito Bronco, the turned Dining Table (10254), the rotten pineapple
   and the kangaroo's alternating hands, read in 5.63. Read in 5.43 only: that the rotten body is
-  `pbodrot.rttex`, the kangaroo's frames, leg colour and facing. Missing: the
-  kangaroo punch's particles (0x549, 0x54a); a burrito whose rider
+  `pbodrot.rttex`, the kangaroo's frames, leg colour and facing. The
+  kangaroo punch's particles are in `clothing/punches.rs`. Missing: a burrito whose rider
   vanishes keeps running. The rotten pineapple and the burrito have unit tests only. Server note: our
   server refuses to place the burrito (9614, "item requires special gameplay") without a message.
 - **Whole-body effects** (`body_effects.rs`): the enchanted robe, dumb rock and present goblin figures,
   force shield, guardian pineapple, orbiting ghosts, star fighter shoes, winged shoes, thruster boot
   sparks, the airlock death and the Dance Master were read in 5.63. Read in 5.43 only: that tile 6398
   starts the airlock death, and the dance music's file. The pineapples of the
-  pineapple holiday orbit (`active_holiday`, 5.63 GameLogic +0x3bc). Missing: the face alone when "no body" is set on such a figure, stopping the
-  dance music when leaving a world, Diamond Dust's mannequin and the static
+  pineapple holiday orbit (`active_holiday`, 5.63 GameLogic +0x3bc). Missing: the face alone when "no body" is set on such a figure, Diamond Dust's mannequin and the static
   beach ball. Our own reading: each dance item uses its own reach; 5.43
   swaps one. Seen in the Rust client: both goblins, a circling ghost, the folded star fighter, the
   Riding Firefly and the thruster boots; the rest has unit tests only. The Sprite's Robe was only worn
@@ -371,7 +371,7 @@ you find one, and delete it when it is fixed.
   colours and the Chi Harmonizer frame, fish mounts, Forge glow, Display Block items, item
   suckers, auto-action blocks, the Art Canvas, fish tanks and Fishgotchi are drawn
   (`tile_figures.rs`, `tile_contents.rs`, `fish_tank.rs`). Still missing or uncertain:
-  - mannequin sparkles (particle 0x5e8 on item 13000, the XML particles of 15498 and 15820), the
+  - the XML particles of mannequins 15498 and 15820 (the sparkles of 13000 are in `tile_emitters.rs`), the
     clothing height offset (`GetClotingAvatarOffset`) and the neck flag of item 0x28ac; the two
     XML mannequins are hard-coded, not read from their XML files;
   - in portraits accoutrements, character flags, the text for hat 12958 and haunted portrait eyes;
@@ -412,9 +412,9 @@ you find one, and delete it when it is fixed.
   line, sitting and sleeping avatars behind the others, the tile selected by game packet 38, the
   supporter's wrench, and Rayman's Fist charged with the punch key. Read in 5.43 only: the back layer
   before the middle one, the supporter's wrench, where clocks and the selected tile come in the drawing
-  order, and the 30 s with its extension. Missing: an avatar standing up goes to the end of its layer in
-  the original; 5.43 may send two punches when the charge ends (we send one); a mouse release also ends
-  a charge of the punch key; `weather_sim.rs` `comet` does not use the server's time. Our server never
+  order, and the 30 s with its extension. Missing:
+  5.43 may send two punches when the charge ends (we send one); a mouse release also ends
+  a charge of the punch key. The comets of weathers 16 and 17 follow the same clock (5.43). Our server never
   sends packet 38 (server note), so only a unit test covers it.
 - **Gem counter and slow connection** (`net_health.rs`): read in 5.63. The client counts gems it picks up
   itself and the number runs up with a sound; a later `OnSetBux` sets it. After 500 ms without an answer

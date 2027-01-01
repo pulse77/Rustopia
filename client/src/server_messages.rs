@@ -46,6 +46,8 @@ pub struct ServerMessages {
     npc: Option<Npc>,
     arrows: Vec<Arrow>,
     last_line: Vec<u8>,
+    /// `CloseChatMenu` was asked for.
+    pub close_chat: bool,
 }
 
 /// The original reads the four stored bytes whatever the type; a missing value is zero.
@@ -172,7 +174,9 @@ impl ServerMessages {
             }
             // `14055f560` -> `140acaa10`: 5.63 no longer draws the 5.43 box with a picture.
             // The text joins the console, unless empty or the same as the last one.
+            // It always closes the chat (`140709900`).
             "OnShowDialogMessage" => {
+                self.close_chat = true;
                 let text = bytes(arg(1));
                 if !text.is_empty() && text != self.last_line {
                     self.last_line = text.to_vec();

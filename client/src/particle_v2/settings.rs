@@ -194,6 +194,8 @@ pub struct ParticleSettings {
     pub pulse_rate: i32,
     pub pulse_timer: i32,
     pub rainbow_shift: bool,
+    /// Shows its avatar again instead of a picture (`UseAvatarShadow`).
+    pub shows_avatar: bool,
     pub life_time: f32,
     pub world_pos: [f32; 2],
     pub target_pos: [f32; 2],
@@ -285,6 +287,7 @@ impl Default for ParticleSettings {
             pulse_rate: 1,
             pulse_timer: 0,
             rainbow_shift: false,
+            shows_avatar: false,
             life_time: 1.,
             world_pos: [0.; 2],
             target_pos: [0.; 2],

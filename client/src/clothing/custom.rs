@@ -412,6 +412,8 @@ pub struct State {
     pub seasons: Seasons,
     /// The item whose music the EQ Aura plays.
     pub eq_item: i32,
+    /// The block whose music the Royal Musical Maestro plays.
+    pub maestro: i32,
     /// The item on the banner and the pattern behind it.
     pub banner: [i32; 2],
     pub dragon: Dragon,

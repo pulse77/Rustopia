@@ -338,3 +338,14 @@ fn digital_rain_never_shares_a_column() {
         assert!(n <= 32, "{n}");
     }
 }
+
+#[test]
+fn comets_follow_the_servers_time_of_day() {
+    use super::sim::comet;
+    let size = [1000., 600.];
+    let at = |id, day| comet(id, day, size).0.map(f32::round);
+    // Weather 16 takes a day from the left edge over the top to the right one.
+    assert_eq!([at(16, 0), at(16, 43_200), at(16, 86_399)], [[0., 200.], [500., 50.], [1000., 200.]]);
+    // 17 takes two minutes.
+    assert_eq!((at(17, 60), at(17, 180)), (at(17, 60 + 7200), [500., 50.]));
+}

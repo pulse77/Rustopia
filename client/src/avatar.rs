@@ -103,6 +103,11 @@ pub struct Player {
     pub pet: crate::pets::Pet,
     /// Worn items that have a `GameData/ItemRenderers` file.
     pub wardrobe: crate::clothing::render::Wardrobe,
+    pub piano: crate::world_music::Piano,
+    /// Whether it is drawn behind the others, and its turn among those of its layer.
+    pub layer: Option<(bool, u32)>,
+    /// Notes to play at the music volume.
+    pub notes: Vec<crate::world_music::Note>,
     /// What wings, jetpacks and other built-in clothes remember.
     pub effects: crate::clothing::effects::Effects,
     /// The particles worn items give off.
@@ -605,6 +610,9 @@ impl Player {
             npc_death: false,
             pet: Default::default(),
             wardrobe: Default::default(),
+            piano: Default::default(),
+            layer: None,
+            notes: Vec::new(),
             effects: Default::default(),
             gear: Default::default(),
             states: Default::default(),
@@ -3682,6 +3690,8 @@ pub struct Players {
     passage_frames: BTreeMap<usize, (u16, Duration)>,
     pub visual_time: Duration,
     pub server_clock: crate::world_details::ServerClock,
+    /// The last turn given in a layer.
+    pub layers: u32,
     pub selected_tile: Option<crate::world_details::SelectedTile>,
     /// Where the arrow to a looked for item points from, and its angle.
     pub item_arrow: Option<([f32; 2], f32)>,
@@ -3713,6 +3723,7 @@ impl Default for Players {
             passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,
             server_clock: Default::default(),
+            layers: 0,
             selected_tile: None,
             item_arrow: None,
             messages: Default::default(),

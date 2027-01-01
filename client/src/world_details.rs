@@ -204,11 +204,24 @@ fn draw_line(c: &mut Canvas, a: [f32; 2], b: [f32; 2], colour: [u8; 4]) {
 }
 
 /// The avatars in the order they are drawn: those who sit or sleep in a bed come first, so that
-/// everybody else is in front of them.
+/// everybody else is in front of them. Within a layer the last one to enter it comes last.
 pub fn draw_order(actors: &BTreeMap<i32, Player>) -> Vec<&Player> {
     let mut order: Vec<&Player> = actors.values().collect();
-    order.sort_by_key(|p| !(p.extra.seat.sitting || crate::furniture::sleeping_on_bed(p)));
+    order.sort_by_key(|p| (!in_back(p), p.layer.map_or(0, |layer| layer.1)));
     order
+}
+fn in_back(player: &Player) -> bool {
+    player.extra.seat.sitting || crate::furniture::sleeping_on_bed(player)
+}
+/// Whoever sits down, stands up or is new goes to the end of its layer.
+pub fn settle_layers(players: &mut crate::avatar::Players) {
+    for player in players.actors.values_mut() {
+        let back = in_back(player);
+        if player.layer.is_none_or(|layer| layer.0 != back) {
+            players.layers = players.layers.wrapping_add(1);
+            player.layer = Some((back, players.layers));
+        }
+    }
 }
 
 /// The tile that a Rayman's Fist charged with the punch button aims at. It follows the avatar: of

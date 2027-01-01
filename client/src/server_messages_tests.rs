@@ -59,6 +59,7 @@ fn storyline_text_goes_to_the_console_once() {
     assert_eq!(send(&mut m, "OnShowDialogMessage", &args, 0).as_deref(), Some("Ahoy"));
     assert!(send(&mut m, "OnShowDialogMessage", &args, 0).is_none());
     assert!(send(&mut m, "OnShowDialogMessage", &[text("a"), text("")], 0).is_none());
+    assert!(m.close_chat);
 }
 
 #[test]

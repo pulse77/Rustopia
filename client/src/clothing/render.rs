@@ -187,6 +187,8 @@ pub struct Wardrobe {
     transform: u16,
     double_jump: bool,
     legacy: Vec<(i32, [f32; 2])>,
+    /// Music the worn items play now.
+    tunes: Vec<&'static item_renderer::Tune>,
     outlines: Vec<Outline>,
     /// The colours the outlines leave their wearer with.
     tone: [f32; 3],
@@ -364,6 +366,7 @@ impl Wardrobe {
             self.replaced = None;
             self.outlines.clear();
             self.ghosts.clear();
+            self.tunes.clear();
             self.tone = PLAIN;
             return;
         }
@@ -403,6 +406,7 @@ impl Wardrobe {
             let step = w.play.step(&own, &mut rand);
             out.emissions = step.emissions;
             out.legacy.extend(step.legacy);
+            out.tunes.extend(step.tunes);
             out.changes.merge(step.changes);
             let mut lists = Vec::new();
             if added.contains(&w.slot) {
@@ -474,6 +478,7 @@ impl Wardrobe {
         self.rand = rand;
         self.replaced = out.changes.action.flatten();
         self.changes = out.changes;
+        self.tunes = out.tunes;
         self.legacy.extend(out.legacy);
     }
 
@@ -608,6 +613,9 @@ impl Wardrobe {
     /// `ParticleSystem` types to add, with their places in the world.
     pub fn take_particles(&mut self) -> Vec<(i32, [f32; 2])> {
         std::mem::take(&mut self.legacy)
+    }
+    pub fn tunes(&self) -> &[&'static item_renderer::Tune] {
+        &self.tunes
     }
     /// The avatar's punch damaged or destroyed the tile with this centre (`OnDamagedTile`,
     /// `OnDestroyedTile`). Call after `update`. Returns whether the ordinary effect stays.

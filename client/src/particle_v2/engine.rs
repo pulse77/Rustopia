@@ -739,8 +739,12 @@ impl Particle {
         }
     }
 
+    fn shows_avatar(&self) -> bool {
+        self.kind == table::AVATAR || self.s.shows_avatar
+    }
+
     fn draw(&self, canvas: &mut Canvas, textures: &HashMap<String, TextureData>, camera: &Camera) {
-        if self.kind == table::AVATAR {
+        if self.shows_avatar() {
             return;
         }
         let s = &self.s;
@@ -1114,11 +1118,17 @@ impl System {
         s.texture = sheet(item).or_else(|| sheet(of(2)?));
     }
 
-    /// The avatars that are drawn a second time: whose, where their feet are, and the colour.
-    pub fn avatars(&self) -> impl Iterator<Item = (i32, [f32; 2], [u8; 4])> {
-        self.particles.iter().flatten().filter(|p| p.kind == table::AVATAR && p.life > 0.).map(|p| {
+    /// The avatars that are drawn a second time in a layer: whose, where their feet are, and
+    /// the colour. They keep their own size: the one file that uses this changes no scale.
+    pub fn avatars(&self, layer: Layer) -> impl Iterator<Item = (i32, [f32; 2], [u8; 4])> {
+        let shown = move |p: &&Particle| {
+            let own = if p.kind == table::AVATAR { Layer::Behind } else { p.layer() };
+            p.shows_avatar() && p.life > 0. && own == layer
+        };
+        self.particles.iter().flatten().filter(shown).map(|p| {
             let [r, g, b] = p.rgb;
-            (p.net_id, p.from, [r, g, b, p.alpha].map(|v| (v * 255.).floor().clamp(0., 255.) as u8))
+            let at = if p.kind == table::AVATAR { p.from } else { p.s.world_pos };
+            (p.net_id, at, [r, g, b, p.alpha].map(|v| (v * 255.).floor().clamp(0., 255.) as u8))
         })
     }
 
@@ -1216,7 +1226,7 @@ impl System {
                 Order::Emit(recipe, emit) => {
                     self.add_recipe(&recipe, emit);
                 }
-                Order::Hold(slot, recipe, emit) => self.hold_recipe((net_id, slot), &recipe, emit),
+                Order::Hold(slot, recipe, emit) => self.hold_recipe((net_id, slot), &recipe, Emit { net_id, ..emit }),
                 Order::Stop(slot) => self.stop((net_id, slot)),
             }
         }

@@ -29,11 +29,6 @@ impl Session {
         queue_at(&mut self.positioned_sounds, file, at);
     }
 
-    /// The middle of the view, for sounds that play at full volume.
-    pub(super) fn ear(&self) -> [f32; 2] {
-        self.view.map_or([0.; 2], |v| [(v[0] + v[2]) * 0.5, (v[1] + v[3]) * 0.5])
-    }
-
     /// OnParticleEffect. Windows1401af6a4. Type1 uses slot4 as scale and chooses its own
     /// random rotation; composite36 also chooses its own directions.
     pub(super) fn particle_effect(&mut self, slots: &Slots) -> Result<(), String> {
@@ -217,7 +212,6 @@ impl Session {
 
     /// Game update 32 for a tile, or the puffs' own movement.
     pub(super) fn steam(&mut self, event: Option<(u8, [i32; 2])>, now: Duration) {
-        let ear = self.ear();
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return };
         let Some(info) = &mut world.serialization else { return };
         let mut steam = std::mem::take(&mut info.steam);
@@ -230,8 +224,10 @@ impl Session {
             info.steam = steam;
         }
         for (file, at) in sounds {
-            // Organ notes have no place of their own.
-            self.play_at(file, at.unwrap_or(ear));
+            match at {
+                Some(at) => self.play_at(file, at),
+                None => self.notes.push(crate::world_music::Note { file, loudness: 1. }),
+            }
         }
     }
 

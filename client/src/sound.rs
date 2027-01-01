@@ -249,6 +249,15 @@ pub fn play_music(file: &str, delay_ms: u32) {
     }
 }
 
+static FORCED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `SetForcedMusicMode`: music the server chose silences the world's own.
+pub fn force_music(on: bool) {
+    FORCED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn forced_music() -> bool {
+    FORCED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Stops the music channel (`AudioManager::StopMusic`, 5.43 1411b4b40).
 pub fn stop_music() {
     queue(MusicCommand::Stop);
@@ -366,6 +375,9 @@ impl WorldAudio {
     /// `WorldAudio::Remove` 140ab62c0.
     pub fn remove(&mut self, handle: u32) -> bool {
         self.objects.remove(&handle).is_some()
+    }
+    pub fn get_mut(&mut self, handle: u32) -> Option<&mut AudioObject> {
+        self.objects.get_mut(&handle)
     }
     /// `GetRangeVolume` 140ab6130: 1 - clamp(distance / range).
     pub fn range_volume(object: &AudioObject, listener: [f32; 2]) -> f32 {

@@ -122,6 +122,7 @@ mod thrown_items;
 mod weapon_feedback;
 mod world_details;
 mod world_lock_storage;
+mod world_music;
 mod weapon_punch;
 mod weather;
 mod world;

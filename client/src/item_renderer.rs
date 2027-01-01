@@ -217,7 +217,7 @@ const FLAGS: [&str; 10] = [
     "NO_HEAD", "NO_SHADOWS",
 ];
 /// The items that conditions name.
-const ITEMS: [(&str, u16); 8] = [
+const ITEMS: [(&str, u16); 11] = [
     ("ITEM_ID_HAUNTED", 6064),
     ("ITEM_ID_TACTICAL_STEALTH_DEVICE", 10048),
     ("ITEM_ID_ENCHANTED_ROBE", 7584),
@@ -226,6 +226,9 @@ const ITEMS: [(&str, u16); 8] = [
     ("ITEM_ID_RAPTOR_LEGS", 6294),
     ("ITEM_ID_STAR_FIGHTER_IMPERIAL_ENFORCER", 9138),
     ("ITEM_ID_STAR_FIGHTER_REBEL_RAIDER", 9136),
+    ("ITEM_ID_MUSICAL_MAESTRO", 14886),
+    ("ITEM_ID_ROYAL_MUSICAL_MAESTRO", 14888),
+    ("ITEM_ID_PORTABLE_PARTY", 15894),
 ];
 const THEATER_SEAT: u16 = 1604;
 fn item(name: &str) -> Result<u16, String> {
@@ -506,6 +509,16 @@ pub enum Copied {
     /// With its feet here.
     Beside { feet: [f32; 2], colour: [u8; 4] },
 }
+/// Music that a worn item plays while its rule holds (5.43 `MusicSourceRenderActionInfo`):
+/// a file, or else the song of an item.
+#[derive(Debug, PartialEq)]
+pub struct Tune {
+    pub file: String,
+    pub item: u16,
+    pub fade_ms: i32,
+    pub range: i32,
+    pub looping: bool,
+}
 #[derive(Debug)]
 enum Rule {
     Sprite(SpriteRule),
@@ -532,6 +545,7 @@ enum Rule {
     Emit(usize),
     EmitOff(usize),
     Legacy(i32),
+    Music(Tune),
     /// Understood but not drawn: see `Renderer::missing`.
     Nothing,
 }
@@ -836,10 +850,13 @@ impl Reader {
             "ParticleSystemLegacy" => Rule::Legacy(number(n.need("type")?) as i32),
             // Where the particles lie among the parts; `Renderer::behind` keeps the layer.
             "ParticleSystemRender" => Rule::Nothing,
-            "MusicSource" => {
-                self.note("music");
-                Rule::Nothing
-            }
+            "MusicSource" => Rule::Music(Tune {
+                file: setting(n, "MusicFile").unwrap_or_default().to_owned(),
+                item: setting(n, "ItemID").map_or(Ok(0), item)?,
+                fade_ms: setting(n, "FadeOutTimeMs").map_or(1500., number) as i32,
+                range: setting(n, "Range").map_or(250., number) as i32,
+                looping: setting(n, "Loop").is_none_or(flag),
+            }),
             "AvatarOutline" => {
                 let scale = |name: &str| n.get(name).map_or(Ok(1.), |t| numbers::<2>(t).map(|s| s[0]));
                 let colours = n.child("Colours").map_or(&[][..], |all| &all.children);
@@ -1601,6 +1618,7 @@ pub struct Output {
     /// `ParticleSystem` types and where to add them.
     pub legacy: Vec<(i32, [f32; 2])>,
     pub copies: Vec<Copied>,
+    pub tunes: Vec<&'static Tune>,
     pub changes: Changes,
 }
 /// Where a list of rules starts and what it draws with.
@@ -2374,6 +2392,7 @@ impl Play {
                     out.copies.push(Copied::Beside { feet: [pen.at[0] + x, pen.at[1] + y], colour: pen.tint });
                 }
                 Rule::Legacy(kind) => out.legacy.push((*kind, pen.at)),
+                Rule::Music(tune) => out.tunes.push(tune),
                 Rule::Emit(_) | Rule::EmitOff(_) | Rule::Nothing => {}
             }
         }

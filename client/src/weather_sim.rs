@@ -64,6 +64,8 @@ pub(crate) struct Sim {
     modern: Option<Modern>,
     /// Canvas size the layered scene was set up for.
     fitted: [f32; 2],
+    /// Seconds since midnight on the server, which move the comet.
+    pub(crate) day: u32,
     /// The camera's way in the last frame times its seconds; a jump leaves it as it was.
     drift: [f32; 2],
 }
@@ -110,11 +112,8 @@ const WAITING: u8 = 11;
 pub(super) const WOLF: u8 = 20;
 
 /// Comet centre and tail direction. The orbit takes a day for 16 and two minutes for 17,
-/// in whole seconds of the game clock. Native starts that clock at zero with the game and
-/// lets the server set it (00991128, 0098f4f0); the message that does so is not identified.
-pub(super) fn comet(id: u16, [w, h]: [f32; 2]) -> ([f32; 2], f32) {
-    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    let day = START.get_or_init(std::time::Instant::now).elapsed().as_secs() % 86_400;
+/// in whole seconds since midnight on the server, as `OnSetBux` tells them.
+pub(super) fn comet(id: u16, day: u32, [w, h]: [f32; 2]) -> ([f32; 2], f32) {
     let turn = if id == 16 { day as f32 / 86400. } else { (day % 120) as f32 / 120. };
     let angle = turn * 180. + 180.;
     let (sin, cos) = angle.to_radians().sin_cos();
@@ -668,7 +667,7 @@ impl Sim {
             }
             18 => self.step_party(dt, v),
             2 | 7 | 16 | 17 | 22 | 30 | 47 => {
-                let (head, turn) = comet(id, v.size);
+                let (head, turn) = comet(id, self.day, v.size);
                 let (sin, cos) = turn.to_radians().sin_cos();
                 let pull = [head[0] + w * 0.25 * cos, head[1] + w * 0.25 * sin];
                 for q in &mut parts {

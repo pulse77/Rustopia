@@ -259,7 +259,7 @@ impl Draw<'_> {
                 }
             }
             Comet => {
-                let (at, _) = comet(id, [w, h]);
+                let (at, _) = comet(id, self.sim.day, [w, h]);
                 let tint = item_color(if id == 16 { 0x64ff_0aff } else { 0xffff_32ff });
                 self.image(c, names[1], at, w / 161. / 20., 0., tint);
                 c.additive = true;

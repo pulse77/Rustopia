@@ -108,7 +108,6 @@ impl Session {
     }
 
     fn tick_particles(&mut self, dt: f32) {
-        let ear = self.ear();
         let (Some(world), Some(items)) = (&self.world, &self.items) else { return };
         let (actors, local) = (&self.avatars.actors, self.avatars.local_id);
         let solid = |at: [f32; 2]| {
@@ -146,9 +145,8 @@ impl Session {
         for (file, at) in std::mem::take(&mut native.sounds) {
             queue_at(&mut self.positioned_sounds, file, at);
         }
-        for file in std::mem::take(&mut native.music) {
-            queue_at(&mut self.positioned_sounds, file, ear);
-        }
+        let note = |file| crate::world_music::Note { file, loudness: 1. };
+        self.notes.extend(std::mem::take(&mut native.music).into_iter().map(note));
         if std::mem::take(&mut native.flash) {
             self.avatars.pet_battles.flash = Some(self.clock);
         }
