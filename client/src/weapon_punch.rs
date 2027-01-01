@@ -49,7 +49,7 @@ pub fn effective(player: &Player) -> u8 {
     if stretches(kind) { 0 } else { kind }
 }
 /// The same before the types that stretch the fist become 0.
-fn full_type(player: &Player) -> u8 {
+pub(crate) fn full_type(player: &Player) -> u8 {
     type_with(player, &player.wardrobe)
 }
 /// `full_type` for a player whose wardrobe is being worked on.

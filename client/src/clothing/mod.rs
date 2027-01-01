@@ -38,6 +38,8 @@ pub mod punch_poses;
 pub mod punch_types;
 pub mod punches;
 pub mod render;
+/// How items with a class of their own hold the wearer's arms and feet.
+pub mod stances;
 /// Riding the water on a board.
 pub mod surfing;
 /// Items whose pictures depend on what their wearer did before.

@@ -241,6 +241,7 @@ impl Step<'_> {
         }
         self.punch(player);
         self.move_hand(player, feet);
+        clothing::stances::update(player, self.dt);
         self.dress(player, respawned);
         self.show_clothes_effects(player);
         self.move_pet(player);

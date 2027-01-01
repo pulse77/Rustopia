@@ -842,12 +842,20 @@ impl Player {
             self.center()
         }
     }
-    /// 5.43 NetAvatar::CanPlayAudioAgain 140b71620: one 150 ms gate per avatar, shared by
-    /// springs (OnTrampoline) and paint sounds; the tick must pass it strictly.
     /// `m_bDoubleJumpActive`.
     pub fn double_jumps(&self) -> bool {
         self.jump_wings & 0x400_0000 != 0
     }
+    /// `m_jumpsSinceLastGround`.
+    pub fn jumps(&self) -> u8 {
+        self.air_jump_run
+    }
+    #[cfg(test)]
+    pub fn set_jumps(&mut self, jumps: u8) {
+        self.air_jump_run = jumps;
+    }
+    /// 5.43 NetAvatar::CanPlayAudioAgain 140b71620: one 150 ms gate per avatar, shared by
+    /// springs (OnTrampoline) and paint sounds; the tick must pass it strictly.
     pub fn can_play_audio_again(&mut self, now_ms: u64) -> bool {
         if self.extra.audio_timer < now_ms {
             self.extra.audio_timer = now_ms + 150;

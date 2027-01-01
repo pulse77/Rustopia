@@ -75,6 +75,8 @@ pub struct State {
     pub aimed: clothing::aimed::State,
     /// What the items of `clothing::timed` remember.
     pub timed: clothing::timed::State,
+    /// What the items of `clothing::stances` remember.
+    pub stance: clothing::stances::State,
     /// The leap of a Mystic Wolf.
     pub wolf: clothing::mask_punches::Wolf,
 }

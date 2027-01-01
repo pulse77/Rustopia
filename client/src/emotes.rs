@@ -87,6 +87,7 @@ pub struct Mood {
 }
 impl Mood {
     pub const TALKING: u8 = 6;
+    pub const ECSTATIC: u8 = 8;
     /// eAvatarEmotion WORRIED..GRUMPY (25..28): drawn from the alternate face sheets.
     pub const WORRIED: u8 = 25;
     pub const NEUTRAL: u8 = 26;

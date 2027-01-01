@@ -269,5 +269,9 @@ running game yet.
   the narwhal staffs 7470 and 9738. Ice blocks take their colour from their seed; the five colours that
   tile 5398 cycles through are not followed.
 - Inferred: a board held on land shows nothing at the feet, because that cell lies outside its sheet.
-- Missing: about twenty other classes set the arms in `Update` (5.43), among them the
-  Mine Laser Drill, Rink Racket, Rose Rifle and the two Rider bikes. Not checked one by one.
+- `client/src/clothing/stances.rs` has the arms and feet that about sixty other items set in their
+  `Update` (hand items, bikes, boards, wings, hair and the Crescent Charm). Every class with such
+  code was found by scanning the 5.63 vtables, and its numbers and conditions agree with 5.43. Item
+  by item the order is that of the slots, so the charm wins over the hand. Unit tests only.
+  Missing: an Axe of Ragnarok (14072) that is stuck in a block or flies back, and the rest angles
+  some classes have on mannequins. 14050 sets arms only where no player is behind the figure.

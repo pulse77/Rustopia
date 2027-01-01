@@ -273,6 +273,20 @@ pub(super) fn own_punch(player: &Player) -> bool {
     let kind = punch_type(player);
     kind != 0 && player.state[0] & 0x10000 == 0 && own_type(player.looks()[5]) == Some(kind)
 }
+/// `PUNCH_TYPE_AVRO_DEFINED_HAND` and `PUNCH_TYPE_CUSTOMIZED_PUNCH_FROM_HAND`.
+pub(super) const OWN: u8 = 237;
+pub(super) const FROM_HAND: u8 = 111;
+/// `IsItemPunch` of a class whose punch has this type.
+pub(super) fn item_punch(player: &Player, kind: u8) -> bool {
+    let punch = player.pose.interaction.as_ref().filter(|a| !a.build);
+    punch.is_some_and(|a| kind == if a.weapon.fired != 0 { a.weapon.fired } else { a.weapon.kind })
+        && player.state[0] & 0x10000 == 0
+        && super::transformations::form(player).is_none()
+}
+/// `CanRenderBackArmItem`: the back arm is free of building and of the ordinary fist.
+pub(super) fn shows_back_arm_item(player: &Player) -> bool {
+    player.pose.interaction.as_ref().is_none_or(|a| !a.build && crate::weapon_punch::full_type(player) != 0)
+}
 /// Whether the wearer just stands there.
 pub(super) fn stands(motion: Motion) -> bool {
     pose(motion) == IDLE
@@ -362,6 +376,9 @@ pub fn sickle_arms(motion: &Motion, leapt: bool) -> [f32; 2] {
 
 /// The arms' angles, back arm first, after the held item changed them.
 pub fn arm_angles(player: &Player, arms: [f32; 2]) -> [f32; 2] {
+    if super::stances::over_hand(player) {
+        return arms;
+    }
     let pose = pose(Motion::of(player));
     let [back, front] = arms;
     match player.looks()[5] {

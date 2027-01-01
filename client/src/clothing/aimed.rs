@@ -13,6 +13,7 @@
 //! mirrors them.
 use crate::{
     avatar::Player,
+    avatar_animation::AnimationState,
     clothing::{
         effects::{Figure, Motion, Sprite},
         hands,
@@ -282,15 +283,20 @@ fn height(target: [f32; 2]) -> f32 {
 
 /// The arms, back arm first, where the item holds them for its own punch.
 pub fn arms(player: &Player, [back, front]: [f32; 2]) -> [f32; 2] {
-    let id = player.looks()[5];
+    let worn = player.looks();
+    let id = worn[5];
     let state = &player.clothing_punches.aimed;
+    let ghost = player.state[0] & 1 << 16 != 0;
+    let plain = matches!(player.pose.state, AnimationState::Idle | AnimationState::Walk | AnimationState::Air);
     match id {
         ANCHOR | ROYAL_ANCHOR if state.anchor.out() => return [315.; 2],
         ANCHOR | ROYAL_ANCHOR if state.anchor == Anchor::Circling => return [0., front],
-        // At rest the scythe lies over the shoulder.
-        SCYTHE if player.pose.interaction.is_none() => return [200., front],
+        // The scythe lies over the shoulder, also while building (5.63 1400cf670).
+        SCYTHE if player.pose.interaction.as_ref().is_none_or(|a| a.build) && !player.dead && !ghost && worn[1] != 5088 => {
+            return [200., front];
+        }
         // Held level, 5.43 14073e010.
-        SPIDER_SNIPER if player.pose.interaction.is_none() && player.grounded => return [330., 10.],
+        SPIDER_SNIPER if player.pose.interaction.is_none() && player.grounded && plain && !ghost => return [330., 10.],
         _ => {}
     }
     let Some(target) = aim(player) else { return [back, front] };
