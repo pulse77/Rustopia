@@ -29,6 +29,7 @@ const VEINS: u16 = 12420;
 const SCEPTER: u16 = 13712;
 const POLEARM: u16 = 14046;
 const MUMMY: u16 = 12410;
+const FREEZE_RAY: u16 = 14082;
 const DRUM: u16 = 13060;
 const MIDAS: u16 = 13330;
 const MONKEY: u16 = 11630;
@@ -321,16 +322,29 @@ pub fn yoyo(player: &Player) -> u8 {
 
 /// What depends on the tile the wearer hits.
 pub fn look(player: &mut Player, world: &World, items: &ItemDatabase) {
-    if player.looks()[HAND] != MUMMY {
+    let hand = player.looks()[HAND];
+    if !matches!(hand, MUMMY | FREEZE_RAY) {
         return;
     }
-    let Some(target) = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target) else { return };
+    let Some(action) = player.pose.interaction.as_mut().filter(|a| !a.build) else { return };
+    let target = action.target;
+    // `FreezeRayRenderObject::OnPunchStart`: once, when the punch begins.
+    if hand == FREEZE_RAY && std::mem::replace(&mut action.aimed, true) {
+        return;
+    }
     let index = crate::interaction::index(world, target.map(|v| (v / 32.).floor() as i32)).ok();
     let health = index.map(|i| &world.tiles[i]).filter(|t| t.foreground != 0 || t.background != 0).map(|t| {
         let id = if t.foreground != 0 { t.foreground } else { t.background };
         let hits = items.records.get(usize::from(id)).map_or(1, |i| i.break_hits.max(1));
         1. - f32::from(t.damage.amount.min(hits)) / f32::from(hits)
     });
+    if hand == FREEZE_RAY {
+        let down = health.unwrap_or(1.).clamp(0.1, 0.9);
+        if let Some(action) = player.pose.interaction.as_mut() {
+            action.target[1] = ((target[1] / 32.).floor() + down) * 32.;
+        }
+        return;
+    }
     player.clothing_punches.weapons.corner = corner(health);
 }
 

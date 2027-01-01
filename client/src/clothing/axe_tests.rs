@@ -24,6 +24,7 @@ fn punch(p: &mut Player) {
         emit_clock: 0.,
         begun: true,
         announced: true,
+        aimed: false,
         weapon: crate::weapon_punch::Weapon { kind: hands::OWN, ..Default::default() },
     });
 }

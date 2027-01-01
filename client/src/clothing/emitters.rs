@@ -161,6 +161,7 @@ enum When {
     Alive(f32),
     /// In the air after a jump, or moving faster than this to either side.
     SidewaysOrJump(f32),
+    /// The same with any movement, and until the second this last gave is over.
     MovingOrJump,
     InJump,
     /// Anywhere but walking on the ground.
@@ -637,7 +638,9 @@ static ROWS: &[Row] = &[
     row(SHOES, &[10878, 11904], 0x2e7, Walking(0.1), [-16., 0.]).variant(ITEM),
     row(SHOES, &[13258, 13260], 0x62b, Walking(0.), [6., -5.]).every(0.1, 0.1).count(1),
     row(SHOES, &[13258], 0x62a, Jump, [-16., 0.]).variant(0),
+    row(SHOES, &[13258], 0x62a, DoubleJump, [-16., 0.]).variant(0),
     row(SHOES, &[13260], 0x62a, Jump, [-16., 0.]).variant(1),
+    row(SHOES, &[13260], 0x62a, DoubleJump, [-16., 0.]).variant(1),
     row(SHOES, &[10044], 0x1cc, Always, [0., 0.]).bits(1 << 6, 1 << 6),
     row(SHOES, &[10044], 0x1ce, Always, [0., 0.]).bits(1 << 7, 1 << 7),
     row(SHOES, &[10044], 0x1cd, Always, [0., 0.]).bits(1 << 8, 1 << 8),
@@ -1054,7 +1057,8 @@ static ROWS: &[Row] = &[
     row(CHEST, &[13830], 0x6a3, Moving, [-16., -15.]).stream(1, 0.1).own(look::moon_sparkle).with(SHIRT, 12378),
     row(CHEST, &[13830], 0x6a4, Moving, [-12., 5.]).stream(1, 0.2).own(look::moon_cloud).with(SHIRT, 12378),
     row(CHEST, &[14052], 0x496, Moving, [0., -16.]).stream(1, 0.05).every(0.05, 0.15).own(look::scarf_feathers),
-    row(CHEST, &[13422], 0x666, Walking(0.1), [0., 4.]).steady(1, 0.4, 1.3).own(look::chili_trail),
+    // Without `m_infParticles` it ends with its first flame and starts again the next frame.
+    row(CHEST, &[13422], 0x666, Walking(0.1), [0., 4.]).count(1).every(0.4, 0.4).life(1.3).own(look::chili_trail),
     row(CHEST, &[13422], 0x667, Always, [0., 0.]).stream(4, 0.15).every(0.15, 0.25).own(look::chili_fire),
     row(CHEST, &[14088], 0x6fb, Always, [0., 5.]).burst(1, 5.).own(look::winter_aura),
     row(CHEST, &[14088], 0x6fc, SidewaysOrAir, [0., -12.]).stream(1, 0.025).own(look::streak::<12, 11, 1>),
@@ -1214,62 +1218,72 @@ const BED: u8 = 4;
 const FIGHTER: u8 = 8;
 const FORM: u8 = 16;
 const BOX: u8 = 32;
+/// `/sleep` too, not only a bed. Often `(action - 10 & 0xfb) == 0`, which is a death or a sleep.
+const SLEEP: u8 = 64;
 /// Which of these each class asks about in `AddClothingParticles`. Most burn on in a death.
 const STOPS: &[(u8, &[u16])] = &[
     (0, &[
-        5020, 5264, 7196, 7214, 7396, 7402, 7404, 9210, 9334, 9338, 9344, 9376, 9428, 9760, 10166, 10180,
-        10182, 10184, 10424, 10534, 10754, 10774, 10878, 10892, 10914, 11048, 11132, 11142, 11154, 11302,
-        11314, 11350, 11352, 11382, 11464, 11470, 11478, 11536, 11664, 11666, 11828, 11830, 11832, 11834,
-        11870, 11904, 11988, 12176, 12234, 12306, 12638, 12848, 12856, 13328, 13434, 13572, 13964, 14022,
-        14052, 14156,
+        5020, 5264, 7196, 7214, 7396, 7402, 7404, 9210, 9334, 9338, 9344, 9376, 9428, 9760, 10180, 10182,
+        10184, 10424, 10534, 10754, 10774, 10878, 10892, 10914, 11048, 11132, 11142, 11154, 11302, 11314,
+        11350, 11352, 11382, 11464, 11470, 11478, 11536, 11664, 11666, 11828, 11830, 11832, 11834, 11870,
+        11904, 11988, 12176, 12234, 12306, 12638, 12848, 12856, 13328, 13434, 13572, 13964, 14022, 14052,
+        14156,
     ]),
-    (DEAD | BED, &[11008, 13680]),
-    (DEAD | BED | FIGHTER | FORM | BOX, &[13458, 13460]),
     (DEAD | GHOST, &[7762, 8018, 9034, 10332, 11386, 14076]),
     (DEAD | GHOST | BED | FIGHTER, &[11790, 12190, 12296, 12858, 12996]),
-    (DEAD | GHOST | BED | FIGHTER | BOX, &[
-        11290, 11318, 11480, 11672, 11708, 11766, 11784, 12406, 12418, 12632, 12834, 12836, 12842, 12864,
-        12890, 13106, 13228, 13424,
-    ]),
     (DEAD | GHOST | BED | FIGHTER | FORM, &[12238]),
     (DEAD | GHOST | BED | FIGHTER | FORM | BOX, &[
         11750, 11752, 12182, 12396, 12636, 13320, 13370, 13372, 13394, 13406, 13498, 13564, 13604, 13642,
         13714, 13830, 13930, 13936, 13938, 13940, 13942, 13966, 14004, 14006, 14048, 14230, 14288, 14290,
     ]),
-    (DEAD | GHOST | BED | BOX, &[10496]),
+    (DEAD | GHOST | BED | FIGHTER | BOX, &[
+        11290, 11318, 11480, 11672, 11708, 11766, 11784, 12406, 12418, 12632, 12834, 12836, 12842, 12864,
+        13106, 13228, 13424,
+    ]),
     (DEAD | GHOST | BED | FORM, &[13716, 13718]),
     (DEAD | GHOST | BED | FORM | BOX, &[13422, 13500, 13566, 13692]),
+    (DEAD | GHOST | BED | BOX, &[10496]),
     (DEAD | GHOST | FIGHTER, &[8588, 11116, 11244, 11996]),
-    (DEAD | GHOST | FIGHTER | BOX, &[10492, 11164, 11168, 11320, 11466]),
     (DEAD | GHOST | FIGHTER | FORM, &[12884]),
+    (DEAD | GHOST | FIGHTER | FORM | BOX | SLEEP, &[12640]),
+    (DEAD | GHOST | FIGHTER | BOX, &[10492, 11164, 11168, 11320, 11466]),
+    (DEAD | GHOST | FIGHTER | BOX | SLEEP, &[
+        10330, 10890, 11140, 11294, 11300, 11462, 11482, 11628, 11660, 11662, 12236, 12354, 12890,
+    ]),
+    (DEAD | GHOST | FIGHTER | SLEEP, &[10284, 12344, 12346]),
     (DEAD | GHOST | FORM, &[13592, 14080]),
     (DEAD | GHOST | FORM | BOX, &[11626, 11714, 13050, 13580, 14194]),
+    (DEAD | GHOST | FORM | BOX | SLEEP, &[10166]),
+    (DEAD | GHOST | BOX | SLEEP, &[11356]),
+    (DEAD | GHOST | SLEEP, &[7696, 10188, 12892]),
+    (DEAD | BED, &[11008, 13680]),
+    (DEAD | BED | FIGHTER | FORM | BOX, &[13458, 13460]),
     (DEAD | FORM | BOX, &[13396, 13398]),
-    (BED, &[11134, 11322]),
-    (BED | FIGHTER, &[11050]),
-    (BED | FIGHTER | FORM | BOX, &[13428, 13430]),
-    (BED | BOX, &[11588]),
     (GHOST, &[
-        5422, 6300, 7432, 7654, 7696, 8576, 8578, 8580, 8582, 8898, 8900, 8902, 8904, 9064, 9408, 10054,
-        10188, 10212, 10576, 10648, 10690, 10990, 11362, 11468, 11700, 11770, 11796, 12042, 12188, 12298,
-        12414, 12892, 13062, 13164,
+        5422, 6300, 7432, 7654, 8576, 8578, 8580, 8582, 8898, 8900, 8902, 8904, 9064, 9408, 10054, 10212,
+        10576, 10648, 10690, 10990, 11362, 11468, 11700, 11770, 11796, 12042, 12188, 12298, 12414, 13062,
+        13164,
     ]),
-    (GHOST | BED, &[9730, 10684, 11760]),
-    (GHOST | BED | FIGHTER, &[8486, 10044]),
+    (GHOST | BED, &[9730, 11760]),
     (GHOST | BED | FIGHTER | FORM | BOX, &[13258, 13260, 13644]),
-    (GHOST | BED | BOX, &[10688, 10718, 10726, 10748, 10804, 11670, 12174]),
     (GHOST | BED | FORM, &[11532, 13960]),
     (GHOST | BED | FORM | BOX, &[10806, 11288, 12994, 13140, 13408, 13432]),
-    (GHOST | FIGHTER, &[10284, 12344, 12346, 13266, 13898, 13900]),
-    (GHOST | FIGHTER | BOX, &[
-        10330, 10890, 11140, 11294, 11300, 11462, 11482, 11628, 11660, 11662, 12236, 12354, 13022, 13024,
-    ]),
-    (GHOST | FIGHTER | FORM | BOX, &[12640, 13068]),
-    (GHOST | BOX, &[10148, 10426, 10678, 11356, 11378, 12878]),
+    (GHOST | BED | BOX, &[10688, 10726, 10748, 10804, 11670, 12174]),
+    (GHOST | FIGHTER, &[13266, 13898, 13900]),
+    (GHOST | FIGHTER | FORM | BOX, &[13068]),
+    (GHOST | FIGHTER | BOX, &[13022, 13024]),
+    (GHOST | FIGHTER | SLEEP, &[8486, 10044]),
     (GHOST | FORM, &[12376, 12630]),
     (GHOST | FORM | BOX, &[11722, 12268, 12372, 12888]),
-    (BOX, &[11992, 14088]),
+    (GHOST | BOX, &[10148, 10426, 10678, 11378, 12878]),
+    (GHOST | BOX | SLEEP, &[10718]),
+    (GHOST | SLEEP, &[10684]),
+    (BED, &[11134, 11322]),
+    (BED | FIGHTER | FORM | BOX, &[13428, 13430]),
+    (BED | BOX, &[11588]),
+    (FIGHTER | SLEEP, &[11050]),
     (FORM, &[11454]),
+    (BOX, &[11992, 14088]),
 ];
 /// For items without a class of their own.
 const USUALLY: u8 = GHOST | BED | FIGHTER | FORM | BOX;
@@ -1330,6 +1344,7 @@ impl Body {
                 crate::body_effects::fighter(player),
                 crate::clothing::transformations::form(player).is_some(),
                 player.looks()[SHIRT] == 10048,
+                player.pose.emote() == Some(crate::emotes::Emote::Sleep) || crate::furniture::sleeping_on_bed(player),
             ]
             .into_iter()
             .enumerate()
@@ -1409,6 +1424,7 @@ struct Events {
     alive: f32,
     /// In the air after a jump.
     leapt: bool,
+    smokes: bool,
     /// Seconds since the last jump, and since the last one in the air.
     since: [f32; 2],
     /// The clock before and after.
@@ -1455,7 +1471,7 @@ fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
         WalkingStill => m.on_ground && !moving,
         Stamp => winged,
         SidewaysOrJump(over) => vx.abs() > over || events.leapt,
-        MovingOrJump => vx.hypot(vy) > 0.1 || events.leapt,
+        MovingOrJump => events.smokes,
         InJump => events.leapt,
         StillOrAir => vx == 0. || !m.on_ground,
         JumpedFor(seconds) => events.since[0] < seconds,
@@ -1516,6 +1532,8 @@ pub struct Emitters {
     /// None before the first respawn.
     alive: Option<f32>,
     leapt: bool,
+    /// How long the smoke of the Hype Train still burns.
+    smoke: Option<f32>,
     since: [Option<f32>; 2],
     before: Option<Before>,
     /// How many Dynamite Sparks were sent.
@@ -1595,6 +1613,13 @@ impl Emitters {
         let respawned = std::mem::take(&mut self.respawned);
         let jumped = std::mem::take(&mut self.jumped);
         self.leapt = jumped || self.leapt && !m.on_ground;
+        // `HypeTrainRenderObject` never switches its smoke off: after the last step it burns out the
+        // second it was given.
+        let on = m.velocity[0].hypot(m.velocity[1]) > 0.1 || self.leapt;
+        self.smoke = match self.smoke.map(|left| left - dt).filter(|left| *left > 0.) {
+            Some(left) => Some(left),
+            None => on.then_some(1.),
+        };
         let count = |time: &mut Option<f32>, again: bool| {
             *time = if again { Some(0.) } else { time.map(|time| (time + dt).min(3600.)) };
         };
@@ -1615,6 +1640,7 @@ impl Emitters {
             level: self.level.unwrap_or(f32::INFINITY),
             alive: self.alive.unwrap_or(f32::INFINITY),
             leapt: self.leapt,
+            smokes: self.smoke.is_some(),
             since: self.since.map(|time| time.unwrap_or(f32::INFINITY)),
             clock: [start, self.clock],
         }
@@ -1700,7 +1726,7 @@ impl Emitters {
     /// `HeadlessHorsemanRenderObject::AddClothingParticles`, 5.43 14085b220: the flames burn on the
     /// floating head, and the mist lies at the feet, denser on the way.
     fn pumpkin(&mut self, body: &Body, events: &Events, all: &mut Vec<Ask>) {
-        if body.worn()[HAT] != PUMPKIN {
+        if body.worn()[HAT] != PUMPKIN || body.stops & stops(PUMPKIN) != 0 {
             return;
         }
         let (([x, y], turn), dir) = (body.pumpkin, body.dir());

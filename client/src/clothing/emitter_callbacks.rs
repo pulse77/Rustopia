@@ -650,13 +650,13 @@ pub fn bridal_sparkles(_: f32, _: [f32; 2]) -> ParticleFn {
 /// The feathers of the Feathered Scarf, 140935e80. The original names two pictures and leaves
 /// the second out.
 pub fn scarf_feathers(dir: f32, _: [f32; 2]) -> ParticleFn {
-    Box::new(move |p, _, rand| {
+    Box::new(move |p, birth, rand| {
         p.life_time = 1.;
         let speed = rand.float(20., 25.);
         p.initial_velocity = [-speed * dir, rand.float(-0.5, 0.5) * speed];
         p.initial_angle = rand.float(-45., 0.);
-        p.world_pos[0] += rand.float(-12., 12.);
-        p.world_pos[1] += rand.float(-8., 8.);
+        p.world_pos[0] += rand.float(-12., 12.) * birth.scale[0];
+        p.world_pos[1] += rand.float(-8., 8.) * birth.scale[1];
         scale(p, &[(0., 0.5), (0.5, 1.), (1., 1.)]);
         alpha(p, &[(0., 1.), (0.5, 1.), (1., 0.)]);
         p.initial_rotation_rate = rand.float(-200., 200.);
@@ -678,14 +678,15 @@ pub fn chili_trail(_: f32, _: [f32; 2]) -> ParticleFn {
 }
 /// The fire of Chili Con Charme, 1409a0fb0.
 pub fn chili_fire(dir: f32, _: [f32; 2]) -> ParticleFn {
-    Box::new(move |p, _, rand| {
+    Box::new(move |p, birth, rand| {
+        let [sx, sy] = birth.scale;
         p.vel_relative_to_emitter = true;
         p.life_time = 0.85;
-        p.initial_velocity = [0., -20.];
-        let (tall, wide) = (rand.float(0.5, 0.9), rand.float(0.4, 0.7));
+        p.initial_velocity = [0., -20. * sy];
+        let (tall, wide) = (rand.float(0.5, 0.9) * sy, rand.float(0.4, 0.7) * sx);
         pair(p, Field::Scale, &[(0., [wide, tall]), (1., [wide * 1.2, tall * 1.2])]);
-        p.parent_offset[0] += rand.float(-12., 12.);
-        p.parent_offset[1] -= 12.;
+        p.parent_offset[0] += rand.float(-12., 12.) * sx;
+        p.parent_offset[1] -= 12. * sy;
         p.initial_angle = dir;
         alpha(p, &[(0., 0.6), (0.8, 0.6), (1., 0.)]);
         p.render_alignment = DOWN_CENTER;

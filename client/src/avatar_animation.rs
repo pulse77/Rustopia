@@ -76,6 +76,8 @@ pub struct PlayerAnimation {
     /// Eyes are shut while this is at least 1 (+1324).
     pub blink: f32,
     pub mood: crate::emotes::Mood,
+    /// The expression a worn item gives for now, over `mood` (`m_emotion` set in its `Update`).
+    pub worn_mood: Option<u8>,
     pub queasy: crate::npc_effects::Queasy,
     /// Seconds since the face last made a heart or tear (+12d4), and whose turn it is (+12ec).
     pub(crate) emit: f32,
@@ -134,6 +136,8 @@ pub struct HandAction {
     pub begun: bool,
     /// Set once `clothing::punches` has seen the punch.
     pub announced: bool,
+    /// Set once `clothing::weapons` has put the target where the tile's health wants it.
+    pub aimed: bool,
     pub weapon: crate::weapon_punch::Weapon,
 }
 
@@ -203,6 +207,7 @@ impl PlayerAnimation {
             emit_clock: 0.,
             begun: false,
             announced: false,
+            aimed: false,
             weapon: Default::default(),
         });
     }

@@ -401,6 +401,8 @@ pub(super) struct Seen {
     pub away: bool,
     /// In bed or in a star fighter: many classes go on for the dead.
     pub covered: bool,
+    /// Dead or asleep: `(action - 10 & 0xfb) == 0`.
+    pub rests: bool,
     /// The seat's place, for what follows the wearer there.
     pub base: [f32; 2],
 }
@@ -411,11 +413,13 @@ impl Seen {
         let covered = crate::furniture::sleeping_on_bed(player) || crate::body_effects::fighter(player);
         Self {
             body,
-            scale: crate::clothing::area_items::scale(player),
+            // `m_scaleAdjust`, which also shrinks and grows around a death.
+            scale: crate::clothing::area_items::scale(player).map(|v| v * player.styles.scale()),
             punching: target.is_some(),
             target,
             away: player.dead || covered,
             covered,
+            rests: player.dead || player.pose.emote() == Some(crate::emotes::Emote::Sleep),
             base: crate::furniture::chair_position(player).unwrap_or_else(|| body.at(0., 0.)),
         }
     }
@@ -456,7 +460,7 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         // `DiamondDogRenderObject`.
         10454 => held.extend(pet.map(|pet| (slot(id, 0), Emit::new(600, pet.centre()), None))),
         // `LoveChargedHandsRenderObject`: hearts and sparkles around both hands.
-        10652 if !seen.covered && (!unseen || player.extra.seat.sitting) => {
+        10652 if !seen.covered && !seen.rests && (!unseen || player.extra.seat.sitting) => {
             let seat = crate::furniture::chair_position(player);
             let root = seat.unwrap_or(middle);
             let hands = [(8., -14., arms[0]), (-7., -12., arms[1])].map(|(x, y, arm)| {
@@ -486,7 +490,7 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
             held.push((slot(id, 0), emit, Some(recipe)));
         }
         // `SkullOfBurningHorrorsRenderObject`: flames behind the skull and sparkles on it.
-        11316 if !seen.covered && !unseen && player.extra.seat.item != 0x644 => {
+        11316 if !seen.covered && !seen.rests && !unseen && player.extra.seat.item != 0x644 => {
             let spot = |ahead: f32| {
                 let (sin, cos) = (360. - arms[1].abs()).to_radians().sin_cos();
                 [(cos * ahead * dir + sin * 8. - 8.) * sx, (cos * 8. - 16. - sin * ahead) * sy]

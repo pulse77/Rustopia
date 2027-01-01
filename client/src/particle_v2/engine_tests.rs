@@ -719,3 +719,29 @@ fn a_dash_leaves_the_avatar_behind_and_two_kinds_add_older_particles() {
     let (kind, [x, y], _, value) = system.older[0];
     assert!(kind == 0x12f && (42.0..=58.).contains(&x) && (52.0..=68.).contains(&y) && value == 16.);
 }
+
+#[test]
+fn ordered_particles_of_an_effect_that_is_off_vanish_linger_or_wait_for_the_next() {
+    let seen = |system: &System| system.particles.iter().flatten().filter(|p| !p.unseen).count();
+    // A usual kind, one of `LINGERS` and one of `RENEWED`: seen while on, off and on again.
+    for (kind, off, again) in [(0x666, false, true), (0x5d1, true, true), (0x562, true, false)] {
+        let recipe = Arc::new(Recipe {
+            kind,
+            ..plain(0.1, |p, _, _| (p.in_specific_order, p.life_time) = (true, 60.))
+        });
+        let mut system = System::seeded(7);
+        for _ in 0..6 {
+            system.hold_recipe((5, 32), &recipe, Emit::new(kind, AT));
+            system.advance(0.05);
+        }
+        let on = seen(&system);
+        assert!(on > 0, "{kind:#x}");
+        system.advance(0.05);
+        assert_eq!((seen(&system), on), (if off { on } else { 0 }, on), "{kind:#x}");
+        assert!(off || seen(&system) == 0);
+        system.hold_recipe((5, 32), &recipe, Emit::new(kind, AT));
+        system.advance(0.01);
+        let hidden = system.particles.iter().flatten().any(|p| p.unseen);
+        assert_eq!(!hidden, again, "{kind:#x}");
+    }
+}

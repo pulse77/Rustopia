@@ -154,3 +154,20 @@ fn a_tune_is_not_started_over() {
     assert_eq!([1, 1000, 2002].map(|t| state.quiet(DRUM, t)), [false, true, false]);
     assert!(!state.quiet(KATANA, 2003));
 }
+
+#[test]
+fn the_freeze_ray_aims_at_the_height_of_the_health_once() {
+    let (mut world, db, mut p) = crate::avatar::tests::scene();
+    (p.clothing, p.pose.interaction) = ([0; 9], None);
+    p.clothing[HAND] = FREEZE_RAY;
+    let index = crate::interaction::index(&world, [2, 1]).unwrap();
+    (world.tiles[index].foreground, world.tiles[index].background) = (0, 0);
+    p.pose.interact([80., 48.], false);
+    look(&mut p, &world, &db);
+    let height = |p: &Player| p.pose.interaction.as_ref().unwrap().target[1];
+    // Nothing there counts as whole, which ends at nine tenths of the tile.
+    assert!((height(&p) - 32. * 1.9).abs() < 0.01);
+    p.pose.interaction.as_mut().unwrap().target[1] = 40.;
+    look(&mut p, &world, &db);
+    assert_eq!(height(&p), 40.);
+}

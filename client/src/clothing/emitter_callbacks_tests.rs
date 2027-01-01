@@ -4,7 +4,7 @@ use crate::particle_v2::Birth;
 /// The `index`th particle of an emission.
 fn born(look: ParticleFn, index: i32) -> ParticleSettings {
     let mut p = ParticleSettings::default();
-    let birth = Birth { index, counter: index, emitter: [0.; 2], parent: None };
+    let birth = Birth { index, counter: index, emitter: [0.; 2], ..Birth::default() };
     look(&mut p, &birth, &mut Rand::seeded(3));
     p
 }

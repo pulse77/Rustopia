@@ -27,7 +27,7 @@ fn owner() -> Context {
     Context { at: [100., 200.], own: [90., 210.], target: [164., 200.], hand: ([107., 190.], 90.), ..Context::default() }
 }
 fn birth(index: i32, counter: i32) -> Birth {
-    Birth { index, counter, emitter: [100., 200.], parent: None }
+    Birth { index, counter, emitter: [100., 200.], ..Birth::default() }
 }
 fn born(systems: &Systems, birth: &Birth, context: &Context) -> Born {
     systems.born(0, birth, context, None, [1.; 3], &mut Rand::seeded(7))

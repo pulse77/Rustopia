@@ -17,7 +17,11 @@ use crate::{
 const SHIRT: usize = 1;
 const PANTS: usize = 2;
 const SHOES: usize = 3;
+const FACE: usize = 4;
 const HAND: usize = 5;
+const CHEST: usize = 8;
+/// Aims at a height in the tile that follows its health, see `weapons::look`.
+const FREEZE_RAY: u16 = 14082;
 const STEALTH_DEVICE: u16 = 10048;
 const MERMAID_TAIL: u16 = 3464;
 /// The pants whose wearer The Runaway does not raise either.
@@ -136,6 +140,7 @@ pub fn update(player: &mut Player, dt: f32) {
     let dt = if dt.is_finite() { dt.max(0.) } else { 0. };
     let who = Wearer::of(player);
     let looks = player.looks();
+    player.pose.worn_mood = None;
     for (slot, id) in looks.into_iter().enumerate() {
         match slot {
             _ if id == 0 => {}
@@ -143,6 +148,12 @@ pub fn update(player: &mut Player, dt: f32) {
             HAND => hand(player, id, &who, dt),
             _ => other(player, id, &who),
         }
+    }
+    // Chili Con Charme and the Greatest Swordsman's Third Blade always look angry, the Freeze Ray
+    // while it fires (`FreezeRayRenderObject::UpdatePunch`).
+    let fires = looks[HAND] == FREEZE_RAY && hands::item_punch(player, hands::OWN);
+    if looks[CHEST] == 13422 || looks[FACE] == 14010 || fires {
+        player.pose.worn_mood = Some(Mood::ANGRY);
     }
     player.clothing_punches.stance.caned = looks[HAND] == 13484 && hands::item_punch(player, hands::OWN);
 }
@@ -154,7 +165,7 @@ fn shoes(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
         // Wacky Rocket Sled, from the second jump on.
         9470 if who.air && player.jumps() > 1 => {
             if who.speed[1] <= 0. {
-                player.pose.mood.kind = Mood::ECSTATIC;
+                player.pose.worn_mood = Some(Mood::ECSTATIC);
             } else {
                 player.pose.body_frame = 11;
                 (0..2).for_each(|i| turn(player, i, 180., 900., dt));

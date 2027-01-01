@@ -19,6 +19,7 @@ fn punch(target: [f32; 2]) -> Option<HandAction> {
         emit_clock: 0.,
         begun: true,
         announced: true,
+        aimed: false,
         weapon: Default::default(),
     })
 }

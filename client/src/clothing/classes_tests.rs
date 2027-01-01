@@ -219,6 +219,7 @@ fn punching(player: &mut Player) {
         emit_clock: 0.,
         begun: true,
         announced: true,
+        aimed: false,
         weapon: Default::default(),
     });
 }

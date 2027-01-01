@@ -185,11 +185,29 @@ fn the_rocket_sled_cheers_from_the_second_jump_on() {
     let mut p = wearing(&[(SHOES, 9470)]);
     rise(&mut p);
     update(&mut p, 0.016);
-    assert_eq!((p.pose.mood.kind, p.pose.angles), (0, FREE));
+    assert_eq!((p.pose.shown_mood(), p.pose.angles), (0, FREE));
     p.set_jumps(2);
     update(&mut p, 0.016);
-    assert_eq!(p.pose.mood.kind, Mood::ECSTATIC);
+    assert_eq!(p.pose.shown_mood(), Mood::ECSTATIC);
     fall(&mut p);
     update(&mut p, 0.1);
     assert_eq!((p.pose.body_frame, p.pose.angles), (11, [110.; 2]));
+}
+
+#[test]
+fn chili_con_charme_the_third_blade_and_a_firing_freeze_ray_look_angry() {
+    let look = |items: &[(usize, u16)], fires: bool| {
+        let mut p = wearing(items);
+        if fires {
+            p.pose.interact([200., 10.], false);
+            p.pose.interaction.as_mut().unwrap().weapon.kind = hands::OWN;
+        }
+        update(&mut p, 0.016);
+        p.pose.shown_mood()
+    };
+    assert_eq!(look(&[(CHEST, 13422)], false), Mood::ANGRY);
+    assert_eq!(look(&[(FACE, 14010)], false), Mood::ANGRY);
+    assert_eq!(look(&[(HAND, FREEZE_RAY)], true), Mood::ANGRY);
+    assert_eq!(look(&[(HAND, FREEZE_RAY)], false), 0);
+    assert_eq!(look(&[], true), 0);
 }

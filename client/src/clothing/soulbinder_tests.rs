@@ -23,6 +23,7 @@ fn punch(p: &mut Player) {
         emit_clock: 0.,
         begun: true,
         announced: true,
+        aimed: false,
         weapon: Default::default(),
     });
     start(p);

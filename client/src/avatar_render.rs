@@ -15,7 +15,8 @@ use std::collections::HashMap;
 
 /// Sheets 5.63 loads that the 2.994 files lack; a missing one only hides its layer
 /// (5.63 strings 1415ef720 and 1415ef7a8..7d8).
-pub const OPTIONAL_ASSETS: [&str; 4] = [
+pub const OPTIONAL_ASSETS: [&str; 5] = [
+    "game/player_body_only.rttex",
     "game/player_arm_pointerup.rttex",
     "game/player_eyes3.rttex",
     "game/player_face2.rttex",
@@ -839,7 +840,7 @@ pub(crate) fn figure_layers<'a>(
         own(&mut result, "RenderFaceItem");
     }
     let (mut expression, alternate) = player.pose.face_sheet(player.pose.clock);
-    if !alternate && player.pose.mood.kind == 0 && emote != Some(Emote::Sleep) && player.pose.body_frame != 5 {
+    if !alternate && player.pose.shown_mood() == 0 && emote != Some(Emote::Sleep) && player.pose.body_frame != 5 {
         // 1400e6794: these face items bring their own expression.
         expression = match player.looks()[4] {
             1170 => 23,

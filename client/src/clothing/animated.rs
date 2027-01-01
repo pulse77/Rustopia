@@ -892,7 +892,7 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
             pen.left = false;
             pen.put(LARGE6, 64, [state.spirit.1, [10, 14, 12][zodiac(id)]], [0., 8.], 1.);
         }
-        (SIGNS | SIGNS_2, "RenderInFront") => {
+        (SIGNS | SIGNS_2, "RenderInFront") if !fig.shadow => {
             let (_, rest, _, count) = places(id);
             let row = if id == SIGNS { 2 } else { 0 };
             let left = std::mem::replace(&mut pen.left, false);
@@ -1041,7 +1041,7 @@ fn pumpkin_swing(player: &Player, m: Motion, ms: u64) -> (f32, f32) {
         ((1. - slow * slow) * side, 1. - wave(1000., (ms % 1000) as f32))
     }
 }
-/// The middle of the floating head of 10166, from the feet, and its turn.
+/// The bottom of the floating head of 10166, from the feet, and its turn.
 pub fn pumpkin(player: &Player) -> ([f32; 2], f32) {
     if player.looks()[0] != PUMPKIN {
         return Default::default();
@@ -1050,7 +1050,7 @@ pub fn pumpkin(player: &Player) -> ([f32; 2], f32) {
     let (m, idle) = (Motion::of(player), player.clothing_punches.animated.slow > 0.);
     let bob = if idle { ((ms % 1000) as f32 / 1000. * std::f32::consts::TAU).sin() - 1. } else { 0. };
     let share = pumpkin_swing(player, m, ms).0;
-    ([16. * share, -32. + bob + crate::avatar_render::body_lift_at(player, ms)], 30. * share)
+    ([16. * share, -16. + bob + crate::avatar_render::body_lift_at(player, ms)], 30. * share)
 }
 fn visible(player: &Player, m: Motion) -> bool {
     !m.hidden && !m.ghost && player.pose.state != AnimationState::Dead && player.looks()[1] != crate::clothing::shots::STEALTH_DEVICE

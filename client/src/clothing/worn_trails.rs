@@ -562,7 +562,7 @@ impl<'a> Wearer<'a> {
     fn back(&self, state: &mut State, held: &mut Held) {
         let ([_, sy], id) = (self.seen.scale, self.looks[BACK]);
         match id {
-            NEON_CAPE if self.moving() && !self.player.dead => {
+            NEON_CAPE if self.moving() && !self.seen.rests => {
                 // The application clock picks the colour again on every update.
                 let first = [0, 5, 10][state.rand.int(0, 3) as usize];
                 let down = self.seen.body.lift + if self.looks[SHIRT] == STEALTH_DEVICE { 12. } else { 4. };

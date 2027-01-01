@@ -331,7 +331,7 @@ fn a_truck_smokes_at_the_ground_and_bangs_only_when_it_leaps() {
     let smoke = once(&body).into_iter().find(|a| a.emit.kind == 0x62b).unwrap();
     assert_eq!((smoke.emit.at, smoke.emit.offset), (body.wearer.feet, [6., -5.]));
     let booms: Vec<_> = ROWS.iter().filter(|r| r.items.contains(&13260) && r.kind == 0x62a).collect();
-    assert_eq!(booms.len(), 1);
+    assert_eq!(booms.len(), 2, "from the ground and in the air");
 }
 
 #[test]
@@ -756,4 +756,23 @@ fn a_clock_outlives_its_wearer() {
     assert!(clock.len() >= 3 && clock[0].scale == [1.; 2] && clock[0].tint == [255; 4]);
     player.state[0] |= 1 << 16;
     assert!(alone(&player).is_empty());
+}
+
+#[test]
+fn the_smoke_of_the_hype_train_burns_out_its_second_after_a_stop() {
+    let (still, mut state) = (wearing(SHOES, 13406), emitters());
+    let smokes = |state: &mut Emitters, body: &Body| kinds(&state.ask(body, 0.1)).contains(&0x654);
+    assert!(!smokes(&mut state, &still));
+    assert!(smokes(&mut state, &walking(still, 100.)));
+    let after = (0..20).filter(|_| smokes(&mut state, &still)).count();
+    assert!((8..=10).contains(&after), "{after}");
+}
+
+#[test]
+fn a_sleep_ends_the_particles_of_classes_that_ask_for_it() {
+    for (id, sleeps) in [(10166, true), (11462, true), (13422, false)] {
+        assert_eq!(stops(id) & SLEEP != 0, sleeps, "{id}");
+    }
+    let body = Body { stops: SLEEP, ..wearing(HAT, PUMPKIN) };
+    assert!(once(&body).is_empty() && !once(&wearing(HAT, PUMPKIN)).is_empty());
 }

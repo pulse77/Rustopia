@@ -318,7 +318,7 @@ impl Shots {
                 return;
             }
             let mut settings = ParticleSettings::default();
-            let birth = Birth { index, counter: index, emitter: emitter.at, parent: None };
+            let birth = Birth { index, counter: index, emitter: emitter.at, ..Birth::default() };
             (recipe.particle)(&mut settings, &birth, rand);
             if !(settings.life_time > 0. && settings.world_pos.iter().all(|v| v.is_finite())) {
                 continue;

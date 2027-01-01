@@ -68,6 +68,7 @@ fn a_punch_sends_it_and_ends_with_a_flash() {
         emit_clock: 0.,
         begun: true,
         announced: true,
+        aimed: false,
         weapon: Default::default(),
     });
     assert!(step(&mut p, 0.02).is_empty());

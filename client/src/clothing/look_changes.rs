@@ -106,7 +106,7 @@ pub fn rainbow(item: &ItemInfo, colour: u32, ms: u64) -> u32 {
 
 /// Whether the worn face item is not drawn with the present expression.
 pub fn face_hidden(player: &Player) -> bool {
-    let (mood, face) = (player.pose.mood.kind, player.pose.body_frame);
+    let (mood, face) = (player.pose.shown_mood(), player.pose.body_frame);
     match player.looks()[FACE] {
         // Stitchlips.
         8458 => mood == 15,

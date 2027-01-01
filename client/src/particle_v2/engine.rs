@@ -48,6 +48,17 @@ struct Emitter {
     shift: [f32; 2],
 }
 
+/// A class draws its ordered particles itself, by kind and emitter (`RenderInSpecificOrder`), so
+/// what is left of an effect vanishes when that is switched off and its handle forgets the
+/// emitter. These are drawn by kind alone and burn on.
+const LINGERS: &[u32] = &[
+    0x8c, 0x8d, 0x3be, 0x3c0, 0x3d3, 0x3d7, 0x3d8, 0x3dd, 0x472, 0x51d, 0x51e, 0x521, 0x522, 0x52d, 0x52e, 0x52f, 0x536,
+    0x54b, 0x591, 0x592, 0x593, 0x5a0, 0x5a1, 0x5a9, 0x5cb, 0x5d1, 0x6bb,
+];
+/// And these by the number of the emitter (`RenderInSpecificOrderGeneration`), which stays until
+/// the effect begins anew.
+const RENEWED: &[u32] = &[0x562, 0x5be, 0x697, 0x6bf, 0x6cd, 0x6df, 0x6fc];
+
 #[derive(Clone, Debug)]
 struct Particle {
     kind: u32,
@@ -59,6 +70,8 @@ struct Particle {
     net_id: i32,
     variant: i32,
     behind: bool,
+    /// Left behind by an effect that is off, see `LINGERS`.
+    unseen: bool,
     s: ParticleSettings,
     life: f32,
     angle: f32,
@@ -932,6 +945,15 @@ impl System {
             }
         };
         e.slot = slot;
+        if e.keyed {
+            for p in self.particles.iter_mut().flatten().filter(|p| p.owner == e.owner && p.kind == e.kind) {
+                if RENEWED.contains(&p.kind) {
+                    p.unseen = true;
+                } else if p.emitter_slot == slot {
+                    p.unseen = false;
+                }
+            }
+        }
         self.emitters[slot] = Some(e);
         true
     }
@@ -1008,7 +1030,8 @@ impl System {
         };
         // The emitter's callback comes first and the kind's own settings over it.
         if let Some(recipe) = &e.recipe {
-            let birth = Birth { index, counter: e.count, emitter: s.world_pos, parent: e.parent };
+            let scale = e.vars.scale_modifier;
+            let birth = Birth { index, counter: e.count, emitter: s.world_pos, scale, parent: e.parent };
             (recipe.particle)(&mut s, &birth, &mut self.rand);
         }
         let mut parent = Some(e.id);
@@ -1085,6 +1108,7 @@ impl System {
             kind: e.kind,
             emitter: parent,
             emitter_slot: e.slot,
+            unseen: false,
             owner: e.owner,
             recipe: e.recipe.clone(),
             net_id: e.vars.net_id,
@@ -1273,7 +1297,16 @@ impl System {
         let dt = dt.min(1.);
         self.clock += f64::from(dt) * 1000.;
         let runs_on = |e: &Emitter| e.recipe.as_ref().is_some_and(|r| r.runs_on);
-        self.drop_emitters(|e| e.keyed && !e.held && !runs_on(e));
+        let off = |e: &Emitter| e.keyed && !e.held && !runs_on(e);
+        for e in self.emitters.iter().flatten().filter(|e| off(e)) {
+            if LINGERS.contains(&e.kind) || RENEWED.contains(&e.kind) {
+                continue;
+            }
+            for p in self.particles.iter_mut().flatten().filter(|p| p.emitter == Some(e.id)) {
+                p.unseen |= p.s.in_specific_order;
+            }
+        }
+        self.drop_emitters(off);
         for e in self.emitters.iter_mut().flatten() {
             e.held = false;
         }
@@ -1458,7 +1491,7 @@ impl System {
     pub fn draw(&self, canvas: &mut Canvas, textures: &HashMap<String, TextureData>, camera: &Camera, layer: Layer) {
         for p in self.particles.iter().flatten() {
             // A new particle is drawn from its first update on.
-            if p.life > 0. && p.layer() == layer {
+            if p.life > 0. && !p.unseen && p.layer() == layer {
                 p.draw(canvas, textures, camera);
             }
         }

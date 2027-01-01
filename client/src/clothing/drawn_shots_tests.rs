@@ -29,7 +29,7 @@ fn first(recipe: &Recipe, emit: Emit) -> ParticleSettings {
     };
     (recipe.emitter)(&mut vars, &mut rand);
     let mut p = ParticleSettings { world_pos: emit.at, ..ParticleSettings::default() };
-    (recipe.particle)(&mut p, &Birth { index: 0, counter: 0, emitter: emit.at, parent: None }, &mut rand);
+    (recipe.particle)(&mut p, &Birth { index: 0, counter: 0, emitter: emit.at, ..Birth::default() }, &mut rand);
     p
 }
 

@@ -157,7 +157,7 @@ fn a_projector_throws_its_picture_to_its_side() {
     let (mut vars, mut particle) = (EmitterVars::default(), ParticleSettings::default());
     let mut rand = Rand::seeded(1);
     (recipe.emitter)(&mut vars, &mut rand);
-    let birth = Birth { index: 0, counter: 0, emitter: want.centre, parent: None };
+    let birth = Birth { index: 0, counter: 0, emitter: want.centre, ..Birth::default() };
     (recipe.particle)(&mut particle, &birth, &mut rand);
     assert!(vars.inf_particles && particle.is_background_particle);
     assert_eq!((particle.initial_velocity, particle.animations), ([80.; 2], vec![bounds(&want)]));

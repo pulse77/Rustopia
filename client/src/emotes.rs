@@ -86,6 +86,7 @@ pub struct Mood {
     pub left: f32,
 }
 impl Mood {
+    pub const ANGRY: u8 = 5;
     pub const TALKING: u8 = 6;
     pub const ECSTATIC: u8 = 8;
     /// eAvatarEmotion WORRIED..GRUMPY (25..28): drawn from the alternate face sheets.
@@ -350,9 +351,14 @@ impl PlayerAnimation {
         };
     }
 
+    /// `AvatarRenderData::m_emotion`: what is worn wins over the wearer's own mood.
+    pub fn shown_mood(&self) -> u8 {
+        self.worn_mood.unwrap_or(self.mood.kind)
+    }
+
     /// The face cell 1400e6794 draws: pose, then mood. `ms` is the application clock.
     pub fn face_cell(&self, ms: u64) -> u32 {
-        let mood = match self.mood.kind {
+        let mood = match self.shown_mood() {
             _ if self.emote() == Some(Emote::Sleep) => 0,
             Mood::TALKING if ms % 300 < 100 => 7,
             kind if kind >= Mood::WORRIED => 0,
@@ -369,7 +375,7 @@ impl PlayerAnimation {
     /// player_eyes3 / player_face2 / player_iris1 (5.63 loads all three, 1415ef7a8..7d8).
     /// Returns the cell and whether the alternate sheets are used.
     pub fn face_sheet(&self, ms: u64) -> (u32, bool) {
-        let kind = self.mood.kind;
+        let kind = self.shown_mood();
         if self.emote() != Some(Emote::Sleep)
             && (Mood::WORRIED..=Mood::GRUMPY).contains(&kind)
             && !matches!(self.body_frame, 3 | 5)
@@ -386,7 +392,8 @@ impl PlayerAnimation {
     /// End of 1400c50c4: hearts while in love, tears while crying.
     pub(crate) fn face_particles(&mut self, dt: f32) {
         self.emit += dt;
-        let period = match self.mood.kind {
+        let mood = self.shown_mood();
+        let period = match mood {
             14 => 0.1,
             9 => 0.2,
             _ => return,
@@ -395,7 +402,7 @@ impl PlayerAnimation {
         let x = if self.facing.unwrap_or(self.left) { -3. } else { 3. };
         while self.emit > period {
             self.emit -= period;
-            if self.mood.kind == 9 {
+            if mood == 9 {
                 let side = self.rand.int(0, 2) as f32 * 10.;
                 self.particle(4, [x - 5. + side, -23.], 0., 0.);
                 continue;

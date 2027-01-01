@@ -363,7 +363,7 @@ pub struct Parent {
 }
 
 /// What a particle's settings may depend on.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Birth {
     /// Its place in this emission, from 0.
     pub index: i32,
@@ -371,7 +371,14 @@ pub struct Birth {
     pub counter: i32,
     /// Where the emitter is, with its offset.
     pub emitter: [f32; 2],
+    /// Its `m_scaleModifier`.
+    pub scale: [f32; 2],
     pub parent: Option<Parent>,
+}
+impl Default for Birth {
+    fn default() -> Self {
+        Self { index: 0, counter: 0, emitter: [0.; 2], scale: [1.; 2], parent: None }
+    }
 }
 
 pub type EmitterFn = Box<dyn Fn(&mut EmitterVars, &mut Rand) + Send + Sync>;
