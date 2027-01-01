@@ -616,19 +616,16 @@ fn sparks([sx, sy]: [f32; 2]) -> Recipe {
 /// A flash at the tip for a punch or a jump, sparkles at rest, and a bolt for its own punch.
 fn umbrella(player: &Player, seen: &Seen, state: &State, put: &mut impl FnMut(u32, Emit, Option<Recipe>)) {
     let (body, [_, sy], dir) = (seen.body, seen.scale, seen.body.dir);
-    let [vx, vy] = player.velocity;
+    let vy = player.velocity[1];
     let (rises, leaps) = (vy < 0., player.double_jumps());
     let arm: f32 = if player.grounded { -90. } else { 180. };
     let hand = body.hand(arm, 6., 4.);
     let (sin, cos) = (arm.abs() - 90.).to_radians().sin_cos();
     let tip = [hand[0] + cos * dir * 30. * sy, hand[1] - sin * 30. * sy];
     let sets_off = seen.punching && !state.punched || rises && !state.rising || leaps;
-    if sets_off {
-        put(0, Emit { angle: dir, ..Emit::new(0x39b, tip) }, None);
-    }
-    if leaps {
-        put(2, Emit { angle: dir, ..Emit::new(0x3ae, tip) }, None);
-    }
+    // Both are only ever turned on, and run until they are over.
+    put(0, Emit { angle: dir, runs_on: !sets_off, ..Emit::new(0x39b, tip) }, None);
+    put(2, Emit { angle: dir, runs_on: !leaps, ..Emit::new(0x3ae, tip) }, None);
     if let Some(target) = seen.target.filter(|_| full_type(player) == LIGHTNING) {
         let body = body.on_seat(player);
         let body = Body { bottom: body.bottom - 4., ..body };
@@ -637,9 +634,11 @@ fn umbrella(player: &Player, seen: &Seen, state: &State, put: &mut impl FnMut(u3
         let at = step(end, along - 90. * dir, 3.);
         put(1, Emit { angle: dir, ..Emit::new(0x39c, at) }, Some(steady(0x39c, 15, 0.3)));
         put(3, Emit { target, angle: dir, ..Emit::new(0x39a, at) }, None);
-    } else if !sets_off && player.pose.state != AnimationState::Swim && (vx == 0. || vy == 0.) {
+    } else if !sets_off && player.pose.state != AnimationState::Swim {
+        // In the air those that burn already go on, and none begin.
         let middle = [body.middle, player.position[1] + player.size[1] * 0.5];
-        put(1, Emit { angle: dir, ..Emit::new(0x39c, middle) }, Some(steady(0x39c, 5, 1.)));
+        let runs_on = vy != 0.;
+        put(1, Emit { angle: dir, runs_on, ..Emit::new(0x39c, middle) }, Some(steady(0x39c, 5, 1.)));
     }
 }
 

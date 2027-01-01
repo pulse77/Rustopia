@@ -169,3 +169,12 @@ fn the_shoulder_of_a_bigger_avatar_is_higher() {
     s.scale = [2.; 2];
     assert_eq!(s.shoulder(), [986., 472.]);
 }
+#[test]
+fn a_gun_in_the_hand_chooses_its_own_type() {
+    for (hand, sent, kind) in [(0x1cee, 0, 97), (0x24ea, 5, 97), (0x20f0, 0, 123), (0x20f6, 0, 123), (11240, 237, 227), (11240, 0, 0)] {
+        let mut p = punching(sent, hand);
+        assert_eq!(effective(&p), kind, "{hand}");
+        p.state[0] |= 0x10000;
+        assert_eq!(effective(&p), 0);
+    }
+}

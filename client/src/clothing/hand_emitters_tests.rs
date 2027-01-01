@@ -44,14 +44,16 @@ fn a_torch_burns_until_it_is_taken_off() {
 
 #[test]
 fn trails_run_only_while_walking() {
-    for (item, kinds, x) in [(WARHAMMER, vec![0x158, 0x159], -34.), (SCORPION_STAFF, vec![0x1c4], 0.)] {
+    for (item, kinds, x) in [(WARHAMMER, vec![0x158], -34.), (SCORPION_STAFF, vec![0x1c4], 0.)] {
         for left in [false, true] {
             let mut p = wearing(HAND, item, 0, left);
             p.pose.state = AnimationState::Idle;
             assert!(frame(&mut p).1.is_empty());
             (p.pose.state, p.velocity) = (AnimationState::Walk, [if left { -100. } else { 100. }, 0.]);
-            let held = frame(&mut p).1;
+            let (once, held) = frame(&mut p);
             assert_eq!(held.iter().map(|e| e.kind).collect::<Vec<_>>(), kinds);
+            // The Warhammer's sparks start anew on every frame.
+            assert_eq!(once.iter().map(|e| e.kind).collect::<Vec<_>>(), [0x159; 1][..usize::from(item == WARHAMMER)]);
             assert_eq!(held[0].at[0], 1000. + if left { -x } else { x });
             p.grounded = false;
             assert!(frame(&mut p).1.is_empty());
@@ -138,4 +140,19 @@ fn camera_flashes_light_up_around_the_avatar() {
         assert_eq!(beside.kind, 0x139);
         assert!((968. ..=1032.).contains(&beside.at[0]) && (468. ..=500.).contains(&beside.at[1]));
     }
+}
+#[test]
+fn the_winter_staff_snows_and_a_punch_sends_two_more() {
+    let mut p = wearing(HAND, WINTER_STAFF, 0, false);
+    let mut sent = Vec::new();
+    for _ in 0..24 {
+        update(&mut p, 0.017);
+        sent.append(&mut p.v2.once);
+    }
+    // Three frames fill the timer, and the fourth sends.
+    assert_eq!(sent.iter().map(|e| e.kind).collect::<Vec<_>>(), [0x239; 6]);
+    p.pose.interact([1064., 480.], false);
+    (0..3).for_each(|_| update(&mut p, 0.017));
+    let kinds: Vec<_> = p.v2.once.iter().map(|e| e.kind).collect();
+    assert_eq!(kinds, [0x23a, 0x23b]);
 }

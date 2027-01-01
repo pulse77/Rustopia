@@ -176,7 +176,7 @@ fn sled(player: &Player, seen: &Seen, state: &mut State, held: &mut Held) {
     let jumps = player.pose.state == AnimationState::Air && !seen.punching;
     let again = jumps && player.jumps() > 1;
     let rides = player.grounded && player.velocity[1] == 0. && player.velocity[0] != 0.;
-    let feet = seen.body.at(0., 0.);
+    let feet = crate::clothing::emitters::slot_place(player);
     let mut hold = |n, kind| {
         let angle = if player.facing_left { 1. } else { -1. };
         held.push((slot(SLED, n), Emit { angle, scale: seen.scale[0], ..Emit::new(kind, feet) }, None));
@@ -298,7 +298,7 @@ pub fn update(player: &mut Player, dt: f32) {
         && !seen.punching
         && matches!(player.pose.state, AnimationState::Walk | AnimationState::Air)
     {
-        let emit = Emit { angle: player.size[0] * 0.5, ..Emit::new(0x73, seen.body.at(0., 0.)) };
+        let emit = Emit { angle: player.size[0] * 0.5, ..Emit::new(0x73, crate::clothing::emitters::slot_place(player)) };
         held.push((slot(7100, 0), emit, None));
     }
     crate::clothing::ghosts::update(player, &seen, dt, &mut held);

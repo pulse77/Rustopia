@@ -30,12 +30,19 @@ pub(super) fn dish(count: i32) -> i32 {
     4 + count.rem_euclid(4)
 }
 
+/// The types of the Mystic Tonfa and its kin. Their fist stretches, but the class still sends its
+/// own (5.43 `MysticTonfaRenderObject::OnPunchStart` 1407f25f0).
+pub fn tonfa(kind: u8) -> bool {
+    matches!(kind, 207 | 212..=215)
+}
+
 /// The slot whose class a punch type belongs to (`m_avroPunchType`).
 pub fn slot(kind: u8) -> Option<usize> {
     match kind {
         237 => Some(HAND),
         241..=245 => Some(usize::from(kind - 241)),
         246..=248 => Some(usize::from(kind - 240)),
+        kind if tonfa(kind) => Some(HAND),
         _ => None,
     }
 }
@@ -50,7 +57,8 @@ pub fn puncher(player: &Player, kind: u8) -> u16 {
     if kind == 246 && ARTIFACTS.contains(&player.custom.other) {
         return player.custom.other;
     }
-    slot(kind).map_or(0, |slot| player.looks()[slot])
+    let item = slot(kind).map_or(0, |slot| player.looks()[slot]);
+    if tonfa(kind) && !crate::clothing::hand_shots::TONFAS.contains(&item) { 0 } else { item }
 }
 
 /// The endless ones of these classes, which their `OnPunchStop` switches off again.
@@ -614,6 +622,7 @@ pub enum Voice {
 pub fn voice(kind: u8, worn: &[u16; 9]) -> Option<Voice> {
     let item = worn[slot(kind)?];
     match item {
+        10952 | 10954 | 10956 | 10958 | 10960 => Some(Voice::Item(item)),
         11438 | LOCKSLEY | CANDY_BOW => Some(Voice::File("audio/arrow_thwip.wav")),
         12886 => Some(Voice::File("audio/slashquick.wav")),
         13498 => Some(Voice::File("audio/mlaunch.wav")),

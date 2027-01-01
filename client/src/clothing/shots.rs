@@ -9,9 +9,10 @@ use crate::{
     avatar::Player,
     clothing::own_punches::Sent,
     emotes::Rand,
-    particle_v2::Emit,
+    particle_v2::{Emit, Recipe},
     punch_effects::{Body, bearing, step},
 };
+use std::sync::Arc;
 
 const ARM_BLADES: u16 = 12300;
 const COMIDA_CRUSHER: u16 = 11872;
@@ -254,12 +255,23 @@ pub(super) fn start(
             let at = stand.from_feet(add(snout(player, &stand), [6. * dir * sx, 0.]));
             send(Emit { angle: bearing(at, target), scale: 1., ..aimed(0x630, at) });
         }
-        // The flash where it hits nothing (0x54f) needs the tile and is missing.
-        WAAY_CANNON => send(Emit {
-            angle: if dir < 0. { 1. } else { 0. },
-            scale: 1.,
-            ..aimed(0x54e, cannon(player, &stand)[1])
-        }),
+        // 5.43 1406b8a20: one cloud of six. The offset counts twice until `UpdatePunch` sets the
+        // place, and stays twice in it after. The flash where it hits nothing (0x54f) needs the
+        // tile and is missing.
+        WAAY_CANNON => {
+            let [_, smoke] = cannon(player, &stand);
+            let offset = [smoke[0] - feet[0] - 6. * dir * sx, smoke[1] - feet[1] - 8. * sy];
+            let recipe = Recipe {
+                emitter: Box::new(|vars, _| {
+                    (vars.particles_per_emission, vars.particles_to_emit, vars.life_time) = (6, 1, 0.35);
+                    (vars.inf_particles, vars.check_particle_num_to_emit) = (true, true);
+                }),
+                ..Recipe::new(0x54e)
+            };
+            let angle = if dir < 0. { 1. } else { 0. };
+            let emit = Emit { offset, rides: true, angle, scale: 1., ..aimed(0x54e, feet) };
+            out.0.push((Some(Arc::new(recipe)), emit));
+        }
         _ if OWNER_CHAINS.contains(&item) => {
             send(Emit { variant: item.into(), ..aimed(0x650, from_edge(8.)) });
         }

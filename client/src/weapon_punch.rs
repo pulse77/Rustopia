@@ -79,8 +79,12 @@ pub fn type_with(player: &Player, wardrobe: &crate::clothing::render::Wardrobe) 
         _ => kind,
     };
     kind = crate::lightning_punch::late_type(player, kind);
-    let plain = player.invisible || player.state[0] & 0x10000 != 0;
-    if plain && !matches!(kind, MUSIC | SKULL) { 0 } else { kind }
+    let ghost = player.state[0] & 0x10000 != 0;
+    let plain = player.invisible || ghost;
+    if plain && !matches!(kind, MUSIC | SKULL) {
+        kind = 0;
+    }
+    crate::clothing::punch_types::by_gun(worn[5]).filter(|_| !ghost).unwrap_or(kind)
 }
 
 fn bearing(from: [f32; 2], to: [f32; 2]) -> f32 {
@@ -173,6 +177,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     };
     let raw = full_type(player);
     let posed = crate::clothing::punch_poses::pose_type(player, raw, kind);
+    let own = if crate::clothing::own_punches::tonfa(raw) { raw } else { kind };
     player.punches.reset();
     let worn = player.clothing;
     let spoken = player.wardrobe.punch_sound(raw, items, now_ms);
@@ -197,7 +202,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
             player.sound(swing);
             None
         }
-        (None, _) => sound(kind, player, items, rand, now_ms),
+        (None, _) => sound(own, player, items, rand, now_ms),
     };
     if let Some(name) = name {
         // The Harvest Jade Hat's sound (item 11250) waits for the shared audio gate.
@@ -237,7 +242,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     let shots = if player.invisible { Vec::new() } else { shots };
     if let Some(action) = &mut player.pose.interaction {
         action.target = aimed;
-        action.weapon = Weapon { kind: posed, fired: kind, ..Default::default() };
+        action.weapon = Weapon { kind: posed, fired: own, ..Default::default() };
     }
     let arms = &mut player.pose.angles;
     match kind {

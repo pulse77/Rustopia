@@ -41,6 +41,8 @@ pub const OWN_CLASS: u8 = 237;
 #[derive(Clone, Debug, Default)]
 pub struct State {
     since: f32,
+    /// The same of the Staff of Deepest Winter, `m_HandItemAnimationTimer`.
+    idle: f32,
     rand: Rand,
 }
 
@@ -63,6 +65,7 @@ pub fn update(player: &mut Player, dt: f32) {
     }
     let mut state = std::mem::take(&mut player.hand_emitters);
     state.since += dt;
+    state.idle += dt;
     let (net_id, facing_left) = (player.net_id, player.facing_left);
     let own = |emit: Emit| Emit { net_id, facing_left, ..emit };
     for (slot, emit) in worn(player) {
@@ -71,23 +74,69 @@ pub fn update(player: &mut Player, dt: f32) {
     if let Some(emit) = strike(player, &mut state) {
         player.v2.emit(own(emit));
     }
+    // The Warhammer starts new sparks on every frame for as long as the last ones run, and those
+    // burst three times where they began.
+    if player.looks()[HAND] == WARHAMMER && walks(player) && player.looks()[TROUSERS] != 0x1896 {
+        let [sx, _] = crate::clothing::area_items::scale(player);
+        player.v2.emit(own(Emit::new(0x159, Body::of(player).at(-34. * sx, 0.))));
+    }
+    for emit in winter(player, &mut state, dt) {
+        player.v2.emit(own(emit));
+    }
     player.hand_emitters = state;
+}
+
+fn walks(player: &Player) -> bool {
+    player.grounded && player.pose.interaction.is_none() && player.pose.state == AnimationState::Walk
+}
+
+/// `StaffOfDeepestWinterRenderObject::AddClothingParticles` (5.63 `1400866b0`): snow at the tip of
+/// the staff, and during a punch what flies to the target. A timer that has run out sends, and the
+/// next frame starts it again from nothing.
+fn winter(player: &Player, state: &mut State, dt: f32) -> Vec<Emit> {
+    if player.looks()[HAND] != WINTER_STAFF || crate::weapon_punch::full_type(player) == STEALTH {
+        return Vec::new();
+    }
+    // Both have been moved on already.
+    let due = |timer: &mut f32, every: f32| {
+        let runs_out = *timer - dt >= every;
+        if runs_out {
+            *timer = 0.;
+        }
+        runs_out
+    };
+    let (body, scale) = (Body::of(player), crate::clothing::area_items::scale(player));
+    let [sx, sy] = scale;
+    let seat = crate::furniture::chair_position(player);
+    let base = seat.unwrap_or(body.at(0., 0.));
+    let mut out = Vec::new();
+    if let Some(target) = punching(player) {
+        if due(&mut state.since, 0.025) {
+            let hand = if seat.is_some() { body.on_seat(player) } else { body }.hand(player.pose.angles[1], 0., 0.);
+            // The original measures this angle from the corner of the world.
+            let aside = bearing([0.; 2], target).to_radians().cos() * 8.;
+            let at = [hand[0] + aside * body.dir * sy, hand[1] - 24. * sx];
+            out.extend([0x23a, 0x23b].map(|kind| Emit { target, scale: sx, ..Emit::new(kind, at) }));
+        }
+    }
+    let sunk = player.extra.seat.sitting && player.extra.seat.item == 0x644;
+    if !sunk && due(&mut state.idle, 0.05) {
+        let (sin, cos) = (360. - player.pose.angles[1].abs()).to_radians().sin_cos();
+        let [x, y] = [sin * 8. - 8. + cos * 24., cos * 8. - 16. - sin * 24. + body.lift];
+        out.push(Emit { scale: sx, ..Emit::new(0x239, [base[0] + x * body.dir * sx, base[1] + y * sy]) });
+    }
+    out
 }
 
 fn worn(player: &Player) -> Vec<(u32, Emit)> {
     let looks = player.looks();
     let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     let hand = looks[HAND];
-    let walks = player.grounded && player.pose.interaction.is_none() && player.pose.state == AnimationState::Walk;
+    let walks = walks(player);
     match hand {
         WARHAMMER if walks && looks[TROUSERS] != 0x1896 => {
-            let x = -34. * sx;
-            // The original starts new sparks for as long as the last ones run; here one emitter
-            // keeps running.
-            vec![
-                (slot(hand, 0), Emit { angle: f32::from(player.facing_left), ..Emit::new(0x158, body.at(x, 16.)) }),
-                (slot(hand, 1), Emit::new(0x159, body.at(x, 0.))),
-            ]
+            let angle = f32::from(player.facing_left);
+            vec![(slot(hand, 0), Emit { angle, ..Emit::new(0x158, body.at(-34. * sx, 16.)) })]
         }
         SCORPION_STAFF if walks && player.velocity[0] != 0. => {
             let angle = if player.facing_left { 180. } else { 10. };

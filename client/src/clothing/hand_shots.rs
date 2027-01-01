@@ -20,7 +20,7 @@ use crate::{
 };
 
 const ROSE_RIFLE: u16 = 10626;
-const TONFAS: [u16; 5] = [10952, 10954, 10956, 10958, 10960];
+pub(super) const TONFAS: [u16; 5] = [10952, 10954, 10956, 10958, 10960];
 const PIG: u16 = 10958;
 const SPIDER_SNIPER: u16 = 11312;
 const HARP: u16 = 11718;

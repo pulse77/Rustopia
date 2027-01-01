@@ -82,6 +82,10 @@ pub fn change(player: &Player, mut kind: u8) -> u8 {
 /// `Wardrobe::punch_type`.
 fn by_class(looks: &[u16; 9], sitting: bool, kind: u8) -> u8 {
     let stealth = looks[SHIRT] == STEALTH_DEVICE;
+    // Seed Gatling Gun, 1400e0660.
+    if kind == BY_HAND && looks[HAND] == 11240 {
+        return 227;
+    }
     match (kind, looks[SHOES], looks[CHEST]) {
         (BY_SHOES, 13498, _) if sitting => 0,
         (BY_SHOES, 13498, _) if stealth => STEALTH,
@@ -94,6 +98,18 @@ fn by_class(looks: &[u16; 9], sitting: bool, kind: u8) -> u8 {
         }
         (BY_CHEST, _, 13630 | 13632) if matches!(looks[FACE], 0x10a4 | 0x10c0) => 0,
         _ => kind,
+    }
+}
+
+/// What a gun in the hand makes of any type at the end of `OnPunchStart`'s rules, whatever the
+/// server says (5.63 `1403c5652`). A ghost keeps its own.
+pub fn by_gun(hand: u16) -> Option<u8> {
+    match hand {
+        // Super Snowball Launcher and Hot Cross Bun Launcher.
+        0x1cee | 0x24ea => Some(97),
+        // The four Galactic Miniaturizers.
+        0x20f0 | 0x20f2 | 0x20f4 | 0x20f6 => Some(123),
+        _ => None,
     }
 }
 

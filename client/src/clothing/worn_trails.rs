@@ -430,7 +430,14 @@ impl<'a> Wearer<'a> {
                     held.push((slot(id, 0), Emit { target, angle: self.dir, ..Emit::new(0x603, at) }, None));
                 }
             }
-            CHAINS => held.push((slot(id, 0), self.at(0x4e7, [0., -10.]), None)),
+            CHAINS => {
+                held.push((slot(id, 0), self.at(0x4e7, [0., -10.]), None));
+                // The trail behind somebody who walks (5.63 1402d0530).
+                if self.player.grounded && self.player.velocity[0] != 0. && self.looks[PANTS] != 0x1896 {
+                    let y = state.rand.float(-3., 1.);
+                    held.push((slot(id, 1), self.at(0x4e8, [-16. * self.dir, y]), None));
+                }
+            }
             _ => (),
         }
     }

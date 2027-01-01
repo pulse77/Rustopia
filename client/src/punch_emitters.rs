@@ -439,7 +439,8 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
     for emit in out {
         send(player, emit);
     }
-    for (recipe, emit) in crate::clothing::own_punches::begin(player, kind, target, state.count, rand).0 {
+    let own = if crate::clothing::own_punches::tonfa(raw) { raw } else { kind };
+    for (recipe, emit) in crate::clothing::own_punches::begin(player, own, target, state.count, rand).0 {
         match recipe {
             Some(recipe) => {
                 let emit = finish(player, emit);

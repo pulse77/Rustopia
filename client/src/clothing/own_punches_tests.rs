@@ -38,6 +38,7 @@ fn a_punch_type_belongs_to_one_slot() {
     for (kind, at) in slots {
         assert_eq!(slot(kind), Some(at));
     }
+    assert_eq!((puncher(&wearing(5, 10952), 207), puncher(&wearing(5, 10626), 207)), (10952, 0));
     assert_eq!((slot(111), slot(240), slot(249)), (None, None, None));
     assert!(sent(&mut wearing(8, 12646), 237, 1).is_empty());
 }
