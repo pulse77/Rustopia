@@ -38,6 +38,7 @@ fn every_particle_has_a_picture_and_a_life() {
     let things = [
         (CHOCOLATIER, 5, 4, 0), (RIDING_LEMBUSWANA, 3, 1, 0), (EGG_GRENADES, 5, 1, 0), (FRUIT_BRIGADE, 3, 1, 1),
         (TRIDENT, 5, 1, 0), (SOARING_BEAST, 5, 0, 2), (SPOOKY_SCEPTER, 5, 0, 3), (CORNED_BEEF, 5, 1, 1),
+        (CARROT_LANCE, 5, 1, 1), (CONFETTI_POPPER, 5, 2, 0), (CRAB_CLAW, 5, 0, 1),
     ];
     for (item, slot, starts, holds) in things {
         let out = sent(slot, item, 1);
@@ -81,4 +82,22 @@ fn fruit_flies_in_an_arc_that_ends_at_the_target() {
     let p = first(recipe, emit);
     let end = |i: usize| emit.at[i] + p.initial_velocity[i] * 0.5 + p.gravity_vector[i] * 0.125;
     assert!((end(0) - TARGET[0]).abs() < 0.01 && (end(1) - TARGET[1]).abs() < 0.01);
+}
+
+#[test]
+fn a_claw_and_its_trail_have_one_colour_and_papers_land_on_the_tile() {
+    let p = wearing(5, CRAB_CLAW);
+    let (_, recipe, emit) = lasting(&p, CRAB_CLAW, TARGET).remove(0);
+    let claw = first(&recipe, emit);
+    let end = [0, 1].map(|i| claw.world_pos[i] + claw.initial_velocity[i] * claw.life_time);
+    assert!((end[0] - TARGET[0]).abs() < 3.01 && (end[1] - TARGET[1]).abs() < 3.01);
+    let trail = recipe.secondary.as_ref().unwrap();
+    let after = first(trail, Emit { variant: claw.anim_frames[0][0], ..emit });
+    assert_eq!((after.anim_frames[0], after.life_time), ([claw.anim_frames[0][0], 15], 0.3));
+
+    let out = sent(5, CONFETTI_POPPER, 1);
+    assert_eq!((out[0].1.at, out[0].1.target, out[1].1.at), ([1018., 481.], [1072., 496.], [1072., 496.]));
+    let mut vars = EmitterVars::default();
+    (out[1].0.as_ref().unwrap().emitter)(&mut vars, &mut Rand::seeded(1));
+    assert_eq!((vars.particles_per_emission, vars.particles_to_emit, vars.life_time), (8, 4, 0.3));
 }

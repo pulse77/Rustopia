@@ -34,6 +34,7 @@ pub mod launchers;
 pub mod look_changes;
 /// Emitters that last as long as the punch.
 pub mod mask_punches;
+pub mod mitt;
 pub mod mounts;
 /// Things that circle the wearer.
 pub mod orbits;
@@ -58,6 +59,7 @@ pub mod surfing;
 /// Items whose pictures depend on what their wearer did before.
 pub mod timed;
 /// Effects of held weapons with a class of their own.
+pub mod doom_staff;
 pub mod drawn_shots;
 pub mod hand_shots;
 pub mod shots;

@@ -185,6 +185,7 @@ pub fn update(player: &mut Player, dt: f32) {
     crate::clothing::soulbinder::update(player, &seen, dt, &mut held);
     crate::clothing::baton::update(player, &seen, dt, &mut held);
     crate::clothing::axe::hold(player, &seen, &mut held);
+    crate::clothing::doom_staff::update(player, &seen, dt, &mut held);
     cauldron(player, &seen, dt, &mut held);
     clam(player, &seen, &mut state, dt, &mut held);
     crate::clothing::ghosts::update(player, &seen, dt, &mut held);

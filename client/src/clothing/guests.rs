@@ -359,7 +359,12 @@ pub fn picture(player: &Player, index: usize, ms: u64) -> (&'static str, [u32; 2
         (true, true) => guest.punch,
         (true, false) => if vx == 0. { guest.idle } else { guest.walk },
     };
-    let cell = cells[(ms / rate) as usize % cells.len()];
+    let mut step = (ms / rate) as usize % cells.len();
+    // `JankomMultiMittRenderObject::Update`, 5.63 `1402372e0`: the arm goes out once and stays.
+    if let Some(action) = player.pose.interaction.as_ref().filter(|_| punch && guest.item == super::mitt::MITT) {
+        step = ((action.elapsed * 10.) as usize).min(2);
+    }
+    let cell = cells[step];
     (guest.sheet, [u32::from(cell & 15), u32::from(cell >> 4)])
 }
 

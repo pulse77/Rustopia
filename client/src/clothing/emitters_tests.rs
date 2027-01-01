@@ -70,6 +70,7 @@ fn every_row_runs_under_its_condition_and_not_for_other_items() {
             state.respawn();
             let mut found = (0..300).any(|_| state.ask(&body, STEP).iter().any(|a| a.emit.kind == row.kind));
             // Stands, walks, dances, punches, jumps up, falls and lands on another block.
+            body.gliding = true;
             for step in 0..1200 {
                 let m = &mut body.wearer.motion;
                 (m.velocity, m.on_ground, m.dancing, m.punching) = match step % 8 {
@@ -598,4 +599,22 @@ fn the_ghastly_robe_and_zephyr_helm_smoke_by_the_holiday() {
     assert_eq!(only(&walking(helm, 50.), 5322), [(0x29, 0.)]);
     assert_eq!(only(&Body { holiday: 9, ..walking(helm, 50.) }, 5322), [(0x2a, 0.)]);
     assert!(only(&Body { fighter: true, ..walking(helm, 50.) }, 5322).is_empty());
+}
+
+#[test]
+fn vehicles_world_locks_and_open_capes_leave_trails() {
+    for (shoes, kind) in [(8898, 0x106), (8900, 0x107), (8902, 0x105), (8904, 0x108), (5422, 0x2d), (7432, 0x95)] {
+        assert!(once(&wearing(SHOES, shoes)).is_empty());
+        let sent = once(&walking(wearing(SHOES, shoes), -60.));
+        assert_eq!((sent[0].emit.kind, sent[0].emit.angle), (kind, 180.), "{shoes}");
+    }
+    let mut cape = wearing(BACK, 8578);
+    (cape.gliding, cape.wearer.motion.on_ground) = (true, false);
+    assert_eq!(once(&cape)[0].emit.kind, 0x101);
+    cape.gliding = false;
+    assert!(once(&cape).is_empty());
+    let mut scythe = wearing(HAND, 11464);
+    assert_eq!(once(&scythe)[0].emit.kind, 0x409);
+    scythe.wearer.motion.on_ground = false;
+    assert!(once(&scythe).is_empty());
 }

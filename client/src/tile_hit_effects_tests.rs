@@ -137,3 +137,11 @@ fn a_mark_stays_until_the_tile_heals_or_breaks() {
     stamps.show(&mut system, &Shown::default(), AT, true);
     assert!(stamps.list.is_empty());
 }
+
+#[test]
+fn the_dragon_charm_bursts_in_the_colour_of_its_dragon() {
+    let by = By { dragon: 1, ..punching(wearing(8, 10246), 175) };
+    let shown = hit(by);
+    let burst = shown.bursts.iter().find(|b| b.emit.kind == 0x214).expect("a burst");
+    assert!(matches!(burst.cell, Some([1 | 2, 2])), "{:?}", burst.cell);
+}

@@ -481,6 +481,9 @@ impl<'a> Wearer<'a> {
                 if self.seen.punching {
                     let x = if self.player.facing_left { -2. } else { 0. };
                     held.push((slot(id, 2), shown(0x2ea, [x * sx, -11. * sy]), None));
+                    if let Some(target) = self.seen.target {
+                        held.push((slot(id, 3), Emit { target, ..shown(0x2e9, [0.; 2]) }, None));
+                    }
                 } else {
                     let mut recipe = Recipe::new(0x2e3);
                     recipe.emitter = Box::new(|vars, _| {

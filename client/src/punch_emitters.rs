@@ -657,6 +657,14 @@ fn special(p: &mut Punch, kind: u8, items: &ItemDatabase) {
             let angle = f32::from(p.left());
             p.state.lasting = Some(Emit { angle, scale: p.scale[0], ..Emit::new(0x235, p.body.at(0., 0.)) });
         }
+        // The Legendary Owl, from before its face (5.43 `LegendaryOwlRenderObject::Update`).
+        223 if p.worn[FACE] == 11142 => {
+            let pet = &p.player.pet;
+            let ahead = if pet.left { -15. } else { 15. };
+            let at = [pet.pos[0] + ahead, pet.pos[1] + 2. + p.rand.float(-4., 4.)];
+            let frames = Some([p.state.count % 2, 0]);
+            p.out.push(Emit { frames, ..p.aimed(0x36b, at, bearing(at, p.target)) });
+        }
         // A second emitter that belongs to the hand item.
         180 | 203 => {
             let at = p.body.at(0., 0.);
@@ -1159,6 +1167,29 @@ fn burst(player: &mut Player, state: &mut State, target: [f32; 2], elapsed: f32,
         return;
     }
     match state.kind {
+        // Ultra Sportsball Bat: balls from the floating bat, 5.43 only.
+        173 if elapsed < BURST => {
+            let Some(bat) = player.clothing_punches.aimed.bat() else { return };
+            state.timer += 0.04;
+            let side = 6. * body.dir;
+            let at = [bat[0] + side, bat[1]];
+            let angle = bearing(at, target);
+            send(player, Emit { angle, ..Emit::new(0x21f, at) });
+            send(player, Emit { angle, target, ..Emit::new(0x211, at) });
+            send(player, Emit { angle, target, offset: [side, 0.], ..Emit::new(0x212, bat) });
+        }
+        // Turkey Sucker, `AddPunchParticles` (5.43 only): both run from the target, or from four
+        // tiles towards it, to the wearer.
+        177 => {
+            state.timer = 0.1;
+            let seat = body.on_seat(player);
+            let to = seat.at(0., (body.lift - 14.) * scale[1]);
+            let away = (target[0] - to[0]).hypot(target[1] - to[1]);
+            let at = if away > 128. { step(to, bearing(to, target), 128.) } else { target };
+            for kind in [0x220, 0x221] {
+                send(player, Emit { target: to, ..Emit::new(kind, at) });
+            }
+        }
         // The Battle Wyvern, 1403e8cc6.
         190 if elapsed < BURST => {
             state.timer = 0.075;

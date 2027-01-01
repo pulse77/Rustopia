@@ -37,11 +37,16 @@ const RAPTOR_LEGS: u16 = 6294;
 const HIDING_SEAT: u16 = 0x644;
 /// Punch types of the Cloak of Falling Waters and the Staff of S'mores.
 const WATERFALL: u8 = 79;
+/// `PUNCH_TYPE_PET_LASER`.
+const PET_LASER: u8 = 12;
 const SMORES: u8 = 226;
 /// Of the Lightning Umbrella.
 const LIGHTNING: u8 = 231;
 /// `PE_STINK4` of `ParticleSystem::Add`.
 const STINK: i32 = 0x186;
+/// `PE_CRYSTAL_SWORD` and `PE_PUFF`.
+const CRYSTAL: i32 = 0x17e;
+const PUFF: i32 = 20;
 /// What Jack's hat is the crown of: shirt, trousers and shoes.
 const JACK: [(usize, u16); 4] = [(SHOES, 7250), (PANTS, 7252), (SHIRT, 7254), (HAT, 7256)];
 
@@ -105,6 +110,16 @@ pub(super) fn update(player: &mut Player, seen: &Seen, dt: f32, held: &mut Held)
     }
     clothes(player, seen, &mut state, dt, held, &mut sent);
     hand(player, seen, &mut state, dt, held);
+    // The Aurorasauruses raise dust on a raptor's legs, `AurasaurusRenderObject`.
+    let looks = player.looks();
+    if looks.iter().any(|id| matches!(id, 13824 | 13826))
+        && looks[PANTS] == RAPTOR_LEGS
+        && player.grounded
+        && player.velocity[0] != 0.
+    {
+        let back = if player.facing_left { 0. } else { 180. };
+        player.effects.spawn(PUFF, seen.body.at(0., 0.), back, 0., 0.);
+    }
     (state.rising, state.punched) = (player.velocity[1] < 0., seen.punching);
     player.clothing_punches.items = state;
     sent
@@ -205,7 +220,57 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
         }
     }
     let unseen = looks[SHIRT] == STEALTH_DEVICE;
+    // Rayman's Hair flies, 5.43 `JumpHairRenderObject`. An undyed head has white blades.
+    if looks[HAIR] == 5482 && !player.grounded && vy > 0. && player.effects.jetting() && !fighter {
+        let dye = if player.pose.appearance.hair_dye == 0 { u32::MAX } else { player.pose.appearance.hair_dye };
+        let tint = [8, 16, 24].map(|n| (dye >> n & 0xff) as f32 / 255.);
+        held.push((slot(5482, 0), Emit { tint, offset: [-2., -38.], ..Emit::new(56, feet) }, None));
+    }
+    // Two pets with a laser, the Super-Dragon Mask and the Pineapple Superhero.
+    if let Some(target) = seen.target.filter(|_| full_type(player) == PET_LASER) {
+        let mut ray = |id: u16, x: f32, y: f32| {
+            let ([mx, my], side) = (player.pet.mouth(), if player.pet.left { -1. } else { 1. });
+            held.push((slot(id, 0), Emit { target, ..Emit::new(0xcb, [mx + x * side, my + y]) }, None));
+        };
+        match (looks[FACE], looks[HAND]) {
+            (7748, _) => ray(7748, 6., -3.),
+            (_, 9654) => ray(9654, 3., 2.),
+            _ => {}
+        }
+    }
+    // Diamond Dog Sledge, 5.43 `SledgeRenderObject`.
+    if looks[SHOES] == 11456 && moves && !seen.away && !unseen {
+        let angle = if player.facing_left { 180. } else { 0. };
+        held.push((slot(11456, 0), Emit { angle, target: [0.; 2], ..Emit::new(0x417, feet) }, None));
+        held.push((slot(11456, 1), Emit { angle: dir, scale: sx, ..Emit::new(0x418, feet) }, None));
+    }
+    // Eldritch Crossbow, 5.63 1403b2770 to 1403b2a04: a spark each time at its end.
+    let seat = &player.extra.seat;
+    if looks[HAND] == 10052
+        && !unseen
+        && !seen.away
+        && player.pose.state != AnimationState::Swim
+        && !(seat.sitting && seat.item == HIDING_SEAT)
+        && !matches!(looks[SHOES], 9136 | 9138 | 7384)
+    {
+        let front = player.pose.angles[1];
+        let along = dir * front + 90.;
+        let (sin, cos) = along.to_radians().sin_cos();
+        let (x, y) = match sx {
+            s if s > 1. => (-6. * cos, 8. * sin - 1.),
+            s if s < 1. => (8. * cos, -6. * sin),
+            _ => (0., 0.),
+        };
+        let at = step(step(body.hand(front, 0., 0.), along, 16.), along - 90. * dir, 4.);
+        let rand = &mut state.rand;
+        sent.push(Emit::new(0x1cb, [at[0] + x + rand.float(-2., 2.), at[1] + y + rand.float(-2., 2.)]));
+    }
     match looks[CHEST] {
+        // The cursed spirits.
+        id @ (9008 | 9010 | 9012 | 9014) if !seen.away && player.pose.state != AnimationState::Swim => {
+            let kind = 0x10f + u32::from(id - 9008) / 2;
+            held.push((slot(id, 0), Emit { scale: sx, ..Emit::new(kind, seen.base) }, None));
+        }
         // Harvest Scarf.
         5200 if !fighter => held.push((slot(5200, 0), Emit::new(0x1b, feet), None)),
         // Silk Scarf and Golden Silk Scarf, 1400833d0; the golden one sheds sparkles (14008ba90).
@@ -313,6 +378,19 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
     };
     let mut put = |n: u32, emit: Emit, recipe: Option<Recipe>| held.push((slot(id, n), emit, recipe));
     match id {
+        // Lembuswana Trident: mist while its wearer stands, 5.43 `MistParticleCallback`.
+        13638 if !seen.punching && !moves && !seen.away && !unseen => {
+            let [ex, ey] = crate::clothing::shots::Stand::of(player).edge(player);
+            let mut recipe = steady(0x68b, 1, 1.5);
+            recipe.particle = Box::new(|p, _, rand| {
+                (p.life_time, p.blending_mode) = (3., ADDITIVE);
+                one(p, "game/particles_large10.rttex", 64., [rand.int(5, 6), 10]);
+                alpha(p, &[(0., 1.), (1., 0.)]);
+                crate::clothing::emitter_callbacks::scale(p, &[(0., 0.5), (1., 1.)]);
+            });
+            let offset = [(18. * dir + ex) * sx, (ey - 6.) * sy];
+            put(0, Emit { angle: dir, scale: sx, offset, ..Emit::new(0x68b, feet) }, Some(recipe));
+        }
         // Falling Shamrock.
         9424 if player.effects.hand_active() && vy >= 0. => put(0, Emit::new(0x14f, feet), None),
         // Darkest Skull Parasol.
@@ -346,6 +424,16 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
                 let [x, y] = body.hand(front, 13., -10.);
                 let x = x + state.rand.float(-4., 4.);
                 player.effects.spawn(STINK, [x, y], 0., 0., 0.);
+            }
+        }
+        // Crystal Sword, 5.43 `RenderFrontArm`: four times as often while anything is going on.
+        9716 if !seen.away => {
+            state.shed -= dt;
+            if state.shed <= 0. {
+                state.shed = if player.pose.state != AnimationState::Idle || seen.punching { 0.05 } else { 0.2 };
+                let [x, y] = body.at(0., body.lift * sy);
+                let by = [state.rand.int(-10, 20) as f32, state.rand.int(-20, 0) as f32];
+                player.effects.spawn(CRYSTAL, [x + by[0], y + by[1]], 0., 1., 0.);
             }
         }
         // Zodiac Ring, 14004d950.

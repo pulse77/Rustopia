@@ -354,12 +354,16 @@ pub fn layers(
             out.extend(row.3.iter().filter_map(|p| p.draw(fig, motion.left, arm, player.pose.bob[0], skin)));
         }
     }
+    super::doom_staff::place(player, &mut out, fig);
     if aimed::away(player) {
         out.clear();
     }
     out.extend(aimed::layers(list_name, player, fig, arms));
     if player.looks()[5] == super::kraken::KRAKEN {
         out.splice(..0, super::kraken::layers(list_name, player, fig, arms[1]));
+    }
+    if list_name == "HandUnderFrontArm" {
+        out.extend(super::mitt::layers(player, false, fig));
     }
     if list_name == "HandOverFrontArm" {
         out.extend(own_pictures::flash(player, fig));
@@ -522,6 +526,7 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
     all.extend(weapons::sheets(id));
     all.extend(super::kraken::SHEETS.into_iter().filter(|_| id == super::kraken::KRAKEN));
     all.extend(own_pictures::sheets(id));
+    all.extend((id == super::mitt::MITT).then_some(super::mitt::SHEET));
     all.extend((id == super::rides::TREE_SWORD).then_some("game/particles6.rttex"));
     all.sort_unstable();
     all.dedup();

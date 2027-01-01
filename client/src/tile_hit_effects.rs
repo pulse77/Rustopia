@@ -51,6 +51,10 @@ pub struct By {
     pub flags: u32,
     pub may_2019: u32,
     pub shards: bool,
+    /// The crystal of the Radiant Doom Staff.
+    pub crystal: Option<[f32; 2]>,
+    /// `m_currentDragonIndex` of the Celestial Dragon Charm.
+    pub dragon: i32,
     pub left: bool,
     /// The middle of the feet.
     pub feet: [f32; 2],
@@ -68,6 +72,8 @@ impl By {
             flags,
             may_2019,
             shards: player.custom.other == SHARDS,
+            dragon: player.custom.dragon.current,
+            crystal: player.clothing_punches.staff.crystal(player.facing_left),
             left: player.facing_left,
             feet: [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]],
             quiet: player.extra.disguise != 0,
@@ -187,6 +193,8 @@ pub fn damaged(by: &By, tile: &Struck, heals: f32, rand: &mut Rand) -> Shown {
         _ => {}
     }
     if worn[CHEST] == 10246 && by.punch == 175 {
+        let [x, y] = if (0..=2).contains(&by.dragon) { [by.dragon, 2] } else { [0; 2] };
+        s.one(0x214, at).cell = Some([x + crate::emotes::Rand::default().int(0, 2), y]);
         return s;
     }
     if hand == 9738 && !plain {
@@ -353,10 +361,11 @@ fn punched(s: &mut Shown, by: &By, at: [f32; 2]) -> bool {
     false
 }
 
-/// Five sparks between the staff that floats behind its bearer and the tile. The staff's slow
-/// bobbing (5.43 `140798020`) is not followed.
+/// Five sparks between the staff that floats behind its bearer and the tile. (5.43
+/// `140798020`).
 fn doomstaff(s: &mut Shown, by: &By, at: [f32; 2], rand: &mut Rand) {
-    let from = [by.feet[0] + if by.left { 46. } else { -46. }, by.feet[1] - 39.];
+    let still = [by.feet[0] + if by.left { 46. } else { -46. }, by.feet[1] - 39.];
+    let from = by.crystal.unwrap_or(still);
     let angle = (from[1] - at[1]).atan2(from[0] - at[0]).to_degrees().rem_euclid(360.);
     for _ in 0..5 {
         let y = rand.float(from[1], at[1]);

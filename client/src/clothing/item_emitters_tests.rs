@@ -187,3 +187,39 @@ fn notes_shreds_and_magic() {
     p.dead = true;
     assert!(kinds(&mut p).is_empty());
 }
+
+#[test]
+fn hair_spirits_sledges_and_the_trident_have_their_emitters() {
+    for (slot, item, still, moving) in [
+        (CHEST, 9008, &[0x10f][..], &[0x10f][..]),
+        (CHEST, 9014, &[0x112], &[0x112]),
+        (SHOES, 11456, &[], &[0x417, 0x418]),
+        (HAND, 13638, &[0x68b], &[]),
+        (HAND, 10052, &[0x1cb], &[0x1cb]),
+        (HAIR, 5482, &[], &[]),
+    ] {
+        let mut p = wearing(&[(slot, item)]);
+        assert_eq!(kinds(&mut p), still, "{item} still");
+        p.velocity = [80., 0.];
+        assert_eq!(kinds(&mut p), moving, "{item} moving");
+    }
+    // The hair flies with an open parachute, and only downwards.
+    let mut p = wearing(&[(HAIR, 5482)]);
+    (p.grounded, p.velocity) = (false, [0., 50.]);
+    assert!(kinds(&mut p).is_empty());
+    p.effects.set_active(u32::MAX);
+    assert_eq!(kinds(&mut p), [56]);
+    p.velocity = [0., -50.];
+    assert!(kinds(&mut p).is_empty());
+}
+
+#[test]
+fn a_laser_runs_from_the_mouth_of_the_pet() {
+    for (slot, item) in [(FACE, 7748), (HAND, 9654)] {
+        let mut p = wearing(&[(slot, item)]);
+        assert!(!kinds(&mut p).contains(&0xcb));
+        punch(&mut p, 90., PET_LASER);
+        let ray = run(&mut p).into_iter().find(|e| e.kind == 0xcb).expect("a ray");
+        assert_eq!(ray.target, p.pose.interaction.as_ref().unwrap().target);
+    }
+}

@@ -168,6 +168,11 @@ fn drill(player: &Player, stand: &Stand, target: [f32; 2]) -> [f32; 2] {
     let lean = if (15. ..165.).contains(&line.abs()) { line.signum() } else { 0. };
     stand.from_feet([x - 2. * dir * lean * stand.scale[0], y + 5. * lean * stand.scale[0]])
 }
+/// Where the ray of the Mine Laser Drill ends in the air, with no block behind (5.63 140148e5d).
+pub fn point(player: &Player, kind: u8) -> Option<Emit> {
+    let target = player.pose.interaction.as_ref().filter(|a| !a.build)?.target;
+    (super::own_punches::puncher(player, kind) == LASER_DRILL).then(|| Emit { target, ..Emit::new(0x4de, target) })
+}
 /// The mouth of the Waay Chivo Cannon and where its smoke rises (140055950, 140061bb0).
 fn cannon(player: &Player, stand: &Stand) -> [[f32; 2]; 2] {
     let worn = player.looks();

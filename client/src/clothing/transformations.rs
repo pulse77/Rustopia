@@ -300,7 +300,9 @@ pub fn whole(player: &Player, state: &State, fig: Figure) -> Option<Vec<Sprite<'
         Form::Guest(_) if player.dead => Vec::new(),
         Form::Guest(guest) => {
             let (sheet, cell) = super::guests::picture(player, guest, ms);
-            vec![figure(sheet, cell)]
+            let mut out = super::mitt::layers(player, true, fig);
+            out.push(figure(sheet, cell));
+            out
         }
         Form::Tonfa(kind) => vec![figure(TURTLES, tonfa_cell(kind, step, ms))],
         Form::Dragon(kind) => {

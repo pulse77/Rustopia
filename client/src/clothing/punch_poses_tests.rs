@@ -31,8 +31,8 @@ fn an_item_has_one_pose_at_most() {
 
 #[test]
 fn a_class_without_a_pose_stretches_the_fist() {
-    // Street Dog, no item at all, and an item of another slot.
-    for (slot, item, kind) in [(5, 12866, 237), (5, 0, 237), (5, 11384, 239), (0, 0, 236), (5, 12018, 244)] {
+    // No item at all, and an item of another slot.
+    for (slot, item, kind) in [(5, 0, 237), (5, 11384, 239), (0, 0, 236), (5, 12018, 244)] {
         let p = punching(slot, item, kind);
         assert!(p.pose.stretched().is_some(), "{item}");
     }
@@ -52,6 +52,8 @@ fn each_class_moves_its_own_arms() {
         (4, 11384, 239, 1, [0., 195.]),
         (8, 12000, 248, 1, [257.7, 20.]),
         (5, 14092, 237, 3, [0., 0.]),
+        (5, 12014, 237, 1, [270., 270.]),
+        (5, 12866, 237, 1, [0., 12.]),
     ] {
         let mut p = punching(slot, item, kind);
         let now = after(&mut p, frames);

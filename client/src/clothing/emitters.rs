@@ -107,6 +107,8 @@ enum When {
     Vertical,
     SidewaysOrAir,
     InAir,
+    /// In the air with the cape or the wings open.
+    Gliding,
     OnGround,
     Rising,
     NotRising,
@@ -532,6 +534,14 @@ const SPEEDING: u32 = 1 << 24;
 
 static ROWS: &[Row] = &[
     // ---- Shoes ----
+    // `RidingWorldLockRenderObject` and `DefaultVehicleRenderObject` (made at 5.63 14047c7c2), 5.43.
+    row(SHOES, &[8898], 0x106, Moving, [0., 8.]).side(0., 180.),
+    row(SHOES, &[8900], 0x107, Moving, [0., 8.]).side(0., 180.),
+    row(SHOES, &[8902], 0x105, Moving, [0., 8.]).side(0., 180.),
+    row(SHOES, &[8904], 0x108, Moving, [0., 8.]).side(0., 180.),
+    row(SHOES, &[5422], 0x2d, Moving, [0., 0.]).side(0., 180.),
+    row(SHOES, &[7432], 0x95, Moving, [0., 0.]).side(0., 180.),
+    row(SHOES, &[7654], 0x95, Moving, [0., 0.]).side(0., 180.).count(2),
     row(SHOES, &[12042], 0x303, Sideways(0.1), [-4., -4.]),
     row(SHOES, &[10990], 0x303, Sideways(0.1), [-29., -4.]),
     row(SHOES, &[11356], 0x303, Sideways(0.1), [-10., -4.]),
@@ -572,7 +582,7 @@ static ROWS: &[Row] = &[
     row(SHOES, &[10688], 0x2a9, Landed, [0., 0.]).fixed().target(-16., 0.),
     row(SHOES, &[10688], 0x2aa, Walking(0.), [-20., -5.]).every(0.1, 0.1),
     row(SHOES, &[12238], 0x4fd, Walking(0.1), [-32., 1.]).speed(Scale),
-    row(SHOES, &[10492], 0x266, Walking(0.), [0., 0.]).variant(ITEM),
+    row(SHOES, &[10492, 11382], 0x266, Walking(0.), [0., 0.]).variant(ITEM),
     row(SHOES, &[12268], 0x511, Moving, [-24., -4.]).without(&[(SHIRT, 5088)]),
     row(SHOES, &[12268], 0x510, Started, [-24., -4.]).without(&[(SHIRT, 5088)]),
     row(SHOES, &[12268], 0x512, Moving, [14., -16.]).without(&[(FACE, 4288)]),
@@ -639,6 +649,8 @@ static ROWS: &[Row] = &[
     row(PANTS, &[10914], 0x2f8, Always, [0., -16.]).without(AURAS),
     // ---- Hand ----
     row(HAND, &[12176], 0x4e3, WalkingCalm(0.), [-32., 0.]),
+    // Ice Dragon Scythe, 5.63 1401e2d10 with the kind from 1401b97d0.
+    row(HAND, &[11464], 0x409, OnGround, [0., 0.]),
     // ---- Back ----
     row(TENTH, &[13680], 0x69b, Always, [0., 0.]).stream(1, 0.4).own(look::eldritch_flame),
     row(BACK, &[9428], 0x14e, Always, [0., -2.]),
@@ -690,6 +702,8 @@ static ROWS: &[Row] = &[
     row(BACK, &[10426], 0x247, EachWalking(0.45), [0., 0.]).facing(-1.).without(&[(SHOES, 9136)]),
     row(BACK, &[10426], 0x248, EachWalking(0.125), [0., 0.]).facing(-1.).without(&[(SHOES, 9136)]),
     row(BACK, &[10426], 0x249, EachWalking(0.125), [0., 0.]).facing(-1.).without(&[(SHOES, 9136)]),
+    // `CoveredCapeRenderObject`, 5.43.
+    row(BACK, &[8576, 8578, 8580, 8582], 0x101, Gliding, [0., 0.]).to(0.),
     row(BACK, &[10426], 0x24e, EachStill(0.125), [0., 0.]).without(&[(SHOES, 9136)]),
     row(BACK, &[10426], 0x24c, EachPunching(0.225), [-10., -60.]).to(0.).without(&[(SHOES, 9136)]),
     row(BACK, &[10426], 0x24c, EachPunching(0.225), [-30., -42.]).to(0.).without(&[(SHOES, 9136)]),
@@ -761,6 +775,7 @@ static ROWS: &[Row] = &[
     row(BACK, &[10806, 13432], 0x2df, Moving, [0., 0.]).side(0., 1.).variant(ITEM),
     row(BACK, &[10806, 13432], 0x2e0, DoubleJump, [0., 0.]).variant(ITEM),
     row(BACK, &[12640], 0x58b, OnGround, [0., 6.]),
+    row(BACK, &[13062], 0x5f5, DoubleJump, [0., 0.]),
     row(BACK, &[12640], 0x58c, DoubleJump, [0., -16.]),
     row(BACK, &[11300], 0x3aa, Stamp, [0., 0.]),
     row(BACK, &[11300], 0x3ab, Stamp, [0., 0.]),
@@ -914,7 +929,7 @@ static ROWS: &[Row] = &[
     row(HAT, &[14194], 0x70b, Punching, [-2., -40.]).own(look::azure_aura),
     row(HAT, &[14194], 0x70c, Punching, [-2., -40.]).own(look::azure_behind),
     row(HAT, &[14194], 0x70d, PunchStart, [-2., -40.]).own(look::azure_boom),
-    row(HAT, &[13370], 0x645, Walking(0.1), [0., 2.]).count(2).emissions(1).own(look::ear_dust),
+    row(HAT, &[13370, 14022], 0x645, Walking(0.1), [0., 2.]).count(2).emissions(1).own(look::ear_dust),
     row(HAT, &[13500], 0x671, Stamp, [0., -24.]).burst(8, 0.75).own(look::seeds),
     // ---- Hair ----
     row(HAIR, &[13320], 0x634, Always, [0., -16.]).own(look::slow_rays::<15, 4>).without(&[(SHIRT, 1780)]),
@@ -1167,6 +1182,8 @@ pub struct Body {
     pub in_bed: bool,
     /// The wings, glider or jump pack flag of the last jump.
     pub winged: bool,
+    /// `m_bBackItemActive`.
+    pub gliding: bool,
     pub state: [u32; 2],
     /// `charFlagsMay2019`.
     pub may: u32,
@@ -1192,6 +1209,7 @@ impl Body {
             gone: player.invisible || player.dead || crate::clothing::look_changes::particles_hidden(player, false),
             sitting: player.extra.seat.sitting,
             winged,
+            gliding: player.effects.back_active(),
             state: player.state,
             may: player.body.may_2019,
             artifact: player.custom.other,
@@ -1282,6 +1300,7 @@ fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
         Vertical => vy != 0.,
         SidewaysOrAir => aside,
         InAir => !m.on_ground,
+        Gliding => body.gliding && !m.on_ground,
         OnGround => m.on_ground,
         Rising => vy < 0.,
         NotRising => vy >= 0.,

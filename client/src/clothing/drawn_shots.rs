@@ -5,20 +5,21 @@
 //! Read in the 5.63 runtime dump and the named 5.43 sources; the class is named at each item.
 //! Nothing was compared with the running game.
 use super::{
-    own_punches::{P10, P11, Pace, Sent, Shot, fly, paced, picture, recipe},
+    own_punches::{P10, P11, Pace, Paint, Sent, Shot, fly, paced, picture, recipe},
     shots::{SHIRT, STEALTH_DEVICE, Stand, add, muzzle, tile_centre},
     weapons::{curve, jitter, large},
 };
 use crate::{
     avatar::Player,
     emotes::Rand,
-    particle_v2::{Emit, Recipe},
+    particle_v2::{Emit, EmitterVars, Recipe},
     particle_v2::settings::{Curve, Field, ParticleSettings},
     punch_effects::{bearing, step},
 };
 use std::sync::Arc;
 
 const CORNED_BEEF: u16 = 13332;
+const CARROT_LANCE: u16 = 13366;
 const EGG_GRENADES: u16 = 13368;
 pub(super) const FRUIT_BRIGADE: u16 = 13498;
 const TRIDENT: u16 = 13638;
@@ -26,7 +27,10 @@ const RIDING_LEMBUSWANA: u16 = 13642;
 const SOARING_BEAST: u16 = 13936;
 const CHOCOLATIER: u16 = 13962;
 const SPOOKY_SCEPTER: u16 = 13970;
+const CONFETTI_POPPER: u16 = 14154;
+const CRAB_CLAW: u16 = 14158;
 
+const L9: &str = "game/particles_large9.rttex";
 const L10: &str = "game/particles_large10.rttex";
 const L11: &str = "game/particles_large11.rttex";
 /// Of `charFlags2`.
@@ -85,6 +89,22 @@ fn cart(player: &Player, stand: &Stand, flash: bool) -> [f32; 2] {
     }
 }
 
+/// An emitter whose class also sets how many particles it sends out.
+fn tuned(kind: u32, paint: Paint, tune: fn(&mut EmitterVars, &mut Rand)) -> Recipe {
+    let drawn = paced(kind, Pace::Free, paint);
+    let inner = drawn.clone();
+    Recipe {
+        emitter: Box::new(move |vars, rand| {
+            tune(vars, rand);
+            let (per, life) = (vars.particles_per_emission, vars.life_time);
+            (drawn.emitter)(vars, rand);
+            (vars.particles_per_emission, vars.life_time) = (per, life);
+        }),
+        particle: Box::new(move |p, birth, rand| (inner.particle)(p, birth, rand)),
+        ..Recipe::new(kind)
+    }
+}
+
 /// `OnPunchStart`. False for an item that is not here.
 pub(super) fn start(player: &Player, item: u16, target: [f32; 2], count: i32, rand: &mut Rand, out: &mut Sent) -> bool {
     let stand = Stand::of(player);
@@ -129,7 +149,25 @@ pub(super) fn start(player: &Player, item: u16, target: [f32; 2], count: i32, ra
             let target = if far > 16. { step(at, bearing(at, target), far - 16.) } else { target };
             send(recipe(0x68a, Some(0.25), thrust), Emit { target, ..from(0x68a, at) });
         }
-        SOARING_BEAST | SPOOKY_SCEPTER => {}
+        CARROT_LANCE => {
+            let [ex, ey] = stand.edge(player);
+            send(recipe(0x646, Some(0.25), carrot), from(0x646, stand.from_feet(stand.sized([ex, ey - 16.]))));
+        }
+        // Four shells, and with each of them eight bits of paper where they land.
+        CONFETTI_POPPER => {
+            let [ex, ey] = stand.edge(player);
+            let (at, tile) = (stand.from_feet([18. * dir * sy + ex, ey - 19. * sy]), tile_centre(target));
+            let four = |vars: &mut EmitterVars, _: &mut Rand| {
+                (vars.particles_per_emission, vars.particles_to_emit, vars.life_time) = (1, 4, 0.3);
+            };
+            let eights = |vars: &mut EmitterVars, _: &mut Rand| {
+                (vars.particles_per_emission, vars.particles_to_emit, vars.life_time) = (8, 4, 0.3);
+            };
+            let shell = Emit { target: tile, ..Emit::new(0x704, at) };
+            send(Arc::new(tuned(0x704, shell_flies, four)), Emit { angle: bearing(at, target), ..shell });
+            send(Arc::new(tuned(0x705, paper, eights)), Emit::new(0x705, tile));
+        }
+        SOARING_BEAST | SPOOKY_SCEPTER | CRAB_CLAW => {}
         _ => return false,
     }
     true
@@ -144,6 +182,24 @@ pub(super) fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32,
             let at = muzzle(player, target, 24.);
             let emit = Emit { angle: bearing(at, target), ..from(0x63d, at) };
             vec![(8, Arc::new(Recipe::new(0x63d)), emit)]
+        }
+        // The flash comes once, with the first punch in a row. Its offset is not scaled.
+        CARROT_LANCE => {
+            let at = stand.from_feet(add(stand.edge(player), [0., -16.]));
+            vec![(8, recipe(0x647, None, carrot_flash), Emit { scale: stand.scale[0], ..from(0x647, at) })]
+        }
+        // `GetFireSpot`. Each punch strays; the claw takes its own offset twice.
+        CRAB_CLAW => {
+            let body = stand.body.on_seat(player);
+            let at = if player.looks()[SHIRT] == STEALTH_DEVICE {
+                stand.from_feet([0., -player.size[1] * 0.5])
+            } else {
+                body.hand(player.pose.angles[1], 16., 4.)
+            };
+            let mut rand = Rand::seeded(player.clothing_punches.count() as u32);
+            let off = stand.sized([rand.float(-3., 3.), rand.float(-3., 3.)]);
+            let emit = Emit { target: add(target, off), ..from(0x700, add(add(at, off), off)) };
+            vec![(8, Arc::new(claws()), emit)]
         }
         FRUIT_BRIGADE => {
             vec![(8, paced(0x676, Pace::Every(0.2), cannon_flash), from(0x676, cart(player, &stand, true)))]
@@ -174,6 +230,61 @@ pub(super) fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32,
         }
         _ => Vec::new(),
     }
+}
+
+/// `CarrotLanceRenderObject::ProjectileParticleCallback`.
+fn carrot(p: &mut ParticleSettings, shot: Shot, rand: &mut Rand) {
+    let off = [rand.float(-8., 8.), rand.float(-8., 8.)];
+    p.world_pos = add(p.world_pos, off);
+    fly(p, add(shot.target, off), 0.25);
+    (p.rotate_with_velocity, p.blending_mode) = (true, PREMULTIPLIED);
+    shows(p, 0., 0.1, 1.);
+    curve(p, Field::Scale, &[(0., 1.), (1., 1.5)]);
+    picture(p, P10, &[[24, 20]]);
+}
+fn carrot_flash(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
+    (p.life_time, p.blending_mode) = (0.5, PREMULTIPLIED);
+    large(p, L9, [14, 13]);
+    curve(p, Field::Alpha, &[(0., 1.), (1., 0.)]);
+    curve(p, Field::Scale, &[(0., 0.75 * shot.scale), (0.75, 1.5 * shot.scale), (1., 1.5 * shot.scale)]);
+}
+/// `ConfettiPopperRenderObject::PunchParticleCallback`.
+fn shell_flies(p: &mut ParticleSettings, shot: Shot, rand: &mut Rand) {
+    let left = shot.target[0] < p.world_pos[0];
+    fly(p, add(shot.target, [0., rand.float(-20., 20.)]), 0.3);
+    (p.rotate_with_velocity, p.flip_x) = (true, left);
+    (p.initial_scale, p.final_scale, p.interpolate_scale) = ([0.25; 2], [0.75; 2], true);
+    curve(p, Field::Alpha, &[(0., 1.), (0.75, 1.), (1., 0.)]);
+    picture(p, P11, &[[rand.int(6, 9), 14]]);
+}
+fn paper(p: &mut ParticleSettings, _: Shot, rand: &mut Rand) {
+    super::item_hits::shard(p, rand, 0.5, 1.);
+    picture(p, P11, &[[rand.int(6, 9), 17]]);
+}
+/// `GoldenCrabClawSponsored::PunchParticleCallback`: claws in six colours, each with its trail.
+fn claws() -> Recipe {
+    let trail = tuned(0x701, claw_trail, |vars, _| {
+        (vars.life_time, vars.emission_interval, vars.inf_particles) = (0.6, 0.035, true);
+        (vars.particles_per_emission, vars.particles_to_emit) = (1, 10);
+        vars.check_particle_num_to_emit = true;
+    });
+    let claw = tuned(0x700, claw, |vars, rand| {
+        (vars.emission_interval, vars.inf_particles) = (0.2, true);
+        (vars.particles_per_emission, vars.particles_to_emit) = (1, 4);
+        vars.check_particle_num_to_emit = true;
+        vars.variant_id = rand.int(0, 6);
+    });
+    Recipe { secondary: Some(Arc::new(trail)), ..claw }
+}
+fn claw(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
+    fly(p, shot.target, 0.6);
+    curve(p, Field::Alpha, &[(0.55, 1.), (1., 0.)]);
+    picture(p, P11, &[[shot.variant, 14]]);
+}
+fn claw_trail(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
+    (p.life_time, p.initial_angle) = (0.3, bearing(p.world_pos, shot.target));
+    curve(p, Field::Alpha, &[(0., 1.), (1., 0.)]);
+    picture(p, P11, &[[shot.variant, 15]]);
 }
 
 fn candy(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {

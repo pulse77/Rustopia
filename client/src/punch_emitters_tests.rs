@@ -308,3 +308,31 @@ fn a_seated_staff_casts_from_the_chair() {
     assert_eq!((seated.middle, seated.bottom), (x, y));
     assert!(sits(159, 0) && sits(116, 0x1f56) && !sits(116, 0) && !sits(0, 0));
 }
+
+#[test]
+fn the_bat_the_sucker_and_the_owl_fire_from_where_they_are() {
+    // Balls leave the bat every 0.04 s for a fifth of a second.
+    let mut p = punching(173, false, &[(HAND, 10250)]);
+    start(&mut p);
+    crate::clothing::aimed::update(&mut p, true, 0.01, |_| None);
+    let bat = p.clothing_punches.aimed.bat().expect("a bat");
+    frame(&mut p, 0.02);
+    let sent = std::mem::take(&mut p.v2.once);
+    assert_eq!(kinds(&sent), [0x21f, 0x211, 0x212]);
+    assert!(close(sent[0].at, [bat[0] + 6., bat[1]]) && close(sent[2].at, bat));
+
+    // The sucker pulls from no further than four tiles.
+    let mut p = punching(177, false, &[(HAND, 10292)]);
+    start(&mut p);
+    p.pose.interaction.as_mut().unwrap().target = [1300., 486.];
+    frame(&mut p, 0.02);
+    let sent = std::mem::take(&mut p.v2.once);
+    assert_eq!(kinds(&sent), [0x220, 0x221]);
+    assert!(close(sent[0].target, [1000., 486.]) && close(sent[0].at, [1128., 486.]), "{:?}", sent[0]);
+
+    let mut p = punching(223, false, &[(FACE, 11142)]);
+    p.pet.pos = [960., 440.];
+    let sent = start(&mut p);
+    let ray = sent.iter().find(|e| e.kind == 0x36b).expect("a ray");
+    assert!((ray.at[0] - 960.).abs() == 15. && (ray.at[1] - 442.).abs() <= 4.);
+}

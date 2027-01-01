@@ -212,6 +212,8 @@ enum When {
     Bright,
     /// Only while the item itself has transformed the avatar: its flag.
     Form(u32),
+    /// Only while the item flies beside its wearer, who is no ghost.
+    OwnPet,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -413,6 +415,7 @@ const TABLE: &[Hit] = &[
     hit(&[11594], &[v2(0x44b)], &[], HITS),
     hit(&[11704], &[v2(0x486)], &[v2(0x488), v2(0x487)], HITS),
     hit(&[ALPHA_WOLF_ROYAL], &[v2(0x486).variant(1)], &[v2(0x488).variant(1), v2(0x487).variant(1)], HITS),
+    hit(&[12640], &[v2(0x58f)], &[v2(0x58f)], HITS).when(When::OwnPet),
     hit(&[11720], &[v2(0x476)], &[], HITS),
     // Spring; the other seasons follow five apart.
     hit(&[11818], &[v2(SPRING_HIT)], &[v2(SPRING_HIT + 1)], HITS).when(When::Plain),
@@ -504,6 +507,7 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
         When::Plain => may & FORMS == 0,
         When::Bright => player.state[1] & 1 << 19 == 0,
         When::Form(flag) => may & flag != 0,
+        When::OwnPet => player.pet.item == item && player.state[0] & 1 << 16 == 0,
     };
     // An untransformed avatar does not use the class; the others answer without showing much.
     if !answers && matches!(hit.when, When::Form(_)) {

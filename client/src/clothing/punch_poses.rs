@@ -70,6 +70,7 @@ const RAISE: Arm = Turn(-250., 1200.);
 #[rustfmt::skip]
 const POSES: &[Pose] = &[
     // Swung.
+    pose_of(&[12020], DROP, Aim(Base::At(-7., -22.))),
     pose_of(&[11710, 11786, 11872, 12018, 12230, 12344, 12346, 12880, 12992, 14050, 16308], LOWER, SWING),
     pose_of(&[11542, 11630, 11716, 12176, 12860, 13484], DROP, SWING),
     pose_of(&[12886, 12990, 13366, 13396, 13398, 14046, 14220, 14222], Keep, SWING),
@@ -83,6 +84,11 @@ const POSES: &[Pose] = &[
     blank(&[12872, 12874], WHEEL, Keep),
     // Raised or lowered.
     pose_of(&[12022], DROP, RAISE),
+    // Street Dog, 5.63 1400d49d0.
+    pose_of(&[12866], Keep, RAISE),
+    // Dal's Phasers and Street Rabbit, 5.63 1400d6a20.
+    blank(&[12014], Set(-90.), Set(-90.)),
+    pose_of(&[12868], Aim(Base::Hand), Aim(Base::Hand)),
     blank(&[12242, 12356], DROP, RAISE),
     pose_of(&[13710], LOWER, RAISE),
     // The first arm turns by 250 a frame and no faster than 1200 a second.

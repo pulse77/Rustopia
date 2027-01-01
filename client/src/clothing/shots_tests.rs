@@ -98,3 +98,13 @@ fn pets_shoot_only_when_they_are_there() {
     (p.pet.item, p.pet.pos) = (GROWBY, [900., 400.]);
     assert_eq!(lasting(&p, GROWBY, TARGET)[0].1.at, [900., 392.]);
 }
+
+#[test]
+fn the_ray_of_the_drill_ends_in_sparks_in_the_air() {
+    let mut p = wearing(5, LASER_DRILL);
+    assert!(point(&p, 237).is_none());
+    p.pose.interact([1064., 486.], false);
+    let spark = point(&p, 237).expect("a spark");
+    assert_eq!((spark.kind, spark.at), (0x4de, [1064., 486.]));
+    assert!(point(&p, 248).is_none());
+}

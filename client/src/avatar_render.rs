@@ -1418,6 +1418,8 @@ fn held_item<'a>(
         0x12aa | 0x22f2 => frame = u32::from(punching),
         0x237a if !punching => frame = 0,
         0x24b4 | 0x285e | crate::clothing::launchers::SOUL if punching => frame = 1,
+        // The fist is off the Multi-Mitt.
+        crate::clothing::mitt::MITT if punching => frame += 1,
         _ => {}
     }
     layer.cell = [item.texture_x as u32 + frame, item.texture_y as u32];

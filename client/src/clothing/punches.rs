@@ -74,6 +74,7 @@ pub struct State {
     /// The anchor and the scythe that leave the hand.
     pub aimed: clothing::aimed::State,
     pub kraken: clothing::kraken::State,
+    pub staff: clothing::doom_staff::State,
     /// What the items of `clothing::timed` remember.
     pub timed: clothing::timed::State,
     /// What the items of `clothing::own_pictures` remember.

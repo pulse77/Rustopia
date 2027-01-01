@@ -79,7 +79,7 @@ fn hands_and_hearts_give_off_their_own() {
     let mut p = wearing(SHIRT, PLASMA_HEART);
     p.velocity[0] = 50.;
     p.pose.interact([1064., 485.], false);
-    assert_eq!(kinds(&run(&mut p, 1).0), [0x2ea, 0x2e8]);
+    assert_eq!(kinds(&run(&mut p, 1).0), [0x2ea, 0x2e9, 0x2e8]);
 }
 
 #[test]

@@ -263,7 +263,9 @@ pub fn burn(kind: u8, player: &Player, target: [f32; 2], elapsed: f32, rand: &mu
             // Where the floating staff ends up: 55 px ahead, 70 while its owner walks, with the
             // crystal 16 px behind and 34 px above. The original's staff eases there.
             let ahead = if player.velocity[0] == 0. { 55. - 16. } else { 70. - 16. + 10. };
-            let from = [middle + ahead * dir, bottom - 39.];
+            let crystal = player.clothing_punches.staff.crystal(player.facing_left);
+            let forward = if player.velocity[0] == 0. { 0. } else { 10. * dir };
+            let from = crystal.map_or([middle + ahead * dir, bottom - 39.], |[x, y]| [x + forward, y]);
             let aim = near(rand, target, 12.);
             let (angle, reach) = (bearing(from, aim), length(from, aim));
             vec![shot(PURPLE_BEAM, from, angle, reach, id), shot(PURPLE_BALL, from, angle, 1., id)]

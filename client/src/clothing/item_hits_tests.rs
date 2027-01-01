@@ -203,3 +203,14 @@ fn the_popsicle_cracks_ice_and_the_wand_sparks() {
     assert_eq!(kinds(&strike(&wand, false)), [0x55f, 0x560]);
     assert_eq!((kinds(&strike(&wand, true)), strike(&wand, true).alone), (vec![0x561], false));
 }
+
+#[test]
+fn the_minokawa_burns_what_it_hits_while_it_flies() {
+    let mut p = wearing(6, 12640, 246);
+    assert!(kinds(&strike(&p, false)).is_empty());
+    p.pet.item = 12640;
+    assert_eq!(kinds(&strike(&p, false)), [0x58f]);
+    assert_eq!(kinds(&strike(&p, true)), [0x58f]);
+    p.state[0] |= 1 << 16;
+    assert!(kinds(&strike(&p, false)).is_empty());
+}

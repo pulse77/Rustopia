@@ -398,6 +398,13 @@ impl Step<'_> {
             let tile = &self.world.tiles[interaction::index(self.world, tile_at(at)).ok()?];
             (tile.foreground != 0 || tile.background != 0).then_some(tile.damage.amount != 0)
         };
+        if starts && !player.invisible {
+            let kind = player.pose.interaction.as_ref().map_or(0, |a| a.weapon.kind);
+            let spark = clothing::shots::point(player, kind).filter(|e| hurt(e.target).is_none());
+            if let Some(emit) = spark {
+                player.v2.emit(emit);
+            }
+        }
         clothing::aimed::update(player, starts, self.dt, hurt);
         clothing::kraken::update(player, starts, self.dt, |at| hurt(at).is_some());
         clothing::axe::update(player, starts, self.dt, hurt);
