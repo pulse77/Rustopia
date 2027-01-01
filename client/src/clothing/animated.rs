@@ -807,7 +807,7 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
                 }
             }
         }
-        (PETALS | PETALS_2, "RenderAura") if !m.ghost && !m.hidden && !fig.shadow => {
+        (PETALS | PETALS_2, "RenderAura") if !m.ghost && !m.hidden => {
             let light = match state.petals.bloom {
                 Bloom::Punch => 1.,
                 _ => 1. - (state.petals.glow / 1000. - 1.).abs(),

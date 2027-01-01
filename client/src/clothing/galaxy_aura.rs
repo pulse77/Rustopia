@@ -208,8 +208,11 @@ pub fn behind(fig: Figure, out: &mut Vec<Sprite<'static>>) {
     }
 }
 
-/// `RenderInFront`.
-pub fn in_front(fig: Figure, out: &mut Vec<Sprite<'static>>) {
+/// `RenderInFront`. The shadow pass draws it once more, at the same place and in full colour.
+pub fn in_front(mut fig: Figure, out: &mut Vec<Sprite<'static>>) {
+    if fig.shadow {
+        fig = Figure { center: fig.center + 4., bottom: fig.bottom - 4., tint: [255; 4], ..fig };
+    }
     FRONT.iter().for_each(|group| group.draw(fig, out));
     stars(false, fig, out);
 }

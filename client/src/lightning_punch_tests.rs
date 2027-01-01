@@ -105,7 +105,7 @@ fn a_beam_reaches_its_target() {
 
 #[test]
 fn weapons_recolour_red_lightning() {
-    for (item, beam, ball) in [(0, [7, 7], [11, 7]), (5276, [7, 14], [8, 14]), (8944, [7, 14], [11, 7])] {
+    for (item, beam, ball) in [(0, [10, 7], [11, 7]), (5276, [7, 14], [8, 14]), (8944, [7, 14], [11, 7])] {
         for (kind, cell) in [(RED_BEAM, beam), (RED_BALL, ball)] {
             let mut p = particle(kind, 1.);
             tick(&mut p, item);

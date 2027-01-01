@@ -250,3 +250,17 @@ fn trumpet_and_bongo_notes_are_silent_and_come_in_two_colours() {
         assert!(p.music.is_empty() && p.sounds.is_empty());
     }
 }
+
+/// `WorldCamera::RenderWithCameraAnim` takes the column before the row (5.43 `Particle::Render`).
+#[test]
+fn pictures_are_taken_by_column_and_row() {
+    let (_, db, _) = crate::avatar::tests::scene();
+    for (kind, cell) in
+        [(2, [10, 0]), (0x57, [13, 2]), (0x59, [13, 2]), (0x6d, [1, 6]), (0x6e, [0, 6]), (0x7a, [9, 6]), (0x86, [5, 7]), (0x8b, [10, 7])]
+    {
+        let mut p = Particles::default();
+        assert!(p.add(kind, AT, Add { value: 0.5, ..Add::default() }));
+        let one = p.iter().find(|one| one.kind == kind).unwrap();
+        assert_eq!(p.look(one, &db).map(|look| look.cell), Some(cell), "{kind:#x}");
+    }
+}

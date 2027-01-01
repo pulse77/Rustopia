@@ -68,7 +68,7 @@ impl<'a> From<Sprite<'a>> for Layer<'a> {
     }
 }
 impl<'a> Layer<'a> {
-    fn base(
+    pub(crate) fn base(
         asset: &'a str,
         size: [u32; 2],
         anchor: [f32; 2],
@@ -1271,6 +1271,9 @@ pub(crate) fn figure_layers<'a>(
         let flagged = crate::clothing::look_changes::flag_looks(player, db, figure, fx, angles, face_skin);
         result.extend(flagged.into_iter().map(Layer::from));
         result.extend(effects::spirit(player, db, figure).map(Layer::from));
+    }
+    if shadow {
+        crate::clothing::shadow::settle(&mut result, color(other)[3]);
     }
     result
 }

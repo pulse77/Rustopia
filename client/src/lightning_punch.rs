@@ -186,7 +186,7 @@ fn part(p: &Particle) -> Option<Part> {
     }
     if beam(p.kind) {
         let (sheet, cell, thick) = match p.kind {
-            RED_BEAM => (ONE, [7, if recoloured { 14 } else { 7 }], 1.),
+            RED_BEAM => (ONE, if recoloured { [7, 14] } else { [10, 7] }, 1.),
             BLUE_BEAM => (TWO, [if p.frame & SECOND != 0 { 3 } else { 2 }, 4], 0.5),
             SPIRIT_BEAM => (TWO, [0, 4], 1.),
             _ => (TWO, [2, 14], 1.),

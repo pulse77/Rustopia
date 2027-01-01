@@ -58,6 +58,7 @@ pub mod stances;
 /// Riding the water on a board.
 pub mod surfing;
 /// Items whose pictures depend on what their wearer did before.
+pub mod shadow;
 pub mod timed;
 pub mod animated;
 /// Effects of held weapons with a class of their own.

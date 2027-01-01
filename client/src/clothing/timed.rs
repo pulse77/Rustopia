@@ -735,7 +735,7 @@ impl Pen<'_> {
 }
 
 /// The clock keeps its size and its colours whatever becomes of its wearer.
-fn clock_stays(player: &Player) -> bool {
+pub fn clock_stays(player: &Player) -> bool {
     let sizes = crate::clothing::area_items::scale(player);
     player.looks()[5] == STEAMPUNK_CLOCK && (player.dead || player.styles.scale() != 1. || sizes != [1.; 2])
 }

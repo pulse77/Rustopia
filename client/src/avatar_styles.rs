@@ -821,7 +821,8 @@ pub fn plasma_shirt(player: &Player, state: &State, fig: Figure) -> Option<Vec<S
     }
     let left = furniture::facing_left(player);
     let mut out = vec![Sprite { flipped: left, ..sprite(HEART, [5, 1], 32, [fig.center, fig.bottom], 2, fig.tint) }];
-    if !fig.shadow && !ghost(player) {
+    // The star keeps its colour in the shadow as well.
+    if !ghost(player) {
         let x = fig.center + if left { -1. } else { 1. };
         let cell = [state.plasma.style as u32 * 2, 10];
         let tint = faded(state.plasma.star / 1000.);

@@ -419,10 +419,12 @@ pub fn pulse(item: &ItemInfo, slot: usize, tint: [u8; 4], ms: u64) -> Option<Pul
     const CROSSBOW: u32 = 10052;
     // Magic Stones pulse at a place of their own, which was not recovered.
     const MAGIC_STONES: u32 = 9356;
+    // Its class draws the charm without one.
+    const DRAGON_CHARM: u32 = 10246;
     let pulses = matches!(item.visual_effect, 19 | 45) || item.id == SCEPTER;
     if !pulses
         || !matches!(slot, 1 | 4 | 5 | 8)
-        || item.id == MAGIC_STONES
+        || matches!(item.id, MAGIC_STONES | DRAGON_CHARM)
         || clothing::effects::look(item, ms, false).is_some()
     {
         return None;

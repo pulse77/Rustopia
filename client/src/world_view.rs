@@ -2915,7 +2915,7 @@ impl WorldRenderer {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if !crate::avatar_details::seen_by(player, players.local())
                 || player.extra.disguise != 0
-                || crate::body_effects::vanished(player)
+                || crate::body_effects::vanished(player) && !crate::clothing::timed::clock_stays(player)
             {
                 continue;
             }
