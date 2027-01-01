@@ -115,7 +115,20 @@ fn seat(player: &Player) -> (f32, f32) {
     (down, low)
 }
 pub fn lift(player: &Player) -> f32 {
-    seat(player).0
+    seat(player).0 + aloft(player)
+}
+/// What flies or glides is three pixels up (5.43 `GetClotingAvatarOffset` 140a2ac40), and two
+/// classes of horses have a height of their own (`GetAvatarOffset`).
+fn aloft(player: &Player) -> f32 {
+    match player.looks()[SHOES] {
+        _ if ghost(player) => 0.,
+        // `hover` and the `lift` of their classes have all of it.
+        1496 | 3230 | 6298 | 7762 | 9134 | 9648 | 10404 | 10668 | 10688 | 10878 | 10890 | 11140 | 11904 => 0.,
+        1740 | 6966 => -4.,
+        7100 => -7.,
+        id if matches!(id, 2216 | 6996) || is_comet(id) || is_bird(id) || is_board(id) => -3.,
+        _ => 0.,
+    }
 }
 
 /// One half of the shoes: what is added to the cell's column and how far it is from its place,

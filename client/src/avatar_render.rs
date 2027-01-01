@@ -609,6 +609,9 @@ pub(crate) fn figure_layers<'a>(
     // 5.63 calls RenderAura once, before the whole body (`140402433`), then RenderBehind.
     own(&mut result, "RenderAura");
     own(&mut result, "RenderBehind");
+    if whole && !classed(8) && !hidden(part::BODY) {
+        result.extend(effects::mech(player, db, figure).map(Layer::from));
+    }
     match effects::back(player, db, figure, fx).filter(|_| whole && !wardrobe.replaces(6) && !classed(6) && !hidden(part::BODY)) {
         Some(wings) => result.extend(wings.into_iter().map(Layer::from)),
         None => put(&mut result, 6, wearable(6)),
@@ -855,7 +858,7 @@ pub(crate) fn figure_layers<'a>(
     {
         result.extend(parts.into_iter().map(|part| match part {
             mounts::Part::Picture(sprite) => Layer::from(sprite),
-            mounts::Part::Rein { from, to, colour } => Layer { tint: WHITE, ..line(from, to, colour) },
+            mounts::Part::Rein { from, to, colour } => line(from, to, colour),
         }));
     } else if let Some(mut shoe) = wearable(3) {
         // 5.43 RenderFoot AR:15344: the team shoes 1812..=1820 take the team's own pair.
@@ -1129,6 +1132,7 @@ pub(crate) fn figure_layers<'a>(
         result.extend(crate::avatar_styles::hats(player, &player.styles, db, figure).into_iter().map(Layer::from));
         let flagged = crate::clothing::look_changes::flag_looks(player, db, figure, fx, angles, face_skin);
         result.extend(flagged.into_iter().map(Layer::from));
+        result.extend(effects::spirit(player, db, figure).map(Layer::from));
     }
     result
 }
@@ -1141,25 +1145,7 @@ fn styled(result: &mut Vec<Layer<'_>>, list: &str, player: &Player, fig: effects
         "RenderBehind" => {
             let (light, ropes) = styles::balloon_behind(player, state, fig);
             result.extend(light.map(Layer::from));
-            result.extend(ropes.into_iter().map(|rope| Layer {
-                custom: Some(crate::item_renderer::Layer {
-                    file: "",
-                    size: [0.; 2],
-                    cell: [0; 2],
-                    at: rope.from,
-                    anchor: [0.; 2],
-                    pivot: [0.; 2],
-                    scale: [1.; 2],
-                    angle: 0.,
-                    left: false,
-                    upside: false,
-                    tint: styles::ROPE_COLOUR,
-                    additive: false,
-                    line: Some(rope.to),
-                    fixed: false,
-                }),
-                ..Layer::base("", [0; 2], [0.; 2], 0, WHITE)
-            }));
+            result.extend(ropes.into_iter().map(|rope| line(rope.from, rope.to, styles::ROPE_COLOUR)));
             result.extend(styles::plasma_behind(player, state, fig).into_iter().map(Layer::from));
         }
         "RenderShoes" => {

@@ -121,3 +121,13 @@ fn steeds_pull_chariots() {
     assert_eq!(steeds(&rider(5022), [0.; 2], 0).len(), 1);
     assert!(steeds(&rider(592), [0.; 2], 0).is_empty());
 }
+
+#[test]
+fn what_flies_is_lifted() {
+    let up = |id| lift(&rider(id));
+    assert_eq!([2048, 4960, 4990, 7518, 1740, 7100, 766].map(up), [-3., -3., -3., -3., -4., -7.5, 1.]);
+    // The lamp has its own five as well.
+    assert_eq!(up(8288), -8.);
+    // These are lifted by `hover` or their class.
+    assert_eq!([1496, 9134, 10404].map(up), [0.; 3]);
+}

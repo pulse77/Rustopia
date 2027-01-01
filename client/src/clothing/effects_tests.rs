@@ -394,3 +394,22 @@ fn a_jet_points_down_and_keeps_the_speed_of_its_wearer() {
     let p = trails.list[0];
     assert!(p.vel[0].abs() < 1e-3 && (p.vel[1] - 150.).abs() < 1e-3, "{:?}", p.vel);
 }
+
+#[test]
+fn spirits_glow_over_the_wearer() {
+    let db = items();
+    let p = wearing(BACK, 6004);
+    let head = spirit(&p, &db, FIG).unwrap();
+    assert!(head.additive);
+    assert_eq!((head.anchor, head.cell), ([FIG.center, FIG.bottom - 31.], [2, 5]));
+    assert_eq!(spirit(&p, &db, Figure { shadow: true, ..FIG }), None);
+    assert_eq!(spirit(&wearing(BACK, 6006), &db, FIG), None);
+}
+#[test]
+fn the_mining_mech_has_its_robot() {
+    let mut db = items();
+    flags(&mut db, 9376, 0x21, &[[1, 0]], &[[2, 1]]);
+    let p = wearing(CHEST, 9376);
+    assert_eq!(mech(&p, &db, FIG).unwrap().cell, [1, 0]);
+    assert!(mech(&wearing(CHEST, 9378), &db, FIG).is_none());
+}

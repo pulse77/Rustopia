@@ -35,8 +35,8 @@ const RAYMAN_FIST: u16 = 5480;
 const RAYMAN_HAIR: u16 = 5482;
 const RAYMAN_SHEET: &str = "game/transmografication.rttex";
 /// Sheets no item names. The particle sheets are loaded by `particles.rs`.
-pub const ASSETS: [&str; 4] =
-    ["game/ld_wn.rttex", "game/ld_wn2.rttex", "game/sp_lefor.rttex", RAYMAN_SHEET];
+pub const ASSETS: [&str; 5] =
+    ["game/ld_wn.rttex", "game/ld_wn2.rttex", "game/sp_lefor.rttex", RAYMAN_SHEET, "game/mi_minbot.rttex"];
 
 /// The sheet item `id` draws besides its own, when this module uses it.
 pub fn item_sheets(db: &ItemDatabase, id: u16) -> Vec<String> {
@@ -748,6 +748,49 @@ pub fn front<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure) -> Vec<Spri
         flipped: player.facing_left,
         ..Sprite::new(sheet, cell, [fig.center, fig.bottom], 2, fig.tint)
     }]
+}
+
+/// The glowing head of an animal over somebody who wears its spirit, last of all (5.43 `Render`
+/// 140a74f9f). The picture is the back item's own.
+pub fn spirit<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure) -> Option<Sprite<'a>> {
+    let id = player.looks()[BACK];
+    let m = Motion::of(player);
+    if !matches!(id, 3134 | 6004 | 7304 | 7910) || fig.shadow || m.ghost || player.invisible {
+        return None;
+    }
+    let (item, sheet) = worn_item(db, id)?;
+    let up = if id == 6004 { 31. } else { 34. };
+    // It gets longer the faster the wearer falls or rises.
+    let long = (m.velocity[1] / 2000.).abs().min(0.5);
+    let shade = |mid: f32, by: f32, period| (mid + by * pulse(fig.ms, period)) as u8;
+    Some(Sprite {
+        flipped: player.facing_left,
+        additive: true,
+        scale: [pulse(fig.ms, 3000) * 0.05 + 1.3 - long, pulse(fig.ms, 2500) * 0.05 + 1.3 + long],
+        ..Sprite::new(
+            sheet,
+            cell(item),
+            [fig.center, fig.bottom - up],
+            1,
+            [255, shade(235., 20., 7000), shade(235., 20., 5000), shade(140., 30., 4000)],
+        )
+    })
+}
+/// The robot behind the Mining Mech's pilot (`MiningMechRenderObject::RenderBehind` 1407fc1a0).
+pub fn mech(player: &Player, db: &ItemDatabase, fig: Figure) -> Option<Sprite<'static>> {
+    let m = Motion::of(player);
+    if player.looks()[CHEST] != 9376 || m.ghost || player.extra.seat.sitting {
+        return None;
+    }
+    let item = db.records.get(9376)?;
+    let frames = if m.punching { &item.off_frames } else { &item.on_frames };
+    let cell = frame(frames, fig.ms, frame_ms(item), render_flags(item) & SWINGS != 0)?;
+    let ahead = if player.facing_left { -2. } else { 2. };
+    Some(Sprite {
+        size: [64; 2],
+        flipped: player.facing_left,
+        ..Sprite::new(ASSETS[4], cell, [fig.center + ahead, fig.bottom], 2, fig.tint)
+    })
 }
 
 /// The whole figure of somebody who wears all five Rayman items, instead of the ordinary avatar.

@@ -632,6 +632,7 @@ static ROWS: &[Row] = &[
     row(HAND, &[12176], 0x4e3, WalkingCalm(0.), [-32., 0.]),
     // ---- Back ----
     row(TENTH, &[13680], 0x69b, Always, [0., 0.]).stream(1, 0.4).own(look::eldritch_flame),
+    row(BACK, &[9428], 0x14e, Always, [0., -2.]),
     row(BACK, &[10754], 0x2d5, DoubleJump, [0., 24.]),
     row(BACK, &[12306], 0x51b, Stamp, [0., 0.]),
     row(BACK, &[12638], 0x58a, Stamp, [0., -12.]),
