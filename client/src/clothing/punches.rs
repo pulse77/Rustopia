@@ -73,6 +73,8 @@ pub struct State {
     pub swing: crate::clothing::punch_poses::Swing,
     /// The anchor and the scythe that leave the hand.
     pub aimed: clothing::aimed::State,
+    /// What the items of `clothing::timed` remember.
+    pub timed: clothing::timed::State,
     /// The leap of a Mystic Wolf.
     pub wolf: clothing::mask_punches::Wolf,
 }

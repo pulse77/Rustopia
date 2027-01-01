@@ -186,6 +186,8 @@ fn every_class_that_draws_around_the_wearer_is_covered() {
                 p.grounded = true;
                 p.pose.interact([200., 100.], false);
             }
+            // What rises or fades in needs a moment.
+            (0..20).for_each(|_| crate::clothing::timed::update(&mut p, 1. / 60.));
             (0..8000).step_by(250).any(|ms| {
                 let (fig, fx) = (at(ms), Effects::default());
                 !layers(list, &p, fig, &fx).is_empty()

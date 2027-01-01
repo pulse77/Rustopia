@@ -20,6 +20,8 @@ which the class drawings and particle rows did not read. This hid 11134's partic
 - `classes.rs`: pictures and curves from the recording.
 - `orbits.rs`: things that circle (9712, 10496, 10886, 11714, 11724, 13632), as formulas.
 - `emitters.rs`: particles. Kinds in `UNDER` lie behind the wearer. Callbacks are 5.43 only.
+- `timed.rs`: items whose look depends on what their wearer did before (shawls, wings, crowns,
+  the Steampunk Clock, the Helping Hand), with one state per player.
 - `pet_sprites.rs`: the Legendary Owl (11142).
 - `aimed.rs`: punches that follow the target (10626, 11312, 11718, 11762, 12172, 13188, 13552, 13554,
   13828). The class code was run with a target above, level and below, on both sides, and
@@ -32,11 +34,11 @@ which the class drawings and particle rows did not read. This hid 11134's partic
 ## Known gaps
 
 - The phases between throwing, sticking and returning of 13552, 13554 and 13828 are 5.43 only.
-- Frames that advance once per update in the recording, so their speed is not known: 10148, 10754,
-  10804, 11238, 11322, 11378, 11672, 12188, 12418, 13068, 13966. 12224 and 10726 had the same fault
-  and use the rates in the 5.43 code.
-- 10714 uses its standing look for every pose. 11906 and 11908 show only the settled frame.
-  12404's moon appears without its fade.
+- The recording cannot show how fast frames change that advance once per update: 10148, 10714,
+  10754, 10804, 11238, 11322, 11378, 11672, 11792, 11906, 11908, 12188, 12404, 12418, 13068, 13966
+  (and 12224, 10726). The pictures are from the recording; the times and the order of the states
+  are 5.43 only. Whether 5.63 kept them is open.
+- The four glow rings that 5.43 draws for 10714 are not in the 5.63 recording and are not drawn.
 - 14146 and 14148 have a trail emitter that 5.43 never switches on; it is not drawn.
 - The owl's trails start with the wearer's speed, not the delayed one the pet follows.
 - 15612 and 16384 show a see-through copy of the player (`PlayerSpriteRender`, `RenderClone`).
