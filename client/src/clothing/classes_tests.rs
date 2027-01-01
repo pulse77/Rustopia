@@ -16,7 +16,9 @@ fn at(ms: u64) -> Figure {
 fn the_table_is_sorted_and_points_at_real_entries() {
     assert!(TABLE.windows(2).all(|pair| pair[0].0 <= pair[1].0));
     for row in TABLE {
-        assert!(row.1 <= IN_FRONT && row.2 != 0 && row.2 < 32 && !row.3.is_empty(), "{}", row.0);
+        assert!(row.1 <= IN_FRONT && row.2 != 0 && row.2 < 1024, "{}", row.0);
+        // Nothing at all only in one of the poses added later, where `PUNCH` draws something.
+        assert!(!row.3.is_empty() || row.2 & 31 == 0, "{}", row.0);
         for piece in row.3 {
             assert!((piece.sheet as usize) < SHEETS.len() && !piece.cells.is_empty(), "{}", row.0);
             assert!(piece.moves.iter().all(|m| m.0 < 6 && (m.1 as usize) < CURVES.len()), "{}", row.0);
@@ -204,4 +206,67 @@ fn every_class_that_draws_around_the_wearer_is_covered() {
         missing.extend(ids.iter().filter(|&&id| !draws(id, list) && !known(id)).map(|id| (*id, list)));
     }
     assert!(missing.is_empty(), "no drawing and no reason: {missing:?}");
+}
+
+fn punching(player: &mut Player) {
+    player.pose.interaction = Some(crate::avatar_animation::HandAction {
+        build: false,
+        target: [150., 200.],
+        elapsed: 0.,
+        retracting: false,
+        scale: [1.; 2],
+        emit_clock: 0.,
+        begun: true,
+        announced: true,
+        weapon: Default::default(),
+    });
+}
+
+#[test]
+fn wings_keep_beating_while_their_wearer_punches_in_the_air() {
+    let fx = Effects::default();
+    let mut p = wearing(6, 11350);
+    let back = |p: &Player| layers("RenderBackpack", p, FIG, &fx)[0].cell;
+    let rest = back(&p);
+    p.grounded = false;
+    let air = back(&p);
+    punching(&mut p);
+    assert_eq!(back(&p), air);
+    p.grounded = true;
+    assert_eq!(back(&p), rest);
+    // The Garuda wings have a punch of their own, also in the air.
+    let mut p = wearing(6, 12354);
+    punching(&mut p);
+    let punch = layers("RenderBackpack", &p, FIG, &fx)[0].cell;
+    p.velocity[0] = 50.;
+    assert_eq!(layers("RenderBackpack", &p, FIG, &fx)[0].cell, punch);
+}
+
+#[test]
+fn a_leaf_propeller_stands_still_going_up_and_spins_faster_while_it_glides() {
+    let mut p = wearing(0, 13610);
+    p.grounded = false;
+    p.velocity[1] = -100.;
+    let hat = |p: &Player, ms| layers("RenderHat", p, at(ms), &Effects::default())[0].cell;
+    assert_eq!([hat(&p, 0), hat(&p, 100)], [[15, 6]; 2]);
+    p.velocity[1] = 100.;
+    assert_eq!([hat(&p, 0), hat(&p, 100)], [[8, 7], [9, 7]]);
+    assert_eq!(poses(Motion::of(&p), true), [GLIDE, FALL, 0]);
+}
+
+#[test]
+fn a_whole_lion_has_legs() {
+    let mut p = wearing(6, 13838);
+    let fx = Effects::default();
+    let cape = |p: &Player, ms| layers("RenderBackpack", p, at(ms), &fx)[1].cell;
+    assert_eq!(cape(&p, 0), [0, 1]);
+    for (slot, id) in [(7, 13870), (1, 13868), (2, 13866), (3, 13864)] {
+        p.clothing[slot] = id;
+    }
+    assert_eq!(cape(&p, 0), [12, 1]);
+    p.velocity[0] = 100.;
+    assert_eq!([cape(&p, 0), cape(&p, 300)], [[0, 4], [3, 4]]);
+    p.grounded = false;
+    p.velocity[1] = 90.;
+    assert_eq!(cape(&p, 0), [5, 4]);
 }
