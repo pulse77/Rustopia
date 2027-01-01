@@ -306,6 +306,7 @@ fn hover(player: &Player, ms: u64) -> f32 {
         + crate::clothing::transformations::lift(player, ms)
         + mounts::lift(player)
         + mounts::carriage_lift(player)
+        + mounts::claw_lift(player)
 }
 /// The height of `m_offset`, which hands and shoulders add, without the swaying.
 pub(crate) fn body_lift(player: &Player) -> f32 {
@@ -517,6 +518,10 @@ pub(crate) fn figure_layers<'a>(
             (7, 12108) => layer.cell = [if player.body.may_2019 & 1 << 22 != 0 { 28 } else { 29 }, 19],
             // `14040e59c`: a broken Heart Necklace.
             (8, 5652) if player.state[1] & 1 << 5 != 0 => layer.cell[0] += 1,
+            // `14040e68a`: the Monkey On Your Back blinks with its wearer.
+            (8, 2900) if player.pose.blink >= 1. => layer.cell[0] = u32::from(item.texture_x) + 2,
+            // `1404105c3`: 2-Face shows its other side to the right.
+            (4, 7300) if !player.facing_left => layer.cell[0] = u32::from(item.texture_x) + 1,
             _ => {}
         }
         if let Some(look) = look_of(slot) {
@@ -531,6 +536,10 @@ pub(crate) fn figure_layers<'a>(
         }
         if slot == 7 {
             layer.cell = effects::hair_cell(player, ms, fx).unwrap_or(layer.cell);
+            // `14021d29a`: the snakes of the Slithering Serpent Hair bite in a punch.
+            if id == 8814 && effects::Motion::of(player).punching {
+                layer.cell = effects::second_cell(item, ms).unwrap_or(layer.cell);
+            }
         }
         Some(layer)
     };
@@ -902,7 +911,28 @@ pub(crate) fn figure_layers<'a>(
             result.push(foot);
         }
     };
-    let push_shoes = |result: &mut Vec<Layer<'a>>| if !feet || afloat {
+    // `RaptorLegsLogics::RenderPants`, 5.63 `14012a3a0`: Raptor Legs have feet of their own, and
+    // shoes show with them only if they are something to ride.
+    let clawed = whole && player.looks()[2] == 6294 && !hidden(part::LEGS) && !afloat;
+    let trousers = |result: &mut Vec<Layer<'a>>, down: f32| {
+        let up = u32::from(clawed && player.clothing_punches.late.claws_up());
+        put(result, 2, wearable(2).filter(|_| !wardrobe.hides_pants()).map(|mut layer| {
+            layer.anchor[1] += down;
+            layer.cell[0] += up;
+            layer
+        }));
+        if clawed && let Some(legs) = wearable(2) {
+            let still = mounts::skates(player) && player.looks()[3] != 12888;
+            for (i, step) in steps.into_iter().enumerate() {
+                let y = sole - mounts::claw_lift(player) + if still { 0. } else { step };
+                let mut claw = Layer::base("game/player_feet7.rttex", [32, 32], [center, y], 2, legs.tint);
+                claw.cell = [4 + up, 4 + i as u32];
+                result.push(claw);
+            }
+        }
+        own(result, "RenderPants");
+    };
+    let push_shoes = |result: &mut Vec<Layer<'a>>| if !feet || afloat || clawed && !mounts::rides(player) {
     } else if fighter {
         let figure = effects::Figure { bottom: bottom + raised, ..figure };
         result.extend(crate::body_effects::fighter_layers(player, db, figure).into_iter().map(Layer::from));
@@ -1024,11 +1054,7 @@ pub(crate) fn figure_layers<'a>(
                 mounts::Step::BareFeet => push_bare(result),
                 mounts::Step::Trousers(..) if !legs || wardrobe.hides_pants() => {}
                 mounts::Step::Trousers(mounts::Trousers::Worn, down) => {
-                    put(result, 2, wearable(2).map(|mut layer| {
-                        layer.anchor[1] += down;
-                        layer
-                    }));
-                    own(result, "RenderPants");
+                    trousers(result, down);
                 }
                 mounts::Step::Trousers(picture, down) => {
                     let colours = [other, tints.skin];
@@ -1055,8 +1081,7 @@ pub(crate) fn figure_layers<'a>(
     } else if let Some(near) = near {
         result.push(near.into());
     } else if legs {
-        put(&mut result, 2, wearable(2).filter(|_| !wardrobe.hides_pants()));
-        own(&mut result, "RenderPants");
+        trousers(&mut result, 0.);
     }
     if mounted.is_none() && !between {
         push_shoes(&mut result);
@@ -1429,6 +1454,10 @@ fn held_item<'a>(
     }
     let look = effects::look(item, held.ms, player.effects.back_active()).unwrap_or_default();
     layer.cell = look.cell.unwrap_or(layer.cell);
+    // `14021e4fc`: the Spring-Loaded Fists reach out.
+    if id == 8960 && punching && action.is_some_and(|a| a.weapon.kind == 134) {
+        layer.cell = effects::second_cell(item, held.ms).unwrap_or(layer.cell);
+    }
     if let Some(open) = opened {
         layer.cell = open.cell;
         if let Some(at) = open.upright {

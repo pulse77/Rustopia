@@ -221,6 +221,15 @@ impl Session {
                 for file in crate::sound::tile_hit(&items.records[id as usize], tile.flags, tile.damage.amount) {
                     queue_at(&mut self.positioned_sounds, file, tile_corner(at));
                 }
+                // An open airlock sucks in `PE_AIRLOCK_SMOKE_SUCK`, 5.43 ProcessTankUpdatePacket.
+                if id == 6398 && tile.flags & 0x40 != 0 {
+                    let native = &mut self.avatars.effects.native;
+                    for _ in 0..10 {
+                        let (value, angle) = (native.rand().float(16., 48.), native.rand().float(0., 360.));
+                        let centre = at.map(|v| v as f32 * 32. + 16.);
+                        native.add(0xff, centre, crate::particles::Add { angle, value, ..Default::default() });
+                    }
+                }
             }
             if !interaction::ordinary(items.records[tile.foreground as usize].action) {
                 self.log.event(format_args!(

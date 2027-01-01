@@ -535,6 +535,10 @@ fn frame(list: &[[u32; 2]], ms: u64, rate: u64, swings: bool) -> Option<[u32; 2]
     let at = if swings { u64::from(swing(ms, (count * rate).saturating_sub(1), count as u32)) } else { ms / rate % count };
     list.get(at as usize).copied()
 }
+/// The present frame of the item's second list.
+pub fn second_cell(item: &ItemInfo, ms: u64) -> Option<[u32; 2]> {
+    frame(&item.off_frames, ms, frame_ms(item), render_flags(item) & SWINGS2 != 0)
+}
 /// `None` when the item is an ordinary picture. `back_active` is `Effects::back_active`.
 pub fn look(item: &ItemInfo, ms: u64, back_active: bool) -> Option<Look> {
     let flags = render_flags(item);

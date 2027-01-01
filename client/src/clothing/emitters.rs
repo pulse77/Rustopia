@@ -945,6 +945,8 @@ static ROWS: &[Row] = &[
     row(HAIR, &[8480], 0x100, Always, [0., 0.]).gap(20.),
     // 5.63 1402cd8a0 and its table of artifacts 1415ced80.
     row(HAIR, &[9334, 9338], 0x140, SidewaysOrAir, [-6., 0.]).target(0., 0.).ascended(),
+    // Intergalactic Warrior Hair, 5.63 1403aa74a.
+    row(HAIR, &[6008], 0x3b, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]),
     row(HAIR, &[8588], 0x102, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]).without(FIGHTERS),
     row(HAIR, &[10212], 0x20f, Moving, [0., -24.]).to(0.).without(&[(HAT, 10166)]),
     // ---- Face ----

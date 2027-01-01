@@ -135,3 +135,15 @@ fn a_dancefloor_lights_up_again_once_its_light_is_out() {
         assert_eq!(world.tiles[below].effect_timer, ms(timer), "{at}");
     }
 }
+
+#[test]
+fn a_running_bathtub_showers_whoever_stands_in_it() {
+    let (mut world, _, mut player, over) = standing();
+    let shower = Some(crate::emotes::Emote::Shower);
+    world.tiles[over].foreground = 230;
+    bathe(&world, &mut player, ms(500));
+    assert_ne!(player.pose.emote(), shower);
+    world.tiles[over].effect_timer = ms(1000);
+    bathe(&world, &mut player, ms(500));
+    assert_eq!(player.pose.emote(), shower);
+}

@@ -416,3 +416,55 @@ fn face_items_that_are_not_drawn_leave_no_question_mark() {
         assert_eq!(find(&layers(&player, &db, [0.; 2], false), &asset), None, "{id}");
     }
 }
+
+/// The cell each of these items shows now.
+fn cell_of(player: &Player, db: &ItemDatabase, id: u16) -> [u32; 2] {
+    let list = layers(player, db, [0.; 2], false);
+    let asset = format!("item{id}.rttex");
+    list[find(&list, &asset).unwrap()].cell
+}
+
+#[test]
+fn two_face_turns_the_monkey_blinks_and_snakes_and_springs_strike_in_a_punch() {
+    let (mut db, mut player) = scene();
+    for id in [7300usize, 2900, 8814, 8960] {
+        let item = &mut db.records[id];
+        (item.texture_x, item.texture_y, item.visual_effect) = (3, 4, 0);
+        // Only the last two are animated.
+        item.extension_v7 = Some((if id > 8000 { 0x21 } else { 0 }, Vec::new()));
+        (item.on_frames, item.off_frames) = (vec![[3, 4]], vec![[9, 9]]);
+    }
+    (player.clothing[4], player.clothing[8], player.clothing[7]) = (7300, 2900, 8814);
+    player.clothing[5] = 8960;
+    player.pose.blink = 0.;
+    player.facing_left = true;
+    assert_eq!(cell_of(&player, &db, 7300), [3, 4]);
+    assert_eq!(cell_of(&player, &db, 2900), [3, 4]);
+    assert_eq!(cell_of(&player, &db, 8814), [3, 4]);
+    assert_eq!(cell_of(&player, &db, 8960), [3, 4]);
+    player.facing_left = false;
+    player.pose.blink = 1.;
+    assert_eq!(cell_of(&player, &db, 7300), [4, 4]);
+    assert_eq!(cell_of(&player, &db, 2900), [5, 4]);
+    player.pose.interact([40., 0.], false);
+    player.pose.interaction.as_mut().unwrap().weapon.kind = 134;
+    assert_eq!(cell_of(&player, &db, 8814), [9, 9]);
+    assert_eq!(cell_of(&player, &db, 8960), [9, 9]);
+}
+
+#[test]
+fn raptor_legs_have_their_own_feet_and_hide_shoes_nobody_rides() {
+    let (db, mut player) = scene();
+    (player.clothing[2], player.clothing[3]) = (6294, 9);
+    let list = layers(&player, &db, [0.; 2], false);
+    let claws: Vec<_> = list.iter().filter(|l| l.asset == "game/player_feet7.rttex").collect();
+    assert_eq!(claws.iter().map(|l| l.cell).collect::<Vec<_>>(), [[4, 4], [4, 5]]);
+    let legs = list[find(&list, "item6294.rttex").unwrap()].anchor[1];
+    assert_eq!(claws[0].anchor[1], legs + 3.);
+    assert_eq!(find(&list, "item9.rttex"), None);
+    // Something to ride stays, and keeps the rider where it is.
+    player.clothing[3] = 760;
+    let list = layers(&player, &db, [0.; 2], false);
+    assert!(find(&list, "item760.rttex").is_some());
+    assert_eq!(crate::clothing::mounts::claw_lift(&player), 0.);
+}

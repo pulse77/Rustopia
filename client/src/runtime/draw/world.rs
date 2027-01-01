@@ -173,13 +173,13 @@ fn animate(renderer: &mut WorldRenderer, players: &mut Players, step: &Step) {
     let scene = world_music::Scene { dt, ms, world, db: items, players, view, forced };
     renderer.music.advance(&scene);
     renderer.music.take_changes().into_iter().for_each(world_music::play);
-    let scents = renderer.machines.advance(&input);
+    let puffs = renderer.machines.advance(&input);
     let started = renderer.emitters.advance(&input, &players.actors);
     renderer.emitters.show(&mut players.v2, started, ms);
     let wanted = renderer.tile_files.advance(&input, &players.actors);
     renderer.tile_files.show(&mut players.v2, wanted);
-    for at in scents {
-        players.effects.native.add(tile_machines::INCENSE_PARTICLE, at, Default::default());
+    for (kind, at, add) in puffs {
+        players.effects.native.add(kind, at, add);
     }
     let deaths = std::mem::take(&mut players.effects.deadly_tiles);
     for (kind, at, add) in renderer.extras.advance(dt, ms, world, players, &deaths) {

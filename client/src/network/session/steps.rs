@@ -492,6 +492,7 @@ impl Step<'_> {
         if !self.in_dungeon {
             hazards::process_center_tile(self.world, self.items, player, self.now, self.tile_sounds);
         }
+        crate::avatar_details::bathe(self.world, player, self.now);
         self.step_effects.update(self.world, self.items, player, self.now, &mut self.effects.native);
         for emit in self.step_effects.emitters.update(self.world, player) {
             self.v2.add(emit);

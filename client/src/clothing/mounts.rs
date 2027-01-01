@@ -62,6 +62,33 @@ fn is_fish(id: u16) -> bool {
     matches!(id, 4960 | 5208 | 5544 | 5558 | 5562 | 5576 | 5582 | 7118 | 7144 | 7762 | 7994 | 9056)
 }
 /// `IsAVehicle`.
+/// `IsSurfingOrSkating`, 5.63 `1403bc580`, with the classes that say so themselves (+0x280, +0x290).
+pub fn skates(player: &Player) -> bool {
+    let id = player.looks()[SHOES];
+    is_board(id)
+        || crate::avatar::swimming::floats(id)
+        || crate::avatar::swimming::floating_class(id)
+        || matches!(id, 11468 | 11532 | 12050 | 13334 | 14024)
+        || player.surfing()
+}
+/// `IsRiding`, 5.63 `1403bc4a0`, with the classes that are cars (+0x240).
+pub fn rides(player: &Player) -> bool {
+    let id = player.looks()[SHOES];
+    is_vehicle(id) || matches!(id, 11306 | 11356 | 11700 | 12890 | 13684 | 14048) || skates(player)
+}
+/// How high Raptor Legs 6294 hold their wearer; the clawed feet stay on the ground
+/// (`GetAvatarDataOffsetSpecified`, 5.63 `14010ab90`).
+pub fn claw_lift(player: &Player) -> f32 {
+    let still = player.looks()[PANTS] != 6294
+        || player.extra.seat.sitting
+        || ghost(player)
+        || player.body.may_2019 & 1 << 7 != 0
+        || crate::furniture::sleeping_on_bed(player)
+        || crate::body_effects::fighter(player)
+        || rides(player) && !skates(player)
+        || matches!(player.looks()[SHOES], 3230 | 6996 | 7432 | 7908 | 9442 | 11456 | 14260);
+    if still { 0. } else { -3. }
+}
 fn is_vehicle(id: u16) -> bool {
     is_car(id)
         || is_horse(id)

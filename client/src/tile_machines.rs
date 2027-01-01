@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: MIT
 //! Blocks that keep running while they are on screen: bubble machines, smoke machines, incense
-//! urns, laser lights and storm clouds.
+//! urns, laser lights, storm clouds, beehives, hot ovens and haunted blocks.
 //!
 //! WorldRenderer::DrawTiles collects the machines it draws while they are on, and looping timers
 //! set up by the renderer's constructor (5.63 `14045383b`) let each of them puff: bubbles
 //! (`140477fe0`) and smoke (`140478220`) every 300 ms, incense (`140478710`) every 500 ms.
 //! Laser lights (RenderSearchLight `1404741d0`) and storm clouds (DrawTile `1404611b9`) only
-//! pick another frame here. Names from 5.43.
+//! pick another frame here. Beehives (`140468424`) send a bee every other second and ovens that
+//! cook (`1404684d9`) sizzle every 0.9 s on average. One haunted block seen last lets a ghost out
+//! every 10 to 240 s (OnUpdate, 5.43). Names from 5.43.
 use crate::{
     assets::TextureData,
     avatar::Camera,
     darkness::Darkness,
     emotes::Rand,
     items::ItemDatabase,
+    particles::Add,
     render::Canvas,
     world::{Tile, TileExtra, World},
 };
@@ -31,6 +34,18 @@ const FLIPPED: u16 = 0x20;
 /// Seconds between two puffs.
 const PUFF: f32 = 0.3;
 const INCENSE: f32 = 0.5;
+const BEES: f32 = 1.;
+const SIZZLE: f32 = 0.3;
+const BEEHIVE: u16 = 3834;
+/// `ITEM_TYPE_OVEN`, and the extra whose first word is the heat.
+const OVEN: u8 = 98;
+const OVEN_EXTRA: u8 = 55;
+/// `TILE_VISUAL_EFFECT_GHOST`.
+const GHOST_EFFECT: u8 = 18;
+/// `PE_BEE`, `PE_STINK3` and `PE_GHOST`.
+const BEE_PARTICLE: i32 = 0xc5;
+const SIZZLE_PARTICLE: i32 = 0xdc;
+const GHOST_PARTICLE: i32 = 0x6a;
 /// The serialized extra of a storm cloud: offStateTime, isCloudCollidable, fadingTime.
 const CLOUD_EXTRA: u8 = 72;
 /// A cloud that is off darkens this long before it strikes again.
@@ -38,7 +53,7 @@ const WARNING_MS: u32 = 600;
 const LIMIT: usize = 512;
 
 /// `PE_STINK2`, the particle an incense urn gives off, for the native particle system.
-pub const INCENSE_PARTICLE: i32 = 0x11;
+const INCENSE_PARTICLE: i32 = 0x11;
 
 /// `PE_DIRECTION_BUBBLE` (0xf5) and `PE_DIRECTION_SMOKE` (0x18a).
 #[derive(Clone, Debug, PartialEq)]
@@ -82,11 +97,18 @@ pub struct Machines {
     picture: u32,
     puff_timer: f32,
     incense_timer: f32,
+    bee_timer: f32,
+    sizzle_timer: f32,
+    /// Seconds to the next ghost, and the haunted block it comes from.
+    ghost_timer: Option<f32>,
+    ghost_tile: Option<usize>,
 }
+/// A particle of the native system to add.
+pub type Spawn = (i32, [f32; 2], Add);
 
 impl Machines {
-    /// Moves the puffs and starts new ones. Returns where to add an [`INCENSE_PARTICLE`].
-    pub fn advance(&mut self, input: &Input) -> Vec<[f32; 2]> {
+    /// Moves the puffs and starts new ones. Returns the particles to add.
+    pub fn advance(&mut self, input: &Input) -> Vec<Spawn> {
         self.track_clouds(input.world, input.ms);
         if !input.dt.is_finite() || input.dt <= 0. {
             return Vec::new();
@@ -94,22 +116,35 @@ impl Machines {
         self.puffs.retain_mut(|p| p.update(input.dt, input.ms));
         let puff = elapsed(&mut self.puff_timer, input.dt, PUFF);
         let incense = elapsed(&mut self.incense_timer, input.dt, INCENSE);
-        let mut scents = Vec::new();
-        if !puff && !incense {
-            return scents;
-        }
+        let bees = elapsed(&mut self.bee_timer, input.dt, BEES);
+        let sizzles = elapsed(&mut self.sizzle_timer, input.dt, SIZZLE);
+        let mut spawns = Vec::new();
         let width = input.world.width as usize;
         let [columns, rows] = visible(input);
         for row in rows {
             for column in columns.clone() {
                 let index = row * width + column;
                 let Some(tile) = input.world.tiles.get(index) else { continue };
-                if tile.foreground == 0 || tile.flags & ON == 0 || input.darkness.hides(index) {
+                if tile.foreground == 0 || input.darkness.hides(index) {
                     continue;
                 }
                 let centre = [column as f32 * 32. + 16., row as f32 * 32. + 16.];
-                let bubbles =
-                    input.db.records.get(tile.foreground as usize).is_some_and(|i| i.visual_effect == BUBBLE_EFFECT);
+                let Some(item) = input.db.records.get(tile.foreground as usize) else { continue };
+                if item.visual_effect == GHOST_EFFECT && self.rand.int(0, 10) == 0 {
+                    self.ghost_tile = Some(index);
+                }
+                if bees && tile.foreground == BEEHIVE && self.rand.int(0, 2) != 0 {
+                    let angle = self.rand.float(0., 360.);
+                    spawns.push((BEE_PARTICLE, centre, Add { angle, value2: -1., ..Add::default() }));
+                }
+                if sizzles && item.action == OVEN && cooks(tile) && self.rand.int(0, 3) == 0 {
+                    let at = centre.map(|v| v + self.rand.float(-10., 10.));
+                    spawns.push((SIZZLE_PARTICLE, at, Add::default()));
+                }
+                if tile.flags & ON == 0 {
+                    continue;
+                }
+                let bubbles = item.visual_effect == BUBBLE_EFFECT;
                 if puff && bubbles {
                     self.puff(tile, centre, None);
                 } else if puff && tile.foreground == SMOKE_MACHINE {
@@ -117,11 +152,31 @@ impl Machines {
                     self.picture = (self.picture + 1) % 3;
                 } else if incense && tile.foreground == INCENSE_URN && self.rand.int(0, 10) == 0 {
                     let side = self.rand.int(-1, 2) as f32;
-                    scents.push([centre[0] + side * 6., centre[1] - 9.]);
+                    spawns.push((INCENSE_PARTICLE, [centre[0] + side * 6., centre[1] - 9.], Add::default()));
                 }
             }
         }
-        scents
+        self.haunt(input, &mut spawns);
+        spawns
+    }
+
+    fn haunt(&mut self, input: &Input, spawns: &mut Vec<Spawn>) {
+        let left = self.ghost_timer.unwrap_or_else(|| self.rand.float(10., 240.)) - input.dt;
+        self.ghost_timer = Some(left);
+        if left > 0. {
+            return;
+        }
+        let Some(index) = self.ghost_tile else {
+            self.ghost_timer = Some(0.);
+            return;
+        };
+        let item = input.world.tiles.get(index).and_then(|t| input.db.records.get(t.foreground as usize));
+        if item.is_some_and(|i| i.visual_effect == GHOST_EFFECT) {
+            self.ghost_timer = Some(left + self.rand.float(10., 240.));
+            let width = input.world.width as usize;
+            let at = [index % width, index / width].map(|v| v as f32 * 32. + 16.);
+            spawns.push((GHOST_PARTICLE, at, Add { value: 1., ..Add::default() }));
+        }
     }
 
     fn puff(&mut self, tile: &Tile, at: [f32; 2], smoke: Option<u32>) {
@@ -224,6 +279,10 @@ impl Puff {
 }
 
 /// Whether a looping timer fired. A long frame fires it once.
+/// An oven whose heat is on.
+fn cooks(tile: &Tile) -> bool {
+    matches!(&tile.extra, Some(TileExtra::Known { kind: OVEN_EXTRA, bytes }) if bytes.get(..4).is_some_and(|b| b != [0; 4]))
+}
 fn elapsed(timer: &mut f32, dt: f32, period: f32) -> bool {
     *timer += dt;
     let fired = *timer >= period;

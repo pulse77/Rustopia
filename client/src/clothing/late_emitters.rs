@@ -64,13 +64,45 @@ pub struct State {
     splashed: [bool; 2],
     /// Where the wearer of Raptor Legs died, the milliseconds since, and whether it has burnt.
     crater: Option<([f32; 2], f64, bool)>,
+    /// The claws of Raptor Legs.
+    claws: Claws,
     /// When the Growformer's next step sounds.
     step: f64,
     /// What `colours` found.
     tint: [f32; 3],
     rand: Rand,
 }
+/// Who stands still in Raptor Legs for five seconds taps the claws for a while
+/// (`RaptorLegsLogics::RenderPants`, 5.63 `14012a3a0`).
+#[derive(Clone, Debug, Default)]
+struct Claws {
+    idle: bool,
+    since: f64,
+    up: bool,
+    taps: i32,
+}
 impl State {
+    /// Whether the claws of Raptor Legs are on their second picture.
+    pub fn claws_up(&self) -> bool {
+        self.claws.up
+    }
+    fn tap(&mut self, idle: bool, skating: bool) {
+        let claws = &mut self.claws;
+        if !idle || skating {
+            claws.up = false;
+        } else if !claws.idle {
+            claws.since = self.clock;
+        } else if self.clock - claws.since > 5000. {
+            let up = self.clock as u64 / 300 % 2 == 1;
+            claws.taps += i32::from(up != claws.up);
+            claws.up = up;
+            let low = self.rand.int(0, 4);
+            if !up && self.rand.int(low, 10) < claws.taps {
+                (claws.since, claws.taps) = (self.clock, 0);
+            }
+        }
+        claws.idle = idle;
+    }
     /// The colour `colours` found.
     pub fn tint(&self) -> [f32; 3] {
         self.tint
@@ -234,6 +266,8 @@ fn pendant(player: &mut Player, seen: &Seen, state: &mut State, dt: f32) {
 /// and it burns where it lands. In a walk they raise dust.
 fn raptor(player: &mut Player, body: Body, state: &mut State, sent: &mut Vec<Emit>) {
     let feet = body.at(0., 0.);
+    let skating = crate::clothing::mounts::skates(player) && player.looks()[SHOES] != 12888;
+    state.tap(player.pose.state == AnimationState::Idle, skating);
     if player.dead {
         let (place, since, burnt) = state.crater.unwrap_or_else(|| {
             let fall = 200. * std::f32::consts::FRAC_1_SQRT_2;

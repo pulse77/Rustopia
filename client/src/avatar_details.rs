@@ -123,6 +123,20 @@ pub struct StepEffects {
     pub emitters: crate::step_emitters::StepEmitters,
 }
 
+/// Bathtub and Royal Gilt Bathtub.
+const TUBS: [u16; 2] = [230, 6158];
+
+/// Whoever is in a bathtub showers for the second after its tap was turned, whatever else it did
+/// (UpdateFromNetAvatar, 5.63 `1403e57bc`).
+pub fn bathe(world: &World, player: &mut Player, now: Duration) {
+    let Some(over) = crate::hazards::center_tile(world, player.position, player.size) else { return };
+    let tile = &world.tiles[over];
+    let runs = TUBS.contains(&tile.foreground) && crate::hazards::remaining_ms(tile, now) > 0;
+    if runs && player.pose.emote() != Some(crate::emotes::Emote::Shower) {
+        player.pose.act(b"/shower");
+    }
+}
+
 impl StepEffects {
     /// A new world was loaded.
     pub fn clear(&mut self) {

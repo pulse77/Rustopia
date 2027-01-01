@@ -20,7 +20,7 @@ fn place(world: &mut World, index: usize, item: u16, flags: u16) {
     (world.tiles[index].foreground, world.tiles[index].flags) = (item, flags);
 }
 
-fn step(m: &mut Machines, world: &World, db: &ItemDatabase, dt: f32, ms: u32) -> Vec<[f32; 2]> {
+fn step(m: &mut Machines, world: &World, db: &ItemDatabase, dt: f32, ms: u32) -> Vec<Spawn> {
     m.advance(&Input {
         dt,
         ms,
@@ -113,7 +113,7 @@ fn incense_rises_from_one_of_three_spots_now_and_then() {
         seen.extend(step(&mut m, &world, &db, 0.5, 0));
     }
     assert!((50..200).contains(&seen.len()), "{}", seen.len());
-    assert!(seen.iter().all(|p| [42., 48., 54.].contains(&p[0]) && p[1] == 39.));
+    assert!(seen.iter().all(|(kind, p, _)| *kind == INCENSE_PARTICLE && [42., 48., 54.].contains(&p[0]) && p[1] == 39.));
     place(&mut world, 9, INCENSE_URN, 0);
     assert!((0..200).all(|_| step(&mut m, &world, &db, 0.5, 0).is_empty()));
 }
@@ -158,4 +158,24 @@ fn a_storm_cloud_fades_out() {
     world.tiles[9].extra = cloud(2000, 0);
     step(&mut m, &world, &db, 0.01, 9100);
     assert_eq!(m.look(9, &world.tiles[9], 9100).1, 1.);
+}
+
+#[test]
+fn hives_send_bees_hot_ovens_sizzle_and_haunted_blocks_let_a_ghost_out() {
+    let (mut world, mut db) = scene();
+    (db.records[2].action, db.records[2].visual_effect) = (OVEN, 0);
+    db.records[3].visual_effect = GHOST_EFFECT;
+    place(&mut world, 9, BEEHIVE, 0);
+    place(&mut world, 10, 2, 0);
+    let count = |world: &World, kind: i32, seconds: f32| {
+        let mut m = Machines::default();
+        (0..(seconds * 10.) as u32).flat_map(|_| step(&mut m, world, &db, 0.1, 0)).filter(|s| s.0 == kind).count()
+    };
+    assert!((20..80).contains(&count(&world, BEE_PARTICLE, 100.)));
+    assert_eq!(count(&world, SIZZLE_PARTICLE, 100.), 0);
+    world.tiles[10].extra = Some(TileExtra::Known { kind: OVEN_EXTRA, bytes: vec![3, 0, 0, 0] });
+    assert!((60..160).contains(&count(&world, SIZZLE_PARTICLE, 100.)));
+    assert_eq!(count(&world, GHOST_PARTICLE, 400.), 0);
+    place(&mut world, 11, 3, 0);
+    assert!((1..40).contains(&count(&world, GHOST_PARTICLE, 400.)));
 }

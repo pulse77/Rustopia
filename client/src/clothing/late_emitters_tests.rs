@@ -236,3 +236,19 @@ fn the_royal_clam_glows_at_rest_and_throws_stars_on_the_move() {
     assert!(stars[0].1.target[0] < stars[0].1.at[0]);
     assert!(!drawn(&p, "RenderBehind").contains(&[11, 3]));
 }
+
+#[test]
+fn raptor_claws_tap_after_five_seconds_of_standing_still() {
+    let mut state = State::default();
+    let mut ups = 0;
+    for tick in 0..1500 {
+        state.clock = f64::from(tick) * 20.;
+        state.tap(true, false);
+        assert!(tick > 250 || !state.claws_up());
+        ups += u32::from(state.claws_up());
+    }
+    // It stops for five seconds again after some taps.
+    assert!((60..600).contains(&ups), "{ups}");
+    state.tap(false, false);
+    assert!(!state.claws_up());
+}

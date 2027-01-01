@@ -426,6 +426,10 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
     if id == galaxy_aura::ITEM {
         return galaxy_aura::SHEETS.to_vec();
     }
+    // Their feet, `mounts::claw_lift`.
+    if id == 6294 {
+        return vec!["game/player_feet7.rttex"];
+    }
     let mut all: Vec<_> =
         rows(id).iter().flat_map(|row| row.3).map(|piece| SHEETS[piece.sheet as usize]).collect();
     all.extend(orbits::sheets(id));
