@@ -71,6 +71,8 @@ pub struct State {
     rand: Rand,
     /// What some classes remember of their arms.
     pub swing: crate::clothing::punch_poses::Swing,
+    /// The anchor and the scythe that leave the hand.
+    pub aimed: clothing::aimed::State,
     /// The leap of a Mystic Wolf.
     pub wolf: clothing::mask_punches::Wolf,
 }

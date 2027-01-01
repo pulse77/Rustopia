@@ -550,3 +550,32 @@ fn ordered_particles_lie_behind_the_wearer() {
         assert!(!asks.is_empty() && asks.iter().all(|a| a.emit.behind), "{id}");
     }
 }
+
+#[test]
+fn dynamite_sparks_take_turns_in_side_and_colour() {
+    let mut state = emitters();
+    let body = walking(wearing(BACK, DYNAMITE_SPARKS), 100.);
+    let sent: Vec<_> = (0..90).flat_map(|_| state.ask(&body, FRAME)).collect();
+    assert!((5..=6).contains(&sent.len()), "{}", sent.len());
+    let what: Vec<_> = sent.iter().take(5).map(|a| (a.emit.angle, a.emit.variant)).collect();
+    assert_eq!(what, [(-1., 12), (1., 13), (-1., 14), (1., 15), (-1., 12)]);
+    assert_eq!((kinds(&sent)[0], sent[0].emit.offset, sent[0].emit.target), (0x604, [0., -24.], FEET));
+    assert!((0..60).all(|_| state.ask(&wearing(BACK, DYNAMITE_SPARKS), FRAME).is_empty()), "standing still");
+}
+
+#[test]
+fn both_sickles_burn_until_they_are_thrown() {
+    let still = once(&wearing(HAND, PHOENIX_SICKLES));
+    assert_eq!(kinds(&still), [0x67f; 2]);
+    let from_feet = |a: &Ask| [a.emit.at[0] - FEET[0], a.emit.at[1] - FEET[1]];
+    assert_eq!((from_feet(&still[0]), from_feet(&still[1])), ([28., -28.], [-27., -28.]));
+    assert_eq!(vars(&still[0]).emission_interval, 0.2);
+    let mut punching = wearing(HAND, PHOENIX_SICKLES);
+    punching.wearer.motion.punching = true;
+    assert!(once(&punching).is_empty());
+    let mut state = emitters();
+    let mut leaping = wearing(HAND, PHOENIX_SICKLES);
+    (leaping.wearer.motion.on_ground, leaping.wearer.motion.velocity) = (false, [0., -200.]);
+    state.jump();
+    assert_eq!(vars(&state.ask(&leaping, FRAME)[0]).emission_interval, 0.05);
+}

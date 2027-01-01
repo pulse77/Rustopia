@@ -117,3 +117,18 @@ fn the_wand_and_the_bracelet_flash_and_shoot() {
         assert_eq!((all[1].1.angle, all[1].1.target), (2., TARGET));
     }
 }
+
+#[test]
+fn the_popsicle_and_the_sickle_are_thrown() {
+    let all = sent(&mut wearing(5, 12176), 237, 1);
+    assert_eq!((all.len(), all[0].1.kind, all[0].1.target), (1, 0x4e4, TARGET));
+    let all = sent(&mut wearing(5, 13572), 237, 1);
+    let (recipe, emit) = &all[0];
+    // 16 pixels towards the target, which it reaches in 0.4 seconds.
+    assert!((emit.at[0] - 1016.).abs() < 0.1 && emit.kind == 0x67e, "{emit:?}");
+    let p = particle(recipe.as_ref().unwrap(), emit);
+    assert!((p.world_pos[0] + p.initial_velocity[0] * 0.4 - TARGET[0]).abs() < 0.01);
+    assert!((1600. ..=2000.).contains(&p.initial_rotation_rate) && !p.flip_y);
+    let trail = recipe.as_ref().unwrap().secondary.as_ref().unwrap();
+    assert_eq!((trail.kind, particle(trail, emit).anim_frames.len()), (0x680, 4));
+}

@@ -166,12 +166,10 @@ const ELSEWHERE: &[(&str, &[u16])] = &[
     ("the body of a full set or a transformation: effects.rs, transformations.rs", &[5481, 7480, 9173, 9956, 10413]),
     ("drawn by effects.rs", &[10016]),
     ("the same picture twice, the second without colour", &[10172]),
-    ("gap: its place is absolute in the recording", &[10250]),
-    ("gap: the fox spirit's tails", &[10456]),
-    ("gap: the picture's cell is not known", &[11134]),
-    ("gap: the glow of the hammer, which a null item draws", &[9954]),
+    ("a block, not clothing; its class belongs to the fox of 10426", &[10456]),
+    ("a null item, which nobody can wear", &[9954]),
     ("drawn by custom.rs once a dragon is out or a season is set, tested there", &[10246, 10674]),
-    ("gap: looks that follow the target of the punch, see hands.rs", &[12172, 13552, 13554]),
+    ("looks that follow the target of the punch: aimed.rs", &[12172, 13552, 13554]),
 ];
 
 #[test]

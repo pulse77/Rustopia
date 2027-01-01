@@ -316,13 +316,18 @@ impl Step<'_> {
         let now_ms = self.now.as_millis() as u64;
         let mut shots = Vec::new();
         let action = player.pose.interaction.as_mut().filter(|a| !a.build);
-        if action.is_some_and(|a| !std::mem::replace(&mut a.begun, true)) {
+        let starts = action.is_some_and(|a| !std::mem::replace(&mut a.begun, true));
+        if starts {
             shots = weapon_punch::begin(player, self.items, rand, now_ms);
             clothing::area_items::punched(player);
             seat_details::punched(player, now_ms);
         }
         clothing::area_items::resize(player, self.world, self.tick);
         shots.extend(weapon_punch::update(player, rand, self.dt));
+        clothing::aimed::update(player, starts, self.dt, |at| {
+            let tile = &self.world.tiles[interaction::index(self.world, tile_at(at)).ok()?];
+            (tile.foreground != 0 || tile.background != 0).then_some(tile.damage.amount != 0)
+        });
         for weapon_punch::Shot { kind, at, add } in shots {
             let puff = Puff { kind, at, angle: add.angle, value: add.value, value2: add.value2 };
             show_puff(self.effects, puff, add.hit);

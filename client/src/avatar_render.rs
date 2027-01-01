@@ -310,6 +310,12 @@ pub(crate) fn figure_layers<'a>(
     };
     let angles = crate::clothing::hands::arm_angles(player, wardrobe.arms(player.pose.angles));
     let steps = wardrobe.feet(player.pose.bob);
+    // Two rifles and an anchor shake both arms.
+    let shaken = if whole {
+        crate::clothing::aimed::shift(player, ms) * if player.facing_left { -1. } else { 1. }
+    } else {
+        0.
+    };
     // Every worn item is asked, and a hidden part takes the clothes on it along.
     let parts = hidden_parts(player, db);
     let hidden = |part: u8| parts & part != 0;
@@ -602,7 +608,7 @@ pub(crate) fn figure_layers<'a>(
     let mut arm = Layer::base(
         look.arm,
         [6, 10],
-        [center + 8. - 16. * f, bottom - 14.],
+        [center + 8. - 16. * f + shaken, bottom - 14.],
         5,
         skin,
     );
@@ -990,7 +996,7 @@ pub(crate) fn figure_layers<'a>(
         }
         // 5.43 RenderFrontArm AR:10619: the shoulder root, before shrug or fold moves the arm.
         let moved = wardrobe.moved(true);
-        let root = [center - 7. + 14. * f + moved[0], bottom - 14. + moved[1]];
+        let root = [center - 7. + 14. * f + shaken + moved[0], bottom - 14. + moved[1]];
         let mut arm = Layer::base(
             look.arm,
             [6, 10],

@@ -11,7 +11,10 @@
 //! table of functions was found later.
 use crate::{
     avatar::Player,
-    clothing::effects::{Effects, Figure, Motion, Sprite},
+    clothing::{
+        aimed,
+        effects::{Effects, Figure, Motion, Sprite},
+    },
 };
 
 /// The sheets of `TABLE`.
@@ -250,20 +253,29 @@ fn rows(table: &'static [Row], id: u16) -> &'static [Row] {
 /// The punch type an item has a look of its own for. The class compares the player's type with it
 /// while it draws. Recorded from 5.63 as the table was, with the type set.
 ///
-/// Missing are the looks that follow the target: the chains of 11762, 12172, 13552 and 13554, the
-/// beams of 11718 and 13188, the aim of 10626 and 11312, and the flying scythe of 13828, and those that
-/// a particle draws instead of the hand: 12176 and 13572. They show the plain punch.
+/// What follows the target is drawn by `clothing::aimed` on top of the table. A particle stands in
+/// for 12176 and 13572 while they punch.
 fn own_type(id: u16) -> Option<u8> {
     Some(match id {
-        10494 | 11358 | 11440 => 111,
+        10494 | 10626 | 11312 | 11358 | 11440 => 111,
         11292 => 231,
-        11542 | 12230 | 12410 | 12860 | 13486 | 13488 | 13490 | 13492 | 13494 => 237,
+        11542 | 11718 | 11762 | 12172 | 12176 | 12230 | 12410 | 12860 | 13188 => 237,
+        13486 | 13488 | 13490 | 13492 | 13494 | 13552 | 13554 | 13572 | 13828 => 237,
         _ => return None,
     })
 }
 /// The type of the player's punch, or 0.
 fn punch_type(player: &Player) -> u8 {
     player.pose.interaction.as_ref().filter(|a| !a.build).map_or(0, |a| a.weapon.kind)
+}
+/// Whether the held item has a look of its own for the punch that goes on.
+pub(super) fn own_punch(player: &Player) -> bool {
+    let kind = punch_type(player);
+    kind != 0 && player.state[0] & 0x10000 == 0 && own_type(player.looks()[5]) == Some(kind)
+}
+/// Whether the wearer just stands there.
+pub(super) fn stands(motion: Motion) -> bool {
+    pose(motion) == IDLE
 }
 /// `pose` for the held item, whose punch may depend on the punch type.
 fn held_pose(player: &Player, rows: &[Row]) -> u8 {
@@ -272,8 +284,7 @@ fn held_pose(player: &Player, rows: &[Row]) -> u8 {
         return pose;
     }
     let kind = punch_type(player);
-    let ghost = player.state[0] & 0x10000 != 0;
-    if kind != 0 && !ghost && own_type(player.looks()[5]) == Some(kind) {
+    if own_punch(player) {
         OWN_PUNCH
     } else if kind != 0 && rows.iter().any(|row| row.2 & OTHER_PUNCH != 0) {
         OTHER_PUNCH
@@ -298,7 +309,7 @@ fn pose(m: Motion) -> u8 {
 /// and after an arm with "HandUnderBackArm", "HandOverBackArm", "HandUnderFrontArm" and
 /// "HandOverFrontArm". `arms` are the angles from `arm_angles`, back arm first.
 pub fn layers(
-    list: &str,
+    list_name: &str,
     player: &Player,
     fig: Figure,
     fx: &Effects,
@@ -309,7 +320,7 @@ pub fn layers(
     if crate::special_deaths::staff_away(player) {
         return Vec::new();
     }
-    let (lists, arm): (&[u8], f32) = match list {
+    let (lists, arm): (&[u8], f32) = match list_name {
         "HandUnderBackArm" => (&[BACK_UNDER], arms[0]),
         "HandOverBackArm" => (&[BACK_OVER], arms[0]),
         "HandUnderFrontArm" => (&[FRONT_UNDER], arms[1]),
@@ -329,7 +340,24 @@ pub fn layers(
             out.extend(row.3.iter().filter_map(|p| p.draw(fig, motion.left, arm, player.pose.bob[0], skin)));
         }
     }
+    if aimed::away(player) {
+        out.clear();
+    }
+    out.extend(aimed::layers(list_name, player, fig, arms));
     out
+}
+
+/// How the Phoenix Sickles hold the arms, back arm first (5.43 `PhoenixSicklesRenderObject::Update`
+/// 1407a7f60; 5.43 only). Two things differ: they turn there at 1200 degrees a second, and who
+/// walks off an edge without a jump keeps them down.
+pub fn sickle_arms(motion: &Motion, leapt: bool) -> [f32; 2] {
+    let [vx, vy] = motion.velocity;
+    match (motion.on_ground, leapt) {
+        (true, _) if vx != 0. => [45.; 2],
+        (false, true) if vy < 0. => [315., 45.],
+        (false, true) => [225., 135.],
+        _ => [0.; 2],
+    }
 }
 
 /// The arms' angles, back arm first, after the held item changed them.
@@ -340,6 +368,7 @@ pub fn arm_angles(player: &Player, arms: [f32; 2]) -> [f32; 2] {
         9606 if pose & (IDLE | WALK) != 0 => [back, 35.],
         // Its own punch swings the arm.
         12176 if pose != PUNCH || punch_type(player) != 237 => [back, 35.],
+        13572 if pose != PUNCH => sickle_arms(&Motion::of(player), true),
         11006 => [back, 90.],
         11316 if pose == PUNCH => [back, -90.],
         14154 if pose == PUNCH => [back, 230.],
@@ -348,9 +377,8 @@ pub fn arm_angles(player: &Player, arms: [f32; 2]) -> [f32; 2] {
         // The cannon rests on both arms.
         12402 if pose == PUNCH => [back, 180.],
         12402 => [front, 0.],
-        13552 | 13554 if pose == IDLE => [0., front],
         14072 if pose == PUNCH && punch_type(player) == 0 => [-73., front],
-        _ => arms,
+        _ => aimed::arms(player, arms),
     }
 }
 
@@ -431,6 +459,7 @@ pub fn lift(player: &Player, ms: u64) -> f32 {
 pub fn sheets(id: u16) -> Vec<&'static str> {
     let mut all: Vec<_> =
         rows(TABLE, id).iter().chain(rows(WORN, id)).flat_map(|row| row.3).map(|p| SHEETS[p.sheet as usize]).collect();
+    all.extend(aimed::sheets(id));
     all.sort_unstable();
     all.dedup();
     all
@@ -646,7 +675,7 @@ static TABLE: &[Row] = &[
     (11674, FRONT_UNDER, 27, &[p(6, 32, 32, 5, 0, &[(26, 11, 1)]).at(-7., -12.).arm(3., 4.).flags(2), p(6, 32, 32, 5, 0, &[(27, 11, 1)]).at(-7., -12.).arm(3., 4.).alpha(0).flags(2).moves(&[(4, 25)])]),
     (11674, FRONT_UNDER, 4, &[p(6, 32, 32, 5, 0, &[(26, 11, 1)]).at(-7., -12.).arm(3., 4.), p(6, 32, 32, 5, 0, &[(27, 11, 1)]).at(-7., -12.).arm(3., 4.).alpha(0).moves(&[(4, 25)])]),
     (11718, FRONT_UNDER, 3, &[p(6, 32, 32, 5, 0, &[(20, 12, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2), p(6, 32, 32, 5, 0, &[(20, 13, 1)]).at(-7., -14.).alpha(0).turned(0., 0., 1.).flags(2).moves(&[(4, 26)])]),
-    (11718, FRONT_UNDER, 4, &[p(6, 32, 32, 5, 100, &[(21, 12, 1), (22, 12, 1), (23, 12, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
+    (11718, FRONT_UNDER, 36, &[p(6, 32, 32, 5, 100, &[(21, 12, 1), (22, 12, 1), (23, 12, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (11718, FRONT_UNDER, 24, &[p(6, 32, 32, 5, 0, &[(20, 12, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2), p(6, 32, 32, 5, 0, &[(20, 13, 1)]).at(-7., -14.).alpha(0).turned(0., 0., 1.).flags(2).moves(&[(4, 27)])]),
     (11762, BACK_OVER, 27, &[p(12, 32, 32, 5, 0, &[(22, 13, 1)]).at(9., -20.).turned(0., 0., 4.).flags(2), p(12, 32, 32, 5, 0, &[(20, 13, 1)]).at(9., -20.).turned(0., 0., 4.).flags(2)]),
     (11762, FRONT_OVER, 31, &[p(12, 32, 32, 5, 0, &[(19, 13, 1)]).at(-7., -20.).turned(0., 0., 4.).flags(2), p(12, 32, 32, 5, 0, &[(19, 14, 1)]).at(-7., -20.).alpha(0).turned(0., 0., 4.).flags(2).moves(&[(4, 28)]), p(12, 32, 32, 5, 0, &[(21, 13, 1)]).at(-7., -20.).turned(0., 0., 4.).flags(2)]),
@@ -663,12 +692,12 @@ static TABLE: &[Row] = &[
     (12024, FRONT_UNDER, 31, &[p(10, 64, 32, 1, 0, &[(2, 4, 1)]).at(-3., -10.)]),
     (12172, BEHIND, 1, &[p(13, 64, 64, 2, 0, &[(0, 11, 1)]).at(0., 16.)]),
     (12172, BEHIND, 2, &[p(13, 64, 64, 2, 200, &[(0, 11, 1), (1, 11, 1)]).at(0., 16.)]),
-    (12172, BEHIND, 4, &[p(13, 64, 64, 2, 0, &[(2, 11, 1)]).at(0., 16.)]),
+    (12172, BEHIND, 36, &[p(13, 64, 64, 2, 0, &[(2, 11, 1)]).at(0., 16.)]),
     (12172, BEHIND, 8, &[p(13, 64, 64, 2, 200, &[(3, 11, 1), (4, 11, 1)]).at(0., 16.)]),
     (12172, BEHIND, 16, &[p(13, 64, 64, 2, 200, &[(5, 11, 1), (6, 11, 1)]).at(0., 16.)]),
-    (12172, FRONT_UNDER, 31, &[p(6, 32, 32, 2, 0, &[(13, 16, 1)]).at(0., 0.)]),
+    (12172, FRONT_UNDER, 63, &[p(6, 32, 32, 2, 0, &[(13, 16, 1)]).at(0., 0.)]),
     (12172, FRONT_OVER, 27, &[p(6, 32, 32, 5, 0, &[(11, 16, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
-    (12172, FRONT_OVER, 4, &[p(6, 32, 32, 5, 0, &[(12, 16, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
+    (12172, FRONT_OVER, 36, &[p(6, 32, 32, 5, 0, &[(12, 16, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (12176, FRONT_OVER, 7, &[p(10, 64, 32, 1, 0, &[(4, 4, 1)]).at(-10.5, -7.)]),
     (12176, FRONT_OVER, 24, &[p(10, 64, 32, 1, 0, &[(4, 4, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
     (12184, FRONT_OVER, 7, &[p(6, 32, 32, 5, 0, &[(16, 15, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2), p(6, 32, 32, 5, 0, &[(17, 15, 1)]).at(-7., -14.).alpha(0).turned(0., 0., 1.).flags(2).moves(&[(4, 29)])]),
@@ -749,7 +778,7 @@ static TABLE: &[Row] = &[
     (13136, FRONT_UNDER, 4, &[p(10, 64, 32, 1, 0, &[(6, 9, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
     (13136, FRONT_OVER, 4, &[p(10, 64, 32, 1, 0, &[(7, 9, 1)]).at(-7., -14.).arm(0., 8.).alpha(0).turned(0., 0., 1.).flags(2).moves(&[(4, 37)])]),
     (13188, FRONT_OVER, 27, &[p(6, 32, 32, 5, 0, &[(28, 31, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
-    (13188, FRONT_OVER, 4, &[p(6, 32, 32, 5, 0, &[(29, 31, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
+    (13188, FRONT_OVER, 36, &[p(6, 32, 32, 5, 0, &[(29, 31, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (13190, FRONT_OVER, 27, &[p(6, 32, 32, 5, 0, &[(27, 30, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (13190, FRONT_OVER, 4, &[p(6, 32, 32, 5, 0, &[(28, 30, 1)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (13326, FRONT_OVER, 27, &[p(10, 64, 32, 1, 0, &[(0, 10, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
@@ -782,8 +811,8 @@ static TABLE: &[Row] = &[
     (13494, BACK_UNDER, 27, &[p(10, 64, 32, 1, 0, &[(4, 10, 1)]).at(22.5, -12.).arm(32., 7.).turned(-180., -14.75, -1.).flags(3)]),
     (13494, BACK_UNDER, 32, &[p(10, 64, 32, 1, 0, &[(4, 10, 1)]).at(-7., -14.).arm(32., 8.5).turned(0., 14.75, 1.).flags(2)]),
     (13494, BACK_UNDER, 64, &[p(10, 64, 32, 1, 0, &[(4, 10, 1)]).at(22.5, -12.).arm(32., 7.).turned(-180., -14.75, -1.).flags(3)]),
-    (13552, FRONT_OVER, 30, &[p(10, 64, 32, 1, 0, &[(2, 11, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
-    (13554, FRONT_OVER, 30, &[p(10, 64, 32, 1, 0, &[(4, 11, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
+    (13552, FRONT_OVER, 31, &[p(10, 64, 32, 1, 0, &[(2, 11, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
+    (13554, FRONT_OVER, 31, &[p(10, 64, 32, 1, 0, &[(4, 11, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
     (13572, BACK_UNDER, 29, &[p(14, 32, 32, 2, 100, &[(20, 25, 1), (21, 25, 1), (22, 25, 1), (23, 25, 1), (24, 25, 1), (25, 25, 1), (26, 25, 1), (27, 25, 1), (28, 25, 1), (29, 25, 1), (30, 25, 1), (31, 25, 1)]).at(8., -14.).arm(20., 12.).scale(0.85, 0.85).flags(1), p(10, 64, 32, 1, 0, &[(1, 11, 1)]).at(8., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),
     (13572, BACK_UNDER, 2, &[p(14, 32, 32, 2, 100, &[(20, 25, 1), (21, 25, 1), (22, 25, 1), (23, 25, 1), (24, 25, 1), (25, 25, 1), (26, 25, 1), (27, 25, 1), (28, 25, 1), (29, 25, 1), (30, 25, 1), (31, 25, 1)]).at(-12., -10.).arm(0., 8.).scale(0.85, 0.85), p(10, 64, 32, 1, 0, &[(1, 11, 1)]).at(10., -14.).arm(0., 8.).flags(1)]),
     (13572, FRONT_UNDER, 29, &[p(14, 32, 32, 2, 100, &[(20, 25, 1), (21, 25, 1), (22, 25, 1), (23, 25, 1), (24, 25, 1), (25, 25, 1), (26, 25, 1), (27, 25, 1), (28, 25, 1), (29, 25, 1), (30, 25, 1), (31, 25, 1)]).at(-7., -14.).arm(-20., 12.).scale(0.85, 0.85), p(10, 64, 32, 1, 0, &[(0, 11, 1)]).at(-7., -14.).arm(0., 8.).turned(0., 0., 1.).flags(2)]),

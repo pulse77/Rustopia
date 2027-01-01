@@ -333,6 +333,10 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
         if matches!(list, AURA | IN_FRONT) {
             orbits::draw(id, list == AURA, motion, fig, &mut out);
         }
+        // From 5.43 `SamillesAbductorRenderObject::RenderInFront`, not from the recording.
+        if id == 11134 && player.extra.seat.sitting {
+            continue;
+        }
         for row in rows(id).iter().filter(|row| id != 0 && row.1 == list && row.2 & pose != 0) {
             for piece in row.3 {
                 piece.draw(fig, motion.left, fx.wing_frame(), &mut out);
@@ -1007,6 +1011,7 @@ static TABLE: &[Row] = &[
     (11116, HAT, 24, &[p(47, 32, 0, &[(28, 1, 1)], 0., -16.)]),
     (11132, HAT, 5, &[p(47, 32, 0, &[(22, 4, 1)], 0., -16.).flags(2)]),
     (11132, HAT, 26, &[p(47, 32, 0, &[(23, 4, 1)], 0., -16.).flags(2), p(51, 32, 100, &[(0, 5, 1), (1, 5, 1), (2, 5, 1), (3, 5, 1), (4, 5, 1), (5, 5, 1), (6, 5, 1)], -16., -16.).flags(2)]),
+    (11134, IN_FRONT, 7, &[p(51, 32, 200, &[(0, 4, 1), (1, 4, 1), (2, 4, 1), (3, 4, 1), (4, 4, 1), (5, 4, 1)], 0., -16.).flags(34)]),
     (11140, BEHIND, 1, &[p(52, 64, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1)], 0., 27.).flags(2)]),
     (11140, BEHIND, 2, &[p(52, 64, 200, &[(0, 1, 1), (1, 1, 1), (2, 1, 1), (3, 1, 1)], 0., 27.).flags(2)]),
     (11140, BEHIND, 4, &[p(52, 64, 100, &[(0, 3, 1), (0, 2, 1), (0, 3, 1), (1, 2, 1)], 0., 27.).flags(2)]),

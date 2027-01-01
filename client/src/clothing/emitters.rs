@@ -67,6 +67,8 @@ const RIFT_CAPE: u16 = crate::clothing::custom::RIFT_CAPE;
 const RIFT_WINGS: u16 = crate::clothing::custom::RIFT_WINGS;
 const DRAGON_AMULET: u16 = 9254;
 const WYVERN_WINGS: u16 = 11288;
+const PHOENIX_SICKLES: u16 = 13572;
+const DYNAMITE_SPARKS: u16 = 13112;
 /// `WINTER_ARMOUR`: trousers, shoes, hand and back that belong to shirt 9178.
 const WINTER_ARMOUR: [(usize, u16); 4] = [(PANTS, 9180), (SHOES, 9174), (HAND, 9176), (BACK, 9172)];
 /// The glow of Pure Being makes way for these.
@@ -95,6 +97,8 @@ enum When {
     Sideways(f32),
     /// The same, on the ground.
     Walking(f32),
+    /// The same, and not in a punch.
+    WalkingCalm(f32),
     Vertical,
     SidewaysOrAir,
     InAir,
@@ -624,6 +628,8 @@ static ROWS: &[Row] = &[
     row(PANTS, &[10914], 0x2f9, Walking(0.), [2., -16.]),
     row(PANTS, &[10914], 0x2fa, Walking(0.), [2., -16.]),
     row(PANTS, &[10914], 0x2f8, Always, [0., -16.]).without(AURAS),
+    // ---- Hand ----
+    row(HAND, &[12176], 0x4e3, WalkingCalm(0.), [-32., 0.]),
     // ---- Back ----
     row(TENTH, &[13680], 0x69b, Always, [0., 0.]).stream(1, 0.4).own(look::eldritch_flame),
     row(BACK, &[10754], 0x2d5, DoubleJump, [0., 24.]),
@@ -1129,6 +1135,8 @@ pub struct Body {
     pub cape_aura: Option<u8>,
     pub wing_trail: Option<u8>,
     pub wing_stamp: bool,
+    /// Where the Ultra Sportsball Bat floats.
+    pub bat: Option<[f32; 2]>,
 }
 impl Body {
     pub fn of(player: &Player, winged: bool) -> Self {
@@ -1145,6 +1153,7 @@ impl Body {
             cape_aura: player.custom.cape.aura(),
             wing_trail: player.custom.wings.trail(),
             wing_stamp: player.custom.wings.stamp(),
+            bat: player.clothing_punches.aimed.bat(),
         }
     }
     fn worn(&self) -> [u16; 10] {
@@ -1220,6 +1229,7 @@ fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
         Still => !moving,
         Sideways(over) => vx.abs() > over,
         Walking(over) => m.on_ground && vx.abs() > over,
+        WalkingCalm(over) => m.on_ground && !m.punching && vx.abs() > over,
         Vertical => vy != 0.,
         SidewaysOrAir => aside,
         InAir => !m.on_ground,
@@ -1295,6 +1305,8 @@ pub struct Emitters {
     leapt: bool,
     since: [Option<f32>; 2],
     before: Option<Before>,
+    /// How many Dynamite Sparks were sent.
+    sparked: u32,
     rand: Rand,
 }
 impl Emitters {
@@ -1329,6 +1341,15 @@ impl Emitters {
             self.held(body, &events, &mut all);
             self.wyvern(body, &mut all);
             Self::owl(body, &mut all);
+            sickles(body, &events, &mut all);
+            // `UltraSportsBatRenderObject::AddClothingParticles`, 5.43 1406f7da0.
+            if let (Some(bat), false) = (body.bat, body.wearer.motion.punching || body.wearer.motion.ghost) {
+                if body.wearer.worn[SHIRT] != 0x2740 {
+                    let emit = Emit { at: bat, ..body.emit(0x210, [0., -4.]) };
+                    all.push(Ask { slot: Some(10250 * 16), emit, recipe: None });
+                }
+            }
+            self.sparks(body, &events, &mut all);
         }
         self.shards(body, &events, &mut all);
         flagged(body, &mut all);
@@ -1477,6 +1498,30 @@ impl Emitters {
         recipe.emitter = Box::new(move |vars, _| vars.emission_interval = wait);
         all.push(Ask { slot: Some(u32::from(WYVERN_WINGS) * 16), emit, recipe: Some(Arc::new(recipe)) });
     }
+    /// `DynamiteSparksRenderObject::RenderBehind`, 5.43 140962700: four times a second to one side
+    /// and the other, in four colours.
+    fn sparks(&mut self, body: &Body, events: &Events, all: &mut Vec<Ask>) {
+        let (w, m) = (&body.wearer, &body.wearer.motion);
+        if w.worn[BACK] != DYNAMITE_SPARKS || m.ghost || m.velocity == [0.; 2] && !m.dancing {
+            return;
+        }
+        for _ in 0..events.ticks(0.25) {
+            let mut recipe = Recipe::new(0x604);
+            recipe.emitter = Box::new(|vars, _| {
+                (vars.check_particle_num_to_emit, vars.particles_to_emit, vars.particles_per_emission) = (true, 1, 1);
+                (vars.life_time, vars.emission_interval) = (0.5, 0.25);
+            });
+            let offset = if w.worn[SHIRT] == 1780 { [13. * body.dir(), -50.] } else { [0., -24.] };
+            let emit = Emit {
+                target: w.feet,
+                angle: if self.sparked % 2 == 0 { -1. } else { 1. },
+                variant: 12 + (self.sparked % 4) as i32,
+                ..body.emit(0x604, offset)
+            };
+            self.sparked += 1;
+            all.push(Ask { slot: None, emit, recipe: Some(Arc::new(recipe)) });
+        }
+    }
     /// The Ancient Shards, drawn at the same time as their pictures.
     fn shards(&mut self, body: &Body, events: &Events, all: &mut Vec<Ask>) {
         let m = &body.wearer.motion;
@@ -1535,6 +1580,36 @@ impl Emitters {
         }
         emit.sound = row.loud;
         emit
+    }
+}
+/// `PhoenixSicklesRenderObject::EmitFrontArmParticles` and `EmitBackArmParticles`, 5.43 1407768b0
+/// and 140775dc0: flames from both blades, which trail downwards in a jump.
+fn sickles(body: &Body, events: &Events, all: &mut Vec<Ask>) {
+    let m = &body.wearer.motion;
+    if body.wearer.worn[HAND] != PHOENIX_SICKLES || m.punching || m.ghost || body.in_bed {
+        return;
+    }
+    let (dir, feet) = (body.dir(), body.wearer.feet);
+    let leaps = events.leapt && m.velocity[1] < 0.;
+    let walks = m.on_ground && m.velocity[0] != 0.;
+    for (slot, arm) in crate::clothing::hands::sickle_arms(m, events.leapt).into_iter().enumerate() {
+        let back = slot == 0;
+        let (sin, cos) = (dir * arm).to_radians().sin_cos();
+        let blade = [if back && !walks { 20. } else { -20. } * dir, 4. + 8.];
+        let (out, up) = if leaps { (if back { 18. } else { -18. }, 10.) } else { (0., -26.) };
+        let at = [
+            feet[0] + (if back { 8. } else { -7. } + out) * dir + blade[0] * cos - blade[1] * sin,
+            feet[1] - 14. + up + blade[0] * sin + blade[1] * cos,
+        ];
+        let mut recipe = Recipe::new(0x67f);
+        recipe.emitter = Box::new(move |vars, _| {
+            (vars.inf_life_time, vars.inf_particles, vars.particles_per_emission) = (true, true, 1);
+            vars.emission_interval = if leaps { 0.05 } else { 0.2 };
+        });
+        recipe.particle = look::blade_flame(leaps, back, if back { -dir } else { dir });
+        let emit = Emit { at, ..body.emit(0x67f, [0.; 2]) };
+        let slot = Some(u32::from(PHOENIX_SICKLES) * 16 + slot as u32);
+        all.push(Ask { slot, emit, recipe: Some(Arc::new(recipe)) });
     }
 }
 /// 5.63 140243a10, while the wearer does not punch.

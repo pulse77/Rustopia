@@ -55,6 +55,24 @@ fn widen(p: &mut ParticleSettings, from: [f32; 2], to: [f32; 2]) {
     (p.initial_scale, p.final_scale, p.interpolate_scale) = (from, to, true);
 }
 
+/// `PhoenixSicklesRenderObject::EmitBladeFlames`, 5.43 140776180.
+pub fn blade_flame(leaps: bool, back: bool, side: f32) -> ParticleFn {
+    Box::new(move |p, _, rand| {
+        p.life_time = 0.6;
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        p.initial_velocity = if leaps { [rand.float(30., 40.) * side, 80. / 0.6] } else { [0., -42. / 0.6] };
+        p.world_pos[0] += rand.float(-9., 9.);
+        p.world_pos[1] += rand.float(-4., 4.);
+        if leaps {
+            let keys = [(0., 0.), (0.5, 150. * side), (1., 200. * side)];
+            p.curves.push(Curve { field: Field::Angle, keys: keys.iter().map(|&(at, v)| (at, [v; 4])).collect() });
+        }
+        p.blending_mode = PREMULTIPLIED;
+        let cells = if back { [22, 23, 20, 21] } else { [20, 21, 22, 23] };
+        paint(p, PARTICLES_10, 32., cells.map(|x| [x, 27]));
+        (p.anim_frame_interval, p.anim_loop) = (0.1, true);
+    })
+}
 /// A puff blown behind the wearer.
 fn puff(p: &mut ParticleSettings, dir: f32, rand: &mut Rand) {
     p.life_time = 1.;

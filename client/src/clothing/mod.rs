@@ -3,6 +3,8 @@
 //! An item is drawn by the installed game's own file for it (`render`), by a class of its own
 //! (`classes`, `hands`), or as a plain sheet by `avatar_render`. The rest adds to that picture.
 
+/// Hand items whose punch follows the target.
+pub mod aimed;
 /// Items that act on the players nearby.
 pub mod area_items;
 /// The tenth clothing value.

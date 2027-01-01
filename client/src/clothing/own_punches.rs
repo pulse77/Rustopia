@@ -11,8 +11,8 @@
 use crate::{
     avatar::Player,
     emotes::Rand,
-    particle_v2::{Emit, ParticleSettings, Recipe},
-    punch_effects::{Body, bearing},
+    particle_v2::{Curve, Emit, Field, ParticleSettings, Recipe, settings::PREMULTIPLIED},
+    punch_effects::{Body, bearing, step},
 };
 use std::sync::Arc;
 
@@ -143,6 +143,17 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
         11716 => {
             let (x, y) = (rand.float(-3., 3.), rand.float(-6., 6.) - 16.);
             out.plain(Emit { target, ..Emit::new(0x47c, [body.middle + x * sx, body.bottom + y * sy]) });
+        }
+        // PoppinPopsiclePickaxe 14078a110.
+        12176 => {
+            let (x, y) = (rand.float(-3., 3.), rand.float(-6., 6.) - 16.);
+            out.plain(Emit { target, angle: body.dir, ..Emit::new(0x4e4, [body.middle + x * sx, body.bottom + y * sy]) });
+        }
+        // PhoenixSickles 1407899f0: the sickle and its trail of flames.
+        13572 => {
+            let from = [body.middle, body.bottom - 16. * sy];
+            let at = step(from, bearing(from, target), 16. * sx);
+            out.0.push((Some(sickle(target, body.dir)), Emit { target, angle: body.dir, ..Emit::new(0x67e, at) }));
         }
         // FreezingFists 140879640.
         12880 => {
@@ -280,6 +291,43 @@ fn dagger(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
     fly(p, shot.target, 0.4);
     p.rotate_with_velocity = true;
     picture(p, P11, &[[shot.frames[0] + 20, 0]]);
+}
+/// PhoenixSickles EmitProjectile 140777570 and EmitPunchTrail 140777a20.
+fn sickle(target: [f32; 2], dir: f32) -> Arc<Recipe> {
+    let trail = Recipe {
+        emitter: Box::new(|vars, _| {
+            (vars.life_time, vars.emission_interval) = (0.35, 0.035);
+            (vars.particles_per_emission, vars.particles_to_emit) = (1, 10);
+            vars.check_particle_num_to_emit = true;
+        }),
+        particle: Box::new(|p, _, rand| {
+            p.life_time = 0.4;
+            p.initial_velocity = [0., -80.];
+            (p.initial_alpha, p.final_alpha, p.interpolate_alpha) = (1., 0., true);
+            p.world_pos[0] += rand.float(-4., 4.);
+            p.world_pos[1] += rand.float(-4., 4.) - 8.;
+            p.blending_mode = PREMULTIPLIED;
+            p.anim_frame_interval = 0.1;
+            picture(p, P10, &[[20, 27], [21, 27], [22, 27], [23, 27]]);
+        }),
+        ..Recipe::new(0x680)
+    };
+    Arc::new(Recipe {
+        emitter: Box::new(|vars, _| {
+            (vars.particles_to_emit, vars.particles_per_emission) = (1, 1);
+            (vars.life_time, vars.inf_particles, vars.check_particle_num_to_emit) = (0.25, true, true);
+        }),
+        particle: Box::new(move |p, _, rand| {
+            fly(p, target, 0.4);
+            p.initial_rotation_rate = rand.float(1600., 2000.) * dir;
+            p.flip_y = p.initial_velocity[0] < 0.;
+            let keys = [(0., 1.), (0.7, 1.), (1., 0.2)];
+            p.curves.push(Curve { field: Field::Alpha, keys: keys.map(|(at, v)| (at, [v; 4])).to_vec() });
+            picture(p, P10, &[[20, 24]]);
+        }),
+        secondary: Some(Arc::new(trail)),
+        ..Recipe::new(0x67e)
+    })
 }
 /// SchoolBag EmitProjectile 1406fe820.
 fn school(p: &mut ParticleSettings, shot: Shot, rand: &mut Rand) {
