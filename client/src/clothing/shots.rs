@@ -328,7 +328,10 @@ pub(super) fn start(
             let frames = Some([23 + (count & 1), 11]);
             let lines = stand.sized(if sits { [-6., -29.] } else { [-2. * dir, -28.] });
             send(Emit { frames, scale: 1., ..aimed(0x5fd, add(root, lines)) });
-            send(Emit { scale: 1., ..aimed(0x5ff, add(root, [0., -28. * sy])) });
+            // `m_bEmitFirstPunch`.
+            if first {
+                send(Emit { scale: 1., ..aimed(0x5ff, add(root, [0., -28. * sy])) });
+            }
         }
         VENGEANCE => {
             let opened = player.clothing_punches.shots.portal.map_or(target, |[at, _]| at);

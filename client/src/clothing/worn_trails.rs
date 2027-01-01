@@ -226,6 +226,9 @@ pub struct State {
     worn: [u16; 9],
     /// Milliseconds.
     clock: f64,
+    /// Whether the wearer struck at the last update, and at the one before.
+    playing: bool,
+    played: bool,
     /// Punches seen to begin.
     punches: i32,
     /// The jump in the air whose burst has been sent, and the seconds since it.
@@ -255,6 +258,8 @@ pub(super) fn update(player: &mut Player, seen: &Seen, dt: f32, held: &mut Held)
     }
     state.clock += f64::from(dt) * 1000.;
     let began = seen.punching && state.punches != count;
+    state.played = seen.punching && state.playing;
+    state.playing = seen.punching;
     state.punches = count;
     if let Some(target) = seen.target {
         state.aim = target;
@@ -412,7 +417,8 @@ impl<'a> Wearer<'a> {
             GUITAR => {
                 let (body, turned) = (self.seen.body.on_seat(self.player), self.dir * 65.);
                 let [x, y] = body.hand(self.player.pose.angles[1], 6., 4.);
-                if began {
+                // `itemState` is still `PUNCHING` when a quick next punch comes.
+                if began && !state.played {
                     let strings = [x + 20. * self.dir * sx, y + (8. + self.crouch()) * sy];
                     sent.push(Emit::new(0x5e2, [self.feet[0], self.feet[1] - 20. * sy]));
                     sent.extend([0x5e3, 0x5e4].map(|kind| Emit { angle: self.dir, ..Emit::new(kind, strings) }));

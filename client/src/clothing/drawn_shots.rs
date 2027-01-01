@@ -189,7 +189,7 @@ pub(super) fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32,
         // The flash comes once, with the first punch in a row. Its offset is not scaled.
         CARROT_LANCE => {
             let at = stand.from_feet(add(stand.edge(player), [0., -16.]));
-            vec![(8, recipe(0x647, None, carrot_flash), Emit { scale: stand.scale[0], ..from(0x647, at) })]
+            vec![(8, recipe(0x647, None, carrot_flash), Emit { scale: stand.scale[0], runs_on: true, ..from(0x647, at) })]
         }
         // `GetFireSpot`. Each punch strays; the claw takes its own offset twice.
         CRAB_CLAW => {

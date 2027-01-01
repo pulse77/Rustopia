@@ -41,6 +41,8 @@ struct Emitter {
     /// The effect it belongs to, and whether it is the held emitter itself.
     owner: Option<Key>,
     keyed: bool,
+    /// `Emit::waits`.
+    waits: bool,
     held: bool,
     parent: Option<Parent>,
     /// Where the avatar stood that it rides with, and how far that has gone since.
@@ -253,6 +255,7 @@ impl Emitter {
         // The settings of a recipe are written on every update, their number and pause included.
         if self.recipe.is_some() {
             v.particles_per_emission = new.particles_per_emission;
+            (v.interval_min, v.interval_max) = (new.interval_min, new.interval_max);
             if !v.randomize_interval {
                 v.emission_interval = new.emission_interval;
             }
@@ -892,6 +895,10 @@ impl System {
     }
 
     fn begin(&mut self, kind: u32, recipe: Option<Arc<Recipe>>, emit: Emit, key: Option<Key>) -> bool {
+        let same = |e: &Emitter| e.waits && e.kind == kind && e.vars.net_id == emit.net_id;
+        if emit.waits && self.emitters.iter().flatten().any(same) {
+            return false;
+        }
         let id = self.next_id();
         let start =
             Start { id, kind, recipe, emit, fields: Vec::new(), owner: key, keyed: key.is_some(), parent: None };
@@ -929,6 +936,7 @@ impl System {
             owner,
             keyed,
             held: true,
+            waits: emit.waits,
             parent,
             home: emit.rides.then_some(emit.at),
             shift: [0.; 2],

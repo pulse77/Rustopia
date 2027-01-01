@@ -1116,7 +1116,8 @@ static ROWS: &[Row] = &[
     row(CHEST, &[13396, 13398], 0x64f, Jump, [0., 0.]),
     row(CHEST, &[13394], 0x643, Still, [0., -8.]),
     row(CHEST, &[13394], 0x644, Moving, [-4., -12.]).stream(1, 0.04).jitter(-28., -20.),
-    row(CHEST, &[9376], 0x7f, Always, [-2., -26.]).side(90., 270.).standing(),
+    // Started at each tenth of a second and switched off a frame later.
+    row(CHEST, &[9376], 0x7f, Each(0.1), [-2., -26.]).side(90., 270.).burst(1, 0.01).standing(),
     // ---- Hand, only what `AvatarRenderData::AddClothingParticles` itself starts ----
     // And `SoaringBeastRenderObject`, 5.43 1406f19c0.
     row(HAND, &[13936], 0x6cd, DoubleJump, [0., -64.]).own(look::beast_aura),

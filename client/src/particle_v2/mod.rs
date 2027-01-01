@@ -54,6 +54,9 @@ pub struct Emit {
     /// Held as long as it runs by itself, but not started (again): `OnPunchStart` toggles an
     /// emitter on, and `UpdatePunch` only moves it.
     pub runs_on: bool,
+    /// Not started while the avatar's last one of this kind still runs: `ToggleEmitter` with a
+    /// handle that is alive. A quick next punch then sends out nothing new.
+    pub waits: bool,
 }
 impl Emit {
     pub fn new(kind: u32, at: [f32; 2]) -> Self {
@@ -77,6 +80,7 @@ impl Emit {
             rides: false,
             paused: false,
             runs_on: false,
+            waits: false,
         }
     }
 }

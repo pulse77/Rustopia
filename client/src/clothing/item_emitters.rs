@@ -67,6 +67,8 @@ pub struct State {
     appears: f32,
     /// Seconds until the Golden Silk Scarf sheds again or a pizza steams.
     shed: f32,
+    /// `m_punchCount` at the last update.
+    punches: i32,
     /// A jump was accepted since the last update.
     jumped: bool,
     /// Seconds since Greg the Octopus spat, `m_BackItemPunchParticleEmitTimer`.
@@ -99,6 +101,7 @@ fn steady(kind: u32, per: i32, every: f32) -> Recipe {
 fn now_and_then(kind: u32, low: f32, high: f32) -> Recipe {
     let mut recipe = Recipe::new(kind);
     recipe.emitter = Box::new(move |vars, _| {
+        (vars.inf_particles, vars.inf_life_time) = (true, true);
         (vars.interval_min, vars.interval_max, vars.randomize_interval) = (low, high, true);
     });
     recipe
@@ -386,6 +389,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
         (seat.sitting, seat.item == HIDING_SEAT, seat.tile)
     };
     let moves = player.velocity != [0.; 2];
+    let begins = seen.punching && std::mem::replace(&mut state.punches, player.clothing_punches.count()) != player.clothing_punches.count();
     let along = dir * front + 90.;
     // A little below the middle of what the wearer hits.
     let low = |by: f32| seen.target.map(|[x, y]| [x, y + by]);
@@ -544,8 +548,10 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
         // Mr. Grownopoly's Suitcase, 1401641b0.
         11710 => {
             if let Some(target) = low(16.).filter(|_| item_punch(player, OWN)) {
-                put(0, Emit { target, ..follow(0x470, base, -8., -16.) }, None);
-            } else if moves {
+                // `OnPunchStart` throws one; the next punch none while that emitter still runs.
+                put(0, Emit { target, runs_on: !begins, ..follow(0x470, base, -8., -16.) }, None);
+            }
+            if moves {
                 put(1, follow(0x46f, base, -8., -4.), None);
             }
         }

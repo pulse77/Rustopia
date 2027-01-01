@@ -192,8 +192,20 @@ impl Sent {
     }
 }
 
+/// Classes that keep the emitter of their shot and toggle it on, and whose emitter runs for a
+/// quarter of a second or longer.
+const TOGGLED: [u16; 11] = [11460, 11622, 11786, 11994, 12350, 12402, 12850, 12870, 13326, 13572, 14028];
+
 /// `count` is `m_punchCount` with this punch.
 pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut Rand) -> Sent {
+    let item = puncher(player, kind);
+    let mut out = sends(player, kind, target, count, rand);
+    for (_, emit) in &mut out.0 {
+        emit.waits = TOGGLED.contains(&item);
+    }
+    out
+}
+fn sends(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut Rand) -> Sent {
     let mut out = Sent::default();
     let Some(item) = Some(puncher(player, kind)).filter(|id| *id != 0) else { return out };
     let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));

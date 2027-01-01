@@ -55,6 +55,7 @@ fn every_line_of_the_table_is_read_and_all_its_names_are_known() {
         behind: false,
         owner: None,
         keyed: false,
+        waits: false,
         held: false,
         parent: None,
         home: None,

@@ -137,6 +137,7 @@ struct Last {
 pub fn update(player: &mut Player) {
     let clock = player.pose.clock;
     let (mut begins, mut last) = (false, player.clothing_punches.last);
+    let fresh = last.is_none();
     match &mut player.pose.interaction {
         Some(action) if action.build => last = None,
         Some(action) if action.begun => {
@@ -173,7 +174,8 @@ pub fn update(player: &mut Player) {
     }
     let drawn = clothing::drawn_shots::lasting(player, worn, target);
     for (number, recipe, emit) in drawn.into_iter().chain(clothing::own_punches::lasting(player, worn, target)) {
-        let emit = Emit { runs_on, ..finish(player, emit) };
+        // One that asks for it itself comes only with the first punch in a row.
+        let emit = Emit { runs_on: runs_on || emit.runs_on && !fresh, ..finish(player, emit) };
         player.v2.hold_recipe(u32::from(worn) * 16 + number, recipe, emit);
     }
     if kind == clothing::hand_shots::FROM_HAND {
