@@ -5,11 +5,14 @@
 //!
 //! Cells, places and sizes are from the recording of the 5.63 classes, which could not show how
 //! fast they change. The times and the order of the states are from the 5.43 code only and were
-//! not checked in 5.63. Left out: the four glow rings of the Steampunk Clock, which 5.43 draws and
+//! not checked in 5.63. Celestial Tendrils, the Nest Hat, the fish of 10170, the dragon 6298 and the
+//! dragon of the Draconic Soul Aura are from the 5.43 code as well. Left out: the four glow rings of the Steampunk Clock, which 5.43 draws and
 //! the 5.63 recording does not have.
 use crate::{
     avatar::Player,
+    avatar_animation::AnimationState,
     clothing::effects::{Figure, Motion, Sprite},
+    emotes::{Emote, Rand},
     punch_effects::Body,
 };
 
@@ -26,12 +29,23 @@ const OWL_CROWN: u16 = 11906;
 const OWL_CROWN_2: u16 = 11908;
 const NEPTUNES_CROWN: u16 = 12188;
 const MOON_CLAWS: u16 = 12404;
+const TENDRILS: u16 = 14288;
+const TENDRILS_2: u16 = 14290;
+const NEST_HAT: u16 = 9444;
+pub(super) const AQUA_WINGS: u16 = 10170;
+pub(super) const HEART_AURA: u16 = 10644;
+const SMOKING_DRAGON: u16 = 6298;
+const SOUL_AURA: u16 = 10576;
 const SHAWL_3: u16 = 12418;
 const KOACH: u16 = 13966;
 const SCORCHED_WINGS: u16 = 13968;
 
 const PARTICLES3: &str = "game/particles3.rttex";
 const PARTICLES4: &str = "game/particles4.rttex";
+const PARTICLES2: &str = "game/particles2.rttex";
+const PARTICLES5: &str = "game/particles5.rttex";
+const PARTICLES6: &str = "game/particles6.rttex";
+const LARGE13: &str = "game/particles_large13.rttex";
 const PARTICLES7: &str = "game/particles7.rttex";
 const PARTICLES9: &str = "game/particles9.rttex";
 const COSMETICS1: &str = "game/player_cosmetics1.rttex";
@@ -62,8 +76,22 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         SHAWL_3 => &[COSMETICS2, LARGE7],
         KOACH => &[FEET16],
         SCORCHED_WINGS => &[LARGE11],
+        TENDRILS | TENDRILS_2 => &[LARGE13],
+        NEST_HAT => &[COSMETICS1],
+        AQUA_WINGS => &[PARTICLES5],
+        HEART_AURA => &[LARGE2],
+        SMOKING_DRAGON => &[PARTICLES2],
+        SOUL_AURA => &[PARTICLES6],
         _ => &[],
     }
+}
+
+/// Four pictures that each grow for three seconds and then start again with another look.
+fn growing(ms: u64) -> impl Iterator<Item = (f32, u64)> {
+    (0..4).map(move |n| {
+        let (time, turn) = ((ms + n * 750) % 3000, (ms + n * 750) / 3000 * 4 + n);
+        (0.7 + 1.05 * time as f32 / 3000., turn.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32)
+    })
 }
 
 /// Up in `half` milliseconds and down again, between 0 and 1.
@@ -143,6 +171,137 @@ impl Wings {
             }
         }
         self.frame = self.frame.min(count - 1);
+    }
+}
+
+/// 5.43 `SpriteAnimation::Update` 141022fb0: the next frame comes with the first update that makes
+/// the time more than `step`, and what is over is lost.
+pub(super) fn next_frame(time: &mut f32, step: f32, dt: f32) -> bool {
+    *time += dt * 1000. / step;
+    let next = *time > 1.;
+    if next {
+        *time = 0.;
+    }
+    next
+}
+
+/// Two tentacles that grow while their wearer jumps or punches: `CelestialTendrilsRenderObject`
+/// 5.43 `OnInit`, `Update` and `RenderBackpack` 1409d0170.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Tendrils {
+    flight: Flight,
+    scale: f32,
+    frame: u32,
+    time: f32,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Flight {
+    Ground,
+    Jump,
+    DoubleJump,
+    Fall,
+    Punch,
+}
+impl Default for Tendrils {
+    fn default() -> Self {
+        Self { flight: Flight::Ground, scale: 0.5, frame: 0, time: 0. }
+    }
+}
+impl Tendrils {
+    fn step(&mut self, m: Motion, double_jumps: bool, dt: f32) {
+        self.flight = match self.flight {
+            _ if m.punching => Flight::Punch,
+            _ if m.on_ground => Flight::Ground,
+            _ if m.velocity[1] >= 0. => Flight::Fall,
+            Flight::Ground => Flight::Jump,
+            _ if double_jumps => Flight::DoubleJump,
+            same => same,
+        };
+        let (size, share) = match self.flight {
+            Flight::Punch => (1., 0.005),
+            Flight::DoubleJump => (1., 0.02),
+            Flight::Jump => (1., 0.01),
+            _ => (0.5, 0.005_f32),
+        };
+        self.scale = size + (self.scale - size) * (1. - share).powf(dt * 60.);
+        if next_frame(&mut self.time, if self.flight == Flight::Ground { 100. } else { 50. }, dt) {
+            self.frame = (self.frame + 1) % 15;
+        }
+    }
+}
+
+/// The bird of the Nest Hat: a second of moving annoys it, three make it furious and two of rest
+/// calm it. 5.43 `NestHatRenderObject::RenderHat`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Nest {
+    moved: f32,
+    rested: f32,
+    mood: u32,
+    emote: bool,
+}
+impl Nest {
+    fn step(&mut self, m: Motion, furious: bool, dt: f32) {
+        if m.velocity != [0.; 2] {
+            self.moved += dt;
+            self.rested = 0.;
+            if self.moved > 1. {
+                self.mood = self.mood.max(if self.moved > 3. { 2 } else { 1 });
+            }
+        } else if self.mood == 0 {
+            self.moved = 0.;
+        } else {
+            self.moved += dt;
+            self.rested += dt;
+            if self.rested > 2. {
+                (self.mood, self.moved) = (0, 0.);
+            }
+        }
+        // The emote shows the furious frames and changes nothing.
+        self.emote = furious;
+    }
+    fn cell(self, ms: u64) -> [u32; 2] {
+        let column = match self.mood {
+            _ if self.emote => 30 + frame(ms, 200, 2),
+            0 => 28,
+            1 => 28 + frame(ms, 200, 2),
+            _ => 30 + frame(ms, 200, 2),
+        };
+        [column, 18]
+    }
+}
+
+/// The dragon that comes out of the Draconic Soul Aura during a punch (5.43 `PunchBaseAnimation`,
+/// `PunchStartAnimation`, `PunchIdleAnimation` and `PunchExitAnimation`), with its milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Soul {
+    Rest,
+    Comes(f32),
+    Stays(f32),
+    Leaves(f32),
+}
+impl Soul {
+    fn step(&mut self, punching: bool, dt: f32) {
+        let ms = dt * 1000.;
+        *self = match *self {
+            Self::Rest if punching => Self::Comes(0.),
+            Self::Rest => Self::Rest,
+            Self::Comes(t) if t >= 300. => Self::Stays(0.),
+            Self::Comes(t) => Self::Comes(t + ms),
+            Self::Stays(_) if !punching => Self::Leaves(0.),
+            Self::Stays(t) => Self::Stays(t + ms),
+            Self::Leaves(t) if t >= 300. => Self::Rest,
+            Self::Leaves(t) => Self::Leaves(t + ms),
+        };
+    }
+    fn cell(self) -> Option<[u32; 2]> {
+        let third = |t: f32| (t / 100.) as u32;
+        let column = match self {
+            Self::Rest => return None,
+            Self::Comes(t) => third(t).min(2),
+            Self::Stays(t) => 3 + third(t) % 3,
+            Self::Leaves(t) => 2 - third(t).min(2),
+        };
+        Some([column, 13])
     }
 }
 
@@ -351,6 +510,12 @@ pub struct State {
     glow: f32,
     clock: Clock,
     hand: Hand,
+    tendrils: Tendrils,
+    nest: Nest,
+    /// The size of the dragon's smoke. It is not seen until it is above 0.
+    smoke: f32,
+    puffs: u32,
+    soul: Soul,
 }
 impl Default for State {
     fn default() -> Self {
@@ -371,6 +536,11 @@ impl Default for State {
             glow: 0.,
             clock: Clock { angle: 0., tick: 0., jump: None, jumped: false, fall: None },
             hand: Hand::default(),
+            tendrils: Tendrils::default(),
+            nest: Nest::default(),
+            smoke: 0.,
+            puffs: 0,
+            soul: Soul::Rest,
         }
     }
 }
@@ -383,7 +553,18 @@ pub fn update(player: &mut Player, dt: f32) {
         return;
     }
     let (m, body) = (Motion::of(player), Body::of(player));
-    player.clothing_punches.timed.step(m, body, dt);
+    let (airborne_twice, furious) =
+        (player.double_jumps(), player.pose.state == AnimationState::Emote(Emote::Furious));
+    let state = &mut player.clothing_punches.timed;
+    state.step(m, body, dt);
+    state.tendrils.step(m, airborne_twice, dt);
+    state.nest.step(m, furious, dt);
+    state.soul.step(m.punching, dt);
+    if state.smoke >= 1. {
+        state.puffs += 1;
+        state.smoke = Rand::seeded(state.puffs.wrapping_mul(0x9e37_79b9)).float(-6., -3.);
+    }
+    state.smoke += 0.6 * dt;
 }
 
 impl State {
@@ -478,7 +659,14 @@ impl Pen<'_> {
     }
 
     /// A picture that looks the same on both sides, turned around its middle.
-    fn round(
+    /// `DrawGlow` 1406fc010: another light at another angle each time.
+    fn glows(&mut self, ms: u64) {
+        for (size, look) in growing(ms) {
+            let (angle, alpha) = ((look / 2 % 360) as f32, ((1. - size / 1.75) * 10.).min(1.));
+            self.round(LARGE2, 64, [4 + (look % 2) as u32, 2], -24., size, angle, alpha);
+        }
+    }
+    pub(super) fn round(
         &mut self,
         asset: &'static str,
         px: u32,
@@ -549,16 +737,16 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
         (HARVEST_SHAWL | SHAWL_2, "RenderFrontpack") => {
             let (sheet, row) = if id == SHAWL_2 { (COSMETICS2, 8) } else { (COSMETICS1, 24) };
             let t = (state.since / 500.).min(1.);
-            pen.put(sheet, 32, [4, row], [0.; 2], if state.still { t } else { 1. - t });
+            pen.put(sheet, 32, [4, row], [0.; 2], if state.still { t } else { 0. });
         }
         (SHAWL_3, "RenderFrontpack") if state.still && state.since >= 300. => {
             pen.put(COSMETICS2, 32, [4, 24], [0.; 2], 1.);
         }
         (EAGLE_CROWN, "RenderHat") => {
             if m.punching {
-                pen.put(PARTICLES3, 32, [7, 2 + frame(state.punch as u64, 100, 2)], [0., -16.], 1.);
+                pen.put(PARTICLES3, 32, [7, 2 + frame(state.punch as u64, 100, 2)], [0., -32.], 1.);
             } else if !m.on_ground {
-                pen.put(PARTICLES3, 32, [4 + frame(state.air as u64, 100, 4), 7], [0., -10.], 1.);
+                pen.put(PARTICLES3, 32, [4 + frame(state.air as u64, 100, 4), 7], [0., -26.], 1.);
             }
             pen.put(COSMETICS1, 32, [4, 29], [0., -16.], 1.);
         }
@@ -567,20 +755,18 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
             pen.round(GEAR, 64, [3, 2], -24., 1., clock.angle, 1.);
             pen.round(GEAR, 64, [frame(ms, 1000, 4), 3], -24., 1., 0., 1.);
             pen.round(PARTICLES7, 32, [8, 4], -24., 1., clock.angle, 1.);
-            // `DrawGlow` 1406fc010: four lights, each growing for three seconds and then another
-            // one at another angle.
-            for n in 0..4 {
-                let (time, turn) = ((ms + n * 750) % 3000, (ms + n * 750) / 3000 * 4 + n);
-                let size = 0.7 + 1.05 * time as f32 / 3000.;
-                let look = turn.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32;
-                let angle = (look / 2 % 360) as f32;
-                let alpha = ((1. - size / 1.75) * 10.).min(1.);
-                pen.round(LARGE2, 64, [4 + (look % 2) as u32, 2], -24., size, angle, alpha);
-            }
+            pen.glows(ms);
             for size in [clock.jump, clock.fall].into_iter().flatten() {
                 let before = pen.out.len();
                 pen.round(GEAR, 64, [3, 2], -24., size, clock.angle, size * 40. / 255.);
                 pen.out[before..].iter_mut().for_each(|one| one.additive = true);
+            }
+        }
+        (HEART_AURA, "RenderAura") if !fig.shadow && !m.ghost => {
+            pen.glows(ms);
+            // Four hearts grow in the same time, `DrawAura` 140861bb0.
+            for (size, look) in growing(ms) {
+                pen.round(LARGE2, 64, [2 + (look >> 8) as u32 % 2, 2], -24., size, 0., 1. - size / 1.75);
             }
         }
         (HELPING_HAND, "RenderBackpack") => pen.hand(&state.hand, Body::of(player)),
@@ -615,6 +801,48 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
         (DEMON, "RenderChestBackItem" | "RenderChestItem") => {
             if let Some(n) = state.risen(ms) {
                 pen.put(PARTICLES9, 32, [n, 3], [0., -32.], 1.);
+            }
+        }
+        (SOUL_AURA, "RenderChestBackItem" | "RenderChestItem") => {
+            if let Some(cell) = state.soul.cell() {
+                pen.put(PARTICLES6, 32, cell, [8., -32.], 1.);
+            }
+        }
+        (NEST_HAT, "RenderHat") => {
+            pen.put(COSMETICS1, 32, state.nest.cell(ms), [0., -16.], 1.);
+        }
+        (TENDRILS | TENDRILS_2, "RenderBackpack") if player.pose.state != AnimationState::Dead => {
+            let Tendrils { scale, frame, .. } = state.tendrils;
+            for side in [1., -1.] {
+                let cell = [frame, u32::from(id == TENDRILS_2)];
+                if let Some(one) = pen.put(LARGE13, 64, cell, [32. * scale * side, -12.], 1.) {
+                    (one.alignment, one.scale) = (1, [scale; 2]);
+                    one.flipped ^= side < 0.;
+                }
+            }
+        }
+        // Two fish that change sides: three seconds of swimming and two of rest. They do not turn
+        // with their wearer.
+        (AQUA_WINGS, "RenderBackpack") => {
+            let t = ms % 5000;
+            let back = ms / 5000 % 2 == 1;
+            let way = (36. * t.min(3000) as f32 / 3000.).trunc();
+            let x = if back { way - 18. } else { 18. - way };
+            // At rest they already look where they will go next.
+            let left = back != (t >= 3000);
+            let size = if t < 3000 { 1. + wave(t, 600) * 0.01 } else { 1. };
+            for (column, x, flipped) in [(10, x, !left), (12, -x, left)] {
+                if let Some(one) = pen.put(PARTICLES5, 32, [column + frame(ms, 150, 2), 15], [0., -20.], 1.) {
+                    one.anchor[0] = fig.center + x;
+                    (one.alignment, one.scale, one.flipped) = (1, [size; 2], flipped);
+                }
+            }
+        }
+        (SMOKING_DRAGON, "RenderPants") if state.smoke > 0. => {
+            let size = state.smoke;
+            let at = [20. - 16. * size, 16. * size - 6.];
+            if let Some(one) = pen.put(PARTICLES2, 32, [6, 1], at, (1. - size) * 0.8) {
+                (one.alignment, one.scale, one.additive) = (1, [size; 2], true);
             }
         }
         (KITE, "RenderAura") => {

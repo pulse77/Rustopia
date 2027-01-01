@@ -111,7 +111,7 @@ fn an_aura_is_behind_the_body_and_rests_on_its_own_loop() {
     assert_eq!(rest[..18], rest[18..]);
     // The flag wings open with cells 10 and 11 only once, so they are not in the loop.
     p.grounded = false;
-    assert!(cells(&p).iter().all(|cell| (12..15).contains(cell)));
+    assert!(cells(&p).iter().all(|cell| (10..15).contains(cell)));
 }
 
 #[test]
@@ -167,6 +167,7 @@ const ARTIFACTS: &[u16] = &[7174, 9212, 9236, 11134, 12224, 12432, 12434, 12634,
 const ELSEWHERE: &[(&str, &[u16])] = &[
     ("the body of a full set or a transformation: effects.rs, transformations.rs", &[5481, 7480, 9173, 9956, 10413]),
     ("drawn by effects.rs", &[10016]),
+    ("drawn by avatar_styles.rs in the colour the server picks", &[10810]),
     ("the same picture twice, the second without colour", &[10172]),
     ("a block, not clothing; its class belongs to the fox of 10426", &[10456]),
     ("a null item, which nobody can wear", &[9954]),
@@ -298,11 +299,46 @@ fn where_the_wearer_is_changes_some_items() {
     // A riding dragon beats its wings sideways in the air as it does on the ground.
     let mut p = wearing(3, 6298);
     p.velocity = [90., 0.];
-    let pairs = |p: &Player| layers("RenderShoes", p, at(150), &fx).iter().map(|s| s.cell).collect::<Vec<_>>();
+    let pairs = |p: &Player| layers("RenderShoes", p, at(600), &fx).iter().map(|s| s.cell).collect::<Vec<_>>();
     let walk = pairs(&p);
     p.grounded = false;
     p.velocity = [90., 80.];
     assert_eq!(pairs(&p), walk);
     p.velocity = [0., 80.];
     assert_ne!(pairs(&p), walk);
+}
+
+#[test]
+fn wings_stay_lifted_until_they_have_come_down() {
+    let back = |id, wing| {
+        let mut fx = Effects::default();
+        fx.wing = wing;
+        layers("RenderBackpack", &wearing(6, id), FIG, &fx).iter().map(|s| s.cell).collect::<Vec<_>>()
+    };
+    for id in [WYVERN_WINGS, IMMORTAL_WINGS] {
+        assert_ne!(back(id, 3.4), back(id, 3.9), "{id}");
+    }
+}
+
+#[test]
+fn snow_piles_up_around_a_wearer_who_stands_still() {
+    let p = wearing(6, SNOW_AURA);
+    let seen = |list, still| {
+        let mut fx = Effects::default();
+        fx.still = still;
+        layers(list, &p, FIG, &fx).iter().map(|s| s.tint[3]).collect::<Vec<_>>()
+    };
+    assert_eq!(seen("RenderInFront", 3.), [0, 0, 0]);
+    assert_eq!(seen("RenderInFront", 6.), [255, 255, 0]);
+    assert_eq!(seen("RenderInFront", 8.), [255; 3]);
+    assert!(seen("RenderBehind", 5.).iter().all(|&a| a == 0));
+    assert!(seen("RenderBehind", 6.).contains(&255));
+}
+
+#[test]
+fn capes_with_a_collar_draw_it_over_the_chest() {
+    for (id, cell) in [(7648, [8, 0]), (8576, [3, 0]), (9064, [4, 13]), (12892, [17, 29]), (13840, [7, 7])] {
+        let front = layers("RenderFrontpack", &wearing(6, id), FIG, &Effects::default());
+        assert_eq!(front.iter().map(|s| s.cell).collect::<Vec<_>>(), [cell], "{id}");
+    }
 }

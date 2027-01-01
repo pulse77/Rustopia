@@ -87,6 +87,20 @@ class Native:
         self._press("Enter World")
         wait(lambda: self._shown("WorldSpecificGUI/GameMenu"), 30, "entering the world")
 
+    def clear_view(self):
+        """Drag the inventory off the screen by its handle, so that pictures show the world."""
+        rpc = self.game.state["script"].exports_sync
+        path = "root/GUI/WorldSpecificGUI/GameMenu/ItemsParent/InventoryGrab"
+        rows = {r["path"]: r for r in rpc.screen(True)}
+        x, y = 0, -rows[path]["size"][1] / 2  # Its place is that of its lower edge.
+        parts = path.split("/")
+        for i in range(len(parts)):
+            pos = (rows.get("/".join(parts[:i + 1])) or {}).get("pos") or [0, 0]
+            x, y = x + pos[0], y + pos[1]
+        rpc.bag_scroll([[5, "press", x, y], *([6 + i, "move", x, y + (766 - y) * (i + 1) / 25] for i in range(25)),
+                        [40, "release", x, 766]], 60)
+        wait(lambda: rpc.bag_scroll_result()["done"], 10, "moving the inventory")
+
     def script(self, inputs, updates):
         self.game.gt563_script(inputs, updates)
 
@@ -154,6 +168,10 @@ class Rust:
         self.sha256 = hashlib.sha256(self.exe.read_bytes()).hexdigest()
         game = Path(os.environ["LOCALAPPDATA"]) / "Growtopia"
         self.profile.mkdir(parents=True, exist_ok=True)
+        # No mod is on, and none of the overlays that are on for a new player.
+        mods = self.profile / "GrowtopiaRewrite/mods.json"
+        mods.parent.mkdir(exist_ok=True)
+        mods.write_text('{"flags": []}', encoding="utf-8")
         self.process = subprocess.Popen(
             [str(self.exe), "--control", "--protocol", "5.62", "--server", self.server, "--no-audio",
              "--assets", str(game), "--items", str(game / "cache/items.dat")],
@@ -188,6 +206,9 @@ class Rust:
         self._request("join", world=world)
         self._wait_status(lambda s: s["page"] == "World" and s.get("world", {}).get("name") == world
                           and s.get("player"), 30, "entering the world")
+
+    def clear_view(self):
+        self._request("clear_view")
 
     def script(self, inputs, updates):
         self._request("script", inputs=inputs, updates=updates)

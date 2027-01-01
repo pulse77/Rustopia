@@ -96,6 +96,13 @@ fn control_command(
         client.action(Action::Connect, now);
         return Ok(json!({ "ok": true, "note": "signing in with the saved login; poll status" }));
     }
+    if cmd == "clear_view" {
+        // Folds the inventory and the chat away, as dragging both handles does.
+        let hud = &mut client.hud;
+        (hud.inventory_open, hud.console_open, hud.chat_open) = (false, false, false);
+        (hud.inventory_y, hud.console_y) = (1120., 0.);
+        return Ok(json!({ "ok": true }));
+    }
     if cmd == "script" {
         let scene = client.script_scene().ok_or("a script needs a loaded world")?;
         let updates = client.parity.start(request, scene)?;

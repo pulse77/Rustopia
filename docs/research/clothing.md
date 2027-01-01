@@ -181,7 +181,7 @@ Tentacles 8586 (0xdd), Rayman's Hair 5482 (0x38), Rayman's charge (0x37), Dracon
   face and emotion values and the punch sound are read but not used. `onIce` and
   `onMud` are always false; no installed file asks for them.
 - The classes in `clothing-classes.tsv` with source `code`, other than the items named above. That
-  is the work list. Three weapons there (10442, 10800, 11622) have no followed constructor.
+  is the work list.
 - Special cases seen but not ported: Cape of Shadows 2642 (jump shadow), sparkles of hats 2486 and
   4626, shoes 3696, chest 8924 and hands 2450, 7574 and 7760, comet hair 8306, idle splashes of
   4946 and 6372, back item 7416, Matrix Visor 11384, and the jump cases of 11288 and 13258.
@@ -240,7 +240,7 @@ the leftovers: 5088, 5200, 5206, 10044, 11306, 14048, 14068 and 14070.
   and punches aimed along our arm. Not explained: 11542 and 12860 facing left (10 to 40 px) and the
   punch of 9606 (23 px).
 - 5.43 only: the front rockets of 14048. 5088's tassels snap instead of easing.
-- Missing: 10442, 10800 and 11622 (no drawing class found), 15022 (needs its config file), the strings
+- Missing: 15022 (needs its config file), the strings
   of yo-yos, balloons and kites, thrown states, punch-start animations, small arm recoil, the seated
   legs of 11306 and 14048, 5266 (depends on nearby tiles), and 10686 (off by 1 px).
 - Changed wearers (`clothing/guests.rs`): missing are the Beastformers' wings and trail.
@@ -276,3 +276,22 @@ running game yet.
   by item the order is that of the slots, so the charm wins over the hand. Unit tests only.
   Missing: an Axe of Ragnarok (14072) that is stuck in a block or flies back, and the rest angles
   some classes have on mannequins. 14050 sets arms only where no player is behind the figure.
+
+## Compared with the running game (2027-01-01)
+
+515 worn items were filmed on the original 5.63 and on ours with the same inputs: standing, walking,
+punching, jumping and falling. The same timeline was also played to the 5.63 classes themselves, run
+from the memory image, and compared with ours frame by frame. Films settle what the second method gets
+wrong: tables that the game fills on first use read as zero there, timers kept by the avatar stand
+still, and the clock of an item starts when it is put on, so a constant shift in phase is no difference.
+
+- `clothing/animated.rs` holds items that keep a state over several poses: petals, Wings of Glory, the
+  Cloak of Hoveration, jellyfish, circling signs, scarves, capes that close, halos and others. Its
+  numbers were read in 5.43 and checked against the 5.63 timeline.
+- A season crown has no outline around its jewels. Cloak of Hoveration flares after its wearer stands
+  still. Both were seen in the original.
+- Not ported: the short blink of lit Wings of Glory, petals six pixels higher with Grow Bumble Bot
+  shoes and while sitting or lying, and the second walking picture of the zombie horse.
+- Known differences: ground mist of 11750 and 11752 is too low and bright, 9730 is too bright, and
+  13458 and 13460 have too much ground smoke. The films were made before the last fixes and have to be
+  repeated. Only facing right was compared.

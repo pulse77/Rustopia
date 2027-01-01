@@ -1332,12 +1332,19 @@ pub struct View<'a> {
     pub selector: &'a crate::world_view::Selector,
 }
 
+/// How far a hill strip has moved. 5.43 `DrawHill` 1408e4b50, 5.63 14026fae0:
+/// floor((i + 1) * 0.2 * -camX * m_scale). Only backgrounds with `m_scaleOnTheFly` follow the zoom.
+/// This one does not: 5.63 had m_scale 1 at zoom 2, read from the running game.
+fn hill_shift(camera: f32, depth: f32) -> f32 {
+    -(camera * depth).ceil()
+}
+
 pub(crate) fn default_background(
     c: &mut Canvas,
     res: &Resources,
     time: f32,
     detail: f32,
-    world: Option<(&WorldSky, [f32; 2], f32)>,
+    world: Option<(&WorldSky, [f32; 2])>,
 ) {
     let w = c.width as f32;
     let h = c.height as f32;
@@ -1365,7 +1372,7 @@ pub(crate) fn default_background(
     }
     // Original depth bands alternate clouds and three hills, drifting horizontally.
     for band in 0..4 {
-        for cloud in world.map_or(&res.clouds, |(sky, _, _)| &sky.clouds) {
+        for cloud in world.map_or(&res.clouds, |(sky, _)| &sky.clouds) {
             let (lo, hi) = match band {
                 0 => (0., 0.2),
                 1 => (0.2, 0.4),
@@ -1375,7 +1382,7 @@ pub(crate) fn default_background(
             if cloud.depth < lo || cloud.depth >= hi || detail <= 0.4 {
                 continue;
             }
-            let (cx, cy, cw, ch) = if let Some((_, origin, _)) = world {
+            let (cx, cy, cw, ch) = if let Some((_, origin)) = world {
                 let x = cloud.x * cloud.depth - origin[0];
                 let y = cloud.y * cloud.depth - origin[1];
                 let cw = 197. * cloud.depth;
@@ -1448,8 +1455,7 @@ pub(crate) fn default_background(
             let top = h + 2. + offset * scale - height * scale;
             // Windows 14012d6dc floors the parallax shift before wrapping.
             let start = match world {
-                // 5.43 DrawHill 1408e4b50: floor((i + 1) * 0.2 * -camX * zoom).
-                Some((_, [x, _], zoom)) => -(x * depth * zoom).ceil().rem_euclid(w),
+                Some((_, [x, _])) => hill_shift(x, depth).rem_euclid(w),
                 None => -(time * 12. * depth + phase * w).rem_euclid(w),
             };
             for ix in 0..2 {
@@ -2405,6 +2411,13 @@ mod parallel_tests {
         }
     }
 
+    /// Camera places of the running 5.63 game at zoom 2, where its background's scale was 1.
+    #[test]
+    fn the_hills_of_the_default_sky_do_not_follow_the_zoom() {
+        for (camera, far, middle, near) in [(1514., -303., -606., -909.), (554., -111., -222., -333.)] {
+            assert_eq!([0.2, 0.4, 0.6].map(|depth| super::hill_shift(camera, depth)), [far, middle, near]);
+        }
+    }
     #[test]
     fn filtering_matches_the_per_channel_formula() {
         let mut seed = 1u32;

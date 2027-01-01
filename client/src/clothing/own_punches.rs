@@ -53,6 +53,36 @@ pub fn puncher(player: &Player, kind: u8) -> u16 {
     slot(kind).map_or(0, |slot| player.looks()[slot])
 }
 
+/// The endless ones of these classes, which their `OnPunchStop` switches off again.
+pub(super) fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32, Arc<Recipe>, Emit)> {
+    let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
+    match item {
+        // Sgt. Stuffins' Wings, 5.63 1400a7e70: sparkles and what flies at the target.
+        12842 => {
+            let mut sparkles = Recipe::new(0x5ae);
+            sparkles.emitter = Box::new(|vars, _| vars.particles_per_emission = 4);
+            let at = |up: f32| [body.middle, body.bottom - up * sy];
+            vec![
+                (8, Arc::new(sparkles), Emit::new(0x5ae, at(4.))),
+                (9, Arc::new(Recipe::new(0x5af)), Emit { target, ..Emit::new(0x5af, at(12.)) }),
+            ]
+        }
+        // The shine at the PearlBracelet, 1407f3920.
+        12184 => {
+            let [x, y] = body.hand(player.pose.angles[1], 6., 4.);
+            let at = [x + body.dir * 3.5 * sy, y - 3.];
+            vec![(8, Arc::new(Recipe::new(0x4f1)), Emit::new(0x4f1, at))]
+        }
+        // And at the WizardWand, 1406b9680.
+        12412 => {
+            let [x, y] = body.hand(player.pose.angles[0], 6., 4.);
+            let at = [x + body.dir * (16. * sx + 18. * sy), y - 4. * sx];
+            vec![(8, Arc::new(Recipe::new(0x55c)), Emit { target, angle: body.dir, ..Emit::new(0x55c, at) })]
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// `TransformItemsRenderObject`: something thrown from beside the avatar's middle, up to six
 /// pixels off the line to the target.
 struct Thrown {
@@ -312,14 +342,6 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
             let variant = i32::from(item == 12836);
             out.plain(Emit { variant, ..Emit::new(0x5b9, [body.middle, body.bottom - 20. * sy]) });
         }
-        // Sgt. Stuffins' Wings, 5.63 1400a7e70: sparkles and what flies at the target.
-        12842 => {
-            let mut sparkles = Recipe::new(0x5ae);
-            sparkles.emitter = Box::new(|vars, _| vars.particles_per_emission = 4);
-            let at = |up: f32| [body.middle, body.bottom - up * sy];
-            out.0.push((Some(Arc::new(sparkles)), Emit::new(0x5ae, at(4.))));
-            out.plain(Emit { target, ..Emit::new(0x5af, at(12.)) });
-        }
         // Scepter of Shadows, 5.63 1400a4cc0.
         12862 => {
             let [x, y] = body.on_seat(player).hand(player.pose.angles[1], 0., 0.);
@@ -378,14 +400,12 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
         12184 => {
             let [x, y] = body.hand(player.pose.angles[1], 6., 4.);
             let at = [x + body.dir * 3.5 * sy, y - 3.];
-            out.plain(Emit::new(0x4f1, at));
             out.plain(Emit { target, angle: (count % 3) as f32, ..Emit::new(0x4f2, at) });
         }
         // WizardWand 1406b9680.
         12412 => {
             let [x, y] = body.hand(player.pose.angles[0], 6., 4.);
             let at = [x + body.dir * (16. * sx + 18. * sy), y - 4. * sx];
-            out.plain(Emit { target, angle: body.dir, ..Emit::new(0x55c, at) });
             out.plain(Emit { target, angle: (count % 3) as f32, ..Emit::new(0x55d, at) });
         }
         // SchoolBag 140713760: three things from the bag in turn.

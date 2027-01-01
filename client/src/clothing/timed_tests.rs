@@ -200,6 +200,7 @@ fn every_item_loads_the_sheets_it_draws_from() {
         let (mut s, mut drawn) = (State::default(), 0);
         for m in moments.into_iter().flat_map(|m| [m; 30]) {
             run(&mut s, m, 0.05);
+            s.soul.step(m.punching, 0.05);
             let mut player = crate::avatar::tests::scene().2;
             player.clothing_punches.timed = s;
             let fig = Figure { center: 0., bottom: 0., tint: [255; 4], shadow: false, ms: 1000 };

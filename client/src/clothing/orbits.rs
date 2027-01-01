@@ -6,9 +6,8 @@
 //! `PlanetarySovereignRenderObject::RenderCrystal`, `CauldronOfDagdaRenderObject::RenderCauldron`.
 //! The numbers were checked against the draws of the 5.63 classes, run from the memory image.
 //! Here the rounds follow the clock; in the original those of the shamrocks, the chakram and the
-//! Soulbinder start when the item is put on.
-//!
-//! Missing: the cauldron circles four times as fast while punching.
+//! Soulbinder start when the item is put on. The cauldron has a clock of its own, `PunchState::cauldron`,
+//! which runs four times as fast during a punch.
 use crate::clothing::effects::{Figure, Sprite};
 use std::f32::consts::TAU;
 

@@ -59,6 +59,7 @@ pub mod stances;
 pub mod surfing;
 /// Items whose pictures depend on what their wearer did before.
 pub mod timed;
+pub mod animated;
 /// Effects of held weapons with a class of their own.
 pub mod doom_staff;
 pub mod drawn_shots;

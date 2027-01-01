@@ -94,7 +94,7 @@ fn legs_vanish_inside_cars_but_not_on_boards() {
 fn a_sleigh_has_six_reindeer_on_reins() {
     let mut db = crate::avatar::tests::scene().1;
     let blank = db.records[0].clone();
-    db.records = (0..7700).map(|id| ItemInfo { id, texture: b"a.rttex".to_vec(), ..blank.clone() }).collect();
+    db.records = (0..11500).map(|id| ItemInfo { id, texture: b"a.rttex".to_vec(), ..blank.clone() }).collect();
     let fig = Figure { center: 100., bottom: 200., tint: [255; 4], ms: 0, shadow: false };
     let parts = |p: &Player| carriage_parts(p, &db, fig, [255; 4], [0.; 2]);
     let mut p = rider(5422);
@@ -110,6 +110,17 @@ fn a_sleigh_has_six_reindeer_on_reins() {
     let Part::Picture(first) = &parts(&p).unwrap()[0] else { panic!() };
     assert_eq!((first.anchor, first.flipped), ([76., 200.], true));
     assert_eq!(parts(&rider(592)), None);
+    // Two sea horses ahead of both halves of the chariot and their glow; the reins start at the
+    // wearer. The sledge has two dogs, two feet and itself.
+    let count = |id| {
+        let all = parts(&rider(id)).unwrap();
+        let reins = all.iter().filter(|part| matches!(part, Part::Rein { .. })).count();
+        (reins, all.len() - reins)
+    };
+    assert_eq!((count(11012), count(11456).0), ((2, 6), count(11456).0));
+    let all = parts(&rider(11012)).unwrap();
+    let first = all.iter().find_map(|part| match part { Part::Rein { to, .. } => Some(*to), _ => None });
+    assert_eq!(first, Some([100., 191.]));
     assert_eq!(carriage_lift(&rider(7908)), -9.);
 }
 

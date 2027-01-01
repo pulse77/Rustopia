@@ -141,7 +141,7 @@ pub struct Spawn {
 #[derive(Clone, Debug)]
 pub struct Effects {
     /// Frame of the wings, 0 to 3.9, and the step of their flap.
-    wing: f32,
+    pub(super) wing: f32,
     flap: u8,
     /// `m_bHandItemActive` and `m_bBackItemActive`.
     active: [bool; 2],
@@ -151,13 +151,19 @@ pub struct Effects {
     fast: f32,
     slow: f32,
     crazy: f32,
+    /// Angles of `classes::SWAYING`.
+    pub(super) sway: [f32; 4],
+    /// Seconds since the last movement up or down and since the last landing.
+    pub(super) afloat: f32,
+    /// Seconds of standing still, for the Snow Aura.
+    pub(super) still: f32,
     rand: Rand,
     spawns: Vec<Spawn>,
 }
 impl Default for Effects {
     fn default() -> Self {
         Self {
-            wing: 3.,
+            wing: 3.9,
             flap: 0,
             active: [false; 2],
             bubble: 0.,
@@ -165,6 +171,9 @@ impl Default for Effects {
             fast: 0.,
             slow: 0.,
             crazy: 0.,
+            sway: [0.; 4],
+            afloat: 3600.,
+            still: 0.,
             rand: Rand::default(),
             spawns: Vec::new(),
         }
@@ -268,6 +277,15 @@ impl Effects {
             self.jumps = 0;
         }
         self.beat(worn, m, dt);
+        self.afloat = if m.velocity[1] != 0. || !m.on_ground { 0. } else { self.afloat + dt };
+        let still = worn[BACK] == 10500 && worn[1] != 10048 && m.velocity == [0.; 2] && !m.ghost;
+        self.still = if still { self.still + dt } else { 0. };
+        // LerpFloat by a tenth on every frame.
+        let kept = 0.9_f32.powf(dt * 60.);
+        for (angle, (_, target)) in self.sway.iter_mut().zip(super::classes::SWAYING) {
+            let target = target(m.velocity);
+            *angle = target + (*angle - target) * kept;
+        }
         let bubbling = self.bubble > 0.;
         self.bubble = (self.bubble - dt).max(0.);
         let fast = tick(&mut self.fast, FAST_TICK, dt);

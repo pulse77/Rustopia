@@ -14,7 +14,7 @@ use crate::{
     avatar_animation::AnimationState,
     avatar_render::color,
     clothing::{
-        effects::{Figure, Motion, Sprite, glow, pulse},
+        effects::{Figure, Motion, Sprite, pulse},
         timed::Pen,
     },
     emotes::Rand,
@@ -481,12 +481,7 @@ pub(super) fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure,
                 if cell != x && (!opaque || m.ghost) {
                     continue;
                 }
-                let Some(hat) = pen.put(COSMETICS2, 32, [cell, 13], [0., -16.], alpha).copied() else { continue };
-                if !fig.shadow {
-                    pen.out.pop();
-                    pen.out.extend(glow(hat, ms));
-                    pen.out.push(hat);
-                }
+                pen.put(COSMETICS2, 32, [cell, 13], [0., -16.], alpha);
             }
         }
         (VOLCANIC | VOLCANIC_BLUE, "RenderChestBackItem" | "RenderChestItem") => {

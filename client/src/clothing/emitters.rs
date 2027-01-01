@@ -100,6 +100,10 @@ enum When {
     Still,
     /// Faster than this to either side.
     Sideways(f32),
+    /// The same, once the wearer has neither risen, fallen nor landed for so many seconds.
+    SidewaysAfter(f32, f32),
+    /// Until then.
+    Afloat(f32),
     /// The same, on the ground.
     Walking(f32),
     /// The same, and not in a punch.
@@ -544,15 +548,15 @@ static ROWS: &[Row] = &[
     row(SHOES, &[7654], 0x95, Moving, [0., 0.]).side(0., 180.).count(2),
     row(SHOES, &[12042], 0x303, Sideways(0.1), [-4., -4.]),
     row(SHOES, &[10990], 0x303, Sideways(0.1), [-29., -4.]),
-    row(SHOES, &[11356], 0x303, Sideways(0.1), [-10., -4.]),
-    row(SHOES, &[11356], 0x3dd, Jump, [4., -6.]),
-    row(SHOES, &[11356], 0x3dd, Jump, [-6., -6.]),
-    row(SHOES, &[11356], 0x3dd, Jump, [23., -6.]),
-    row(SHOES, &[11356], 0x3dd, Jump, [14., -6.]),
-    row(SHOES, &[11356], 0x3de, Jump, [4., -1.]),
-    row(SHOES, &[11356], 0x3de, Jump, [-6., -1.]),
-    row(SHOES, &[11356], 0x3de, Jump, [23., -1.]),
-    row(SHOES, &[11356], 0x3de, Jump, [14., -1.]),
+    row(SHOES, &[11356], 0x303, SidewaysAfter(0.1, 5.), [-10., -4.]),
+    row(SHOES, &[11356], 0x3dd, Afloat(5.), [4., -6.]),
+    row(SHOES, &[11356], 0x3dd, Afloat(5.), [-6., -6.]),
+    row(SHOES, &[11356], 0x3dd, Afloat(5.), [23., -6.]),
+    row(SHOES, &[11356], 0x3dd, Afloat(5.), [14., -6.]),
+    row(SHOES, &[11356], 0x3de, Afloat(5.), [4., -1.]),
+    row(SHOES, &[11356], 0x3de, Afloat(5.), [-6., -1.]),
+    row(SHOES, &[11356], 0x3de, Afloat(5.), [23., -1.]),
+    row(SHOES, &[11356], 0x3de, Afloat(5.), [14., -1.]),
     row(SHOES, &[8018, 9034], 0xdd, ChanceWalking(2), [0., 0.]).to(0.).speed(Scale),
     row(SHOES, &[9174], 0x128, EachWalking(FAST), [0., 0.]).to(0.).speed(Scale),
     row(SHOES, &[11168], 0x366, Sideways(0.1), [10., -4.]),
@@ -1268,6 +1272,8 @@ struct Events {
     respawned: bool,
     /// Seconds of standing idle, and since the last respawn.
     rested: f32,
+    /// Seconds since the last movement up or down and since the last landing.
+    level: f32,
     alive: f32,
     /// In the air after a jump.
     leapt: bool,
@@ -1297,6 +1303,8 @@ fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
         Moving => moving,
         Still => !moving,
         Sideways(over) => vx.abs() > over,
+        SidewaysAfter(over, seconds) => vx.abs() > over && events.level >= seconds,
+        Afloat(seconds) => events.level < seconds,
         Walking(over) => m.on_ground && vx.abs() > over,
         WalkingCalm(over) => m.on_ground && !m.punching && vx.abs() > over,
         Vertical => vy != 0.,
@@ -1370,6 +1378,8 @@ pub struct Emitters {
     jumped: bool,
     respawned: bool,
     rested: f32,
+    /// None before the first.
+    level: Option<f32>,
     /// None before the first respawn.
     alive: Option<f32>,
     leapt: bool,
@@ -1446,6 +1456,7 @@ impl Emitters {
         let count = |time: &mut Option<f32>, again: bool| {
             *time = if again { Some(0.) } else { time.map(|time| (time + dt).min(3600.)) };
         };
+        count(&mut self.level, m.velocity[1] != 0. || !m.on_ground);
         count(&mut self.alive, respawned);
         count(&mut self.since[0], jumped);
         count(&mut self.since[1], jumped && body.winged);
@@ -1459,6 +1470,7 @@ impl Emitters {
             walked: now.walking && !before.walking,
             respawned,
             rested: self.rested,
+            level: self.level.unwrap_or(f32::INFINITY),
             alive: self.alive.unwrap_or(f32::INFINITY),
             leapt: self.leapt,
             since: self.since.map(|time| time.unwrap_or(f32::INFINITY)),

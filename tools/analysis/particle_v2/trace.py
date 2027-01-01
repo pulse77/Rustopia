@@ -550,7 +550,9 @@ class Tr:
         s.ebase=bytes(uc.mem_read(EM,0x358)); s.ebmem={k-EM:v for k,v in s.mem.items() if EM<=k<EM+0x358}
         s.conc['i']=0; s.conc['slot']=3
         per=s.vars['per']; per=per if isinstance(per,int) else 1
-        s.dom['i']=list(range(max(per,1))) if per<=64 else None
+        # Whoever starts an emitter of one particle may ask for more (the wings of 6144 do).
+        if per<=1: per=16
+        s.dom['i']=list(range(per)) if per<=64 else None
         if s.dom['i']==[0]: s.bind['i']=0
         for fn in PARTS:
             sp=STK+0xf0000

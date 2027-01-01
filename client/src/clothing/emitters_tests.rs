@@ -141,10 +141,21 @@ fn an_air_jump_sends_its_burst_once_and_a_ground_jump_does_not() {
     body.winged = false;
     state.jump();
     assert!(state.ask(&body, FRAME).is_empty());
-    // Jump shoes fire on both.
+}
+
+#[test]
+fn rocket_shoes_burn_in_the_air_and_for_five_seconds_after_a_landing() {
+    let (ground, mut air) = (wearing(SHOES, 11356), wearing(SHOES, 11356));
+    air.wearer.motion.on_ground = false;
     let mut state = emitters();
-    state.jump();
-    assert_eq!(state.ask(&wearing(SHOES, 11356), FRAME).len(), 8);
+    assert!(state.ask(&ground, FRAME).is_empty());
+    assert_eq!(state.ask(&air, FRAME).len(), 8);
+    // A frame never counts for more than a quarter of a second.
+    for _ in 0..19 {
+        assert_eq!(state.ask(&ground, 0.25).len(), 8);
+    }
+    state.ask(&ground, 0.25);
+    assert!(state.ask(&ground, 0.25).is_empty());
 }
 
 #[test]

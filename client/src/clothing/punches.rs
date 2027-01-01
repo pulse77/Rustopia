@@ -77,6 +77,8 @@ pub struct State {
     pub staff: clothing::doom_staff::State,
     /// What the items of `clothing::timed` remember.
     pub timed: clothing::timed::State,
+    /// What the items of `clothing::animated` remember.
+    pub animated: clothing::animated::State,
     /// What the items of `clothing::own_pictures` remember.
     pub pictures: clothing::own_pictures::State,
     /// What the items of `clothing::stances` remember.
@@ -143,7 +145,8 @@ pub fn update(player: &mut Player) {
         let emit = finish(player, emit);
         player.v2.hold(u32::from(worn) * 16 + number, emit);
     }
-    for (number, recipe, emit) in clothing::drawn_shots::lasting(player, worn, target) {
+    let drawn = clothing::drawn_shots::lasting(player, worn, target);
+    for (number, recipe, emit) in drawn.into_iter().chain(clothing::own_punches::lasting(player, worn, target)) {
         let emit = finish(player, emit);
         player.v2.hold_recipe(u32::from(worn) * 16 + number, recipe, emit);
     }

@@ -111,10 +111,14 @@ fn sounds_come_from_the_item_of_the_slot() {
 #[test]
 fn the_wand_and_the_bracelet_flash_and_shoot() {
     for (item, kinds) in [(12412, [0x55c, 0x55d]), (12184, [0x4f1, 0x4f2])] {
-        let all = sent(&mut wearing(5, item), 237, 5);
-        assert_eq!([all[0].1.kind, all[1].1.kind], kinds);
-        assert_eq!(all[0].1.at, all[1].1.at);
-        assert_eq!((all[1].1.angle, all[1].1.target), (2., TARGET));
+        let mut p = wearing(5, item);
+        let all = sent(&mut p, 237, 5);
+        // The flash has no end of its own, so it is held only while the punch lasts.
+        let held = lasting(&p, item, TARGET);
+        assert_eq!((all.len(), held.len()), (1, 1));
+        assert_eq!([held[0].2.kind, all[0].1.kind], kinds);
+        assert_eq!(held[0].2.at, all[0].1.at);
+        assert_eq!((all[0].1.angle, all[0].1.target), (2., TARGET));
     }
 }
 
@@ -160,11 +164,13 @@ fn a_cape_booms_and_a_scepter_draws_speed_lines() {
 }
 #[test]
 fn stuffed_wings_sparkle_and_shoot() {
-    let out = sent(&mut wearing(6, 12842), 246, 0);
-    assert_eq!(out.iter().map(|o| o.1.kind).collect::<Vec<_>>(), [0x5ae, 0x5af]);
-    assert!(out[0].1.at[1] > out[1].1.at[1]);
+    let mut p = wearing(6, 12842);
+    assert!(sent(&mut p, 246, 0).is_empty());
+    let out = lasting(&p, 12842, TARGET);
+    assert_eq!(out.iter().map(|o| o.2.kind).collect::<Vec<_>>(), [0x5ae, 0x5af]);
+    assert!(out[0].2.at[1] > out[1].2.at[1]);
     let mut vars = EmitterVars::default();
-    (out[0].0.as_ref().unwrap().emitter)(&mut vars, &mut Rand::default());
+    (out[0].1.emitter)(&mut vars, &mut Rand::default());
     assert_eq!(vars.particles_per_emission, 4);
 }
 #[test]
@@ -226,4 +232,24 @@ fn a_cannon_a_staff_and_a_dinosaur_fire() {
     assert_eq!(kinds(&mut dinosaur, 244), [0x6a5]);
     dinosaur.extra.seat.sitting = true;
     assert!(kinds(&mut dinosaur, 244).is_empty());
+}
+/// A kind without an end, sent off like a shot, would stay on the player for good.
+#[test]
+fn no_punch_sends_off_an_endless_emitter() {
+    let kinds = include_str!("../particle_v2/kinds.txt").lines().filter(|l| !l.starts_with('#'));
+    let endless: Vec<u32> = kinds
+        .map(|l| l.split('|').next().unwrap())
+        .filter(|l| l.contains(" inf= 1") && l.contains(" inflife= 1"))
+        .map(|l| l.split(' ').next().unwrap().parse().unwrap())
+        .collect();
+    assert!(endless.contains(&0x5af));
+    for item in [12184u16, 12412, 12842, 11994, 12870, 12862, 13688, 12866, 14220] {
+        for (slot, kind) in [(HAND, 237), (6, 246)] {
+            for (recipe, emit) in sent(&mut wearing(slot, item), kind, 0) {
+                if recipe.is_none() {
+                    assert!(!endless.contains(&emit.kind), "{item}: {:#x}", emit.kind);
+                }
+            }
+        }
+    }
 }

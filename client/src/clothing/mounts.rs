@@ -328,16 +328,23 @@ struct Carriage {
 }
 const REINS: [f32; 2] = [3., -8.];
 #[rustfmt::skip]
-const CARRIAGES: [Carriage; 4] = [
+const CARRIAGES: [Carriage; 6] = [
     Carriage { shoes: 5422, animal: 2224, count: 6, apart: 24., reins: 0x400ab4ff, tied: [8., -14.], ahead: [0., 0.], down: 0., feet: false },
     Carriage { shoes: 7432, animal: 7430, count: 4, apart: 30., reins: 0x0e640aff, tied: REINS, ahead: [20., 0.], down: 0., feet: true },
     Carriage { shoes: 7654, animal: 7674, count: 2, apart: 25., reins: 0x223d89ff, tied: REINS, ahead: [0., 0.], down: 0., feet: true },
     Carriage { shoes: 7908, animal: 6194, count: 2, apart: 15., reins: 0x271c57ff, tied: REINS, ahead: [10., 9.], down: 9., feet: true },
+    // Its two sea horses start with the one further ahead, and 5.43 `RenderReins` 14080a780 ties them in the other order.
+    Carriage { shoes: CHARIOT, animal: 11010, count: 2, apart: 28., reins: 0xf0af00ff, tied: [0., -14.], ahead: [10., 5.], down: 3., feet: false },
+    Carriage { shoes: 11456, animal: 10454, count: 4, apart: 30., reins: 0xfacd00ff, tied: REINS, ahead: [20., 0.], down: 0., feet: true },
 ];
+/// Neptune's Chariot, 5.43 `NeptunesChariotRenderObject`.
+const CHARIOT: u16 = 11012;
 const REINDEER: &str = "game/petrain2.rttex";
 
 fn carriage(player: &Player) -> Option<&'static Carriage> {
-    CARRIAGES.iter().find(|c| c.shoes == player.looks()[SHOES] && !ghost(player))
+    // The chariot is let go on a climbing wall.
+    let hangs = player.pose.emote() == Some(crate::emotes::Emote::WallHang);
+    CARRIAGES.iter().find(|c| c.shoes == player.looks()[SHOES] && !ghost(player) && !(hangs && c.shoes == CHARIOT))
 }
 /// How far up the noble's carriage carries its wearer.
 pub fn carriage_lift(player: &Player) -> f32 {
@@ -407,7 +414,8 @@ pub fn carriage_parts<'a>(
         let drop = if m.on_ground && m.velocity[1] == 0. { 0. } else { m.velocity[1] / 50. - 0.5 };
         let places: Vec<[f32; 2]> = (0..c.count)
             .map(|n| {
-                let x = (n % 2) as f32 * 6. + (n / 2 + 1) as f32 * c.apart + c.ahead[0];
+                let first = if c.shoes == CHARIOT { 1 - n % 2 } else { n % 2 };
+                let x = first as f32 * 6. + (n / 2 + 1) as f32 * c.apart + c.ahead[0];
                 [x, c.ahead[1] + (n + 1) as f32 * drop]
             })
             .collect();
@@ -417,10 +425,17 @@ pub fn carriage_parts<'a>(
             let base = [u32::from(animal.texture_x), u32::from(animal.texture_y) * 2];
             let cell = match c.animal {
                 2224 => [if moving { (step % 3) as u32 } else { 0 }, 0],
-                7430 if !m.on_ground => [6 + u32::from(m.velocity[1] >= 0.), 0],
-                7430 if moving => [3 + (step % 3) as u32, 0],
-                7430 if m.punching => [0, 1],
-                7430 => [(step & 1) as u32, 0],
+                11010 if m.punching => [0, 1],
+                11010 | 7430 | 10454 if !m.on_ground => [6 + u32::from(m.velocity[1] >= 0.), 0],
+                11010 | 7430 | 10454 if moving => [3 + (step % 3) as u32, 0],
+                7430 | 10454 if m.punching => [0, 1],
+                7430 | 10454 => [(step & 1) as u32, 0],
+                // One of them or both move, others every three seconds.
+                11010 => {
+                    let pick = |turn: u64| turn.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40;
+                    let who = pick(fig.ms / 3000) % 3;
+                    [if who == 2 || who == n as u64 { (step % 3) as u32 } else { 1 }, 0]
+                }
                 7674 if m.punching => [(step & 1) as u32 * 5, 0],
                 7674 if !m.on_ground => [3 + u32::from(m.velocity[1] < 0.), 0],
                 7674 if moving => [1 + (step & 1) as u32, 0],
@@ -436,6 +451,11 @@ pub fn carriage_parts<'a>(
         // From the vehicle to the first animal and on from each to the next.
         if player.pose.emote() != Some(crate::emotes::Emote::Sleep) {
             let mut last = [c.tied[0] + c.ahead[0], c.tied[1] + c.ahead[1]];
+            let mut places = places;
+            if c.shoes == CHARIOT {
+                last = [0., -9.];
+                places.reverse();
+            }
             for [x, y] in places {
                 let next = [c.tied[0] + x, c.tied[1] + y];
                 let at = |p: [f32; 2]| [fig.center + side * p[0], fig.bottom + p[1]];
@@ -452,6 +472,10 @@ pub fn carriage_parts<'a>(
             parts.push(picture(file(own)?, [7, 3], 0., feet[0], skin));
             parts.push(picture(file(own)?, [7, 2], 0., feet[1], skin));
         }
+        11456 => {
+            parts.push(picture(file(own)?, [4, 1], 0., feet[0], skin));
+            parts.push(picture(file(own)?, [4, 0], 0., feet[1], skin));
+        }
         7908 => {
             let boots = file(db.records.get(42)?)?;
             parts.push(picture(boots, [2, 0], 0., feet[0], skin));
@@ -461,6 +485,20 @@ pub fn carriage_parts<'a>(
     }
     let rolls = matches!(c.shoes, 7654 | 7908) && moving;
     let base = [u32::from(own.texture_x) + if rolls { (step & 1) as u32 } else { 0 }, u32::from(own.texture_y) * 2];
+    if c.shoes == CHARIOT {
+        // Its two halves stand side by side, and over them comes a glow: a second to rise and to
+        // fall, two seconds of light and one without.
+        let t = (fig.ms % 5000) as f32 / 1000.;
+        let light = (t - 1.).min(5. - t).clamp(0., 1.);
+        for (column, alpha) in [(0, 1.), (1, light)] {
+            let mut tint = fig.tint;
+            tint[3] = (f32::from(tint[3]) * alpha) as u8;
+            for (row, x) in [(0, -16.), (1, 16.)] {
+                parts.push(picture(file(own)?, [base[0] + column, base[1] + row], x, c.down, tint));
+            }
+        }
+        return Some(parts);
+    }
     for row in 0..2 {
         parts.push(picture(file(own)?, [base[0], base[1] + row], c.ahead[0], c.down, fig.tint));
     }

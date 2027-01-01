@@ -2174,7 +2174,7 @@ impl WorldRenderer {
                 res,
                 players.visual_time.as_secs_f32(),
                 self.sky.detail,
-                Some((&self.sky, camera.origin, camera.zoom)),
+                Some((&self.sky, camera.origin)),
             );
         }
         scene.fade(c);

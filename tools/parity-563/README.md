@@ -23,6 +23,12 @@ Formats: [FORMAT.md](FORMAT.md).
      --cert $dir\out\mock-login.crt.pem --key $dir\out\mock-login.key.pem
    ```
 
+4. In a new worktree, copy `mock-login.crt.pem` from the main checkout's
+   `tools/private-redirect/runtime-override/out/`. Git ignores that folder. Without the certificate the
+   original stops at login with "During login request error occurred: 404". The Python environment and
+   server build can be used from the main checkout.
+5. If another session holds the original client, ask the user; do not skip the comparison.
+
 ## Commands
 
 ```powershell
