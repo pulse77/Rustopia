@@ -465,9 +465,10 @@ fn send(player: &mut Player, emit: Emit) {
     let emit = finish(player, emit);
     player.v2.emit(emit);
 }
-fn finish(player: &Player, emit: Emit) -> Emit {
+pub(crate) fn finish(player: &Player, emit: Emit) -> Emit {
     let scale = if scaled(emit.kind) { crate::clothing::area_items::scale(player)[0] } else { emit.scale };
-    Emit { net_id: player.net_id, facing_left: player.facing_left, scale, ..emit }
+    let net_id = if emit.kind == crate::clothing::hand_shots::SYMBOL { emit.net_id } else { player.net_id };
+    Emit { net_id, facing_left: player.facing_left, scale, ..emit }
 }
 /// The emitter that a customized punch describes (`op_particle2`), sent from `punch_effects`.
 /// One that is not `single` runs until the punch ends, and `rate` sends it again every so many

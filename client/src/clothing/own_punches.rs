@@ -17,8 +17,8 @@ use crate::{
 use std::sync::Arc;
 
 const HAND: usize = 5;
-const P10: &str = "game/particles10.rttex";
-const P11: &str = "game/particles11.rttex";
+pub(super) const P10: &str = "game/particles10.rttex";
+pub(super) const P11: &str = "game/particles11.rttex";
 
 const LOCKSLEY: u16 = 11994;
 const CANDY_BOW: u16 = 12870;
@@ -124,6 +124,8 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
     }
     if crate::clothing::weapons::start(player, item, target, count, rand, &mut out)
         || crate::clothing::shots::start(player, item, target, count, rand, &mut out)
+        || crate::clothing::drawn_shots::start(player, item, target, count, rand, &mut out)
+        || crate::clothing::hand_shots::start(player, item, target, count, &mut out)
     {
         return out;
     }
@@ -294,24 +296,43 @@ pub(super) fn beside(from: [f32; 2], target: [f32; 2], reach: f32, scale: [f32; 
 pub(super) struct Shot {
     pub target: [f32; 2],
     pub frames: [i32; 2],
-    variant: i32,
-    left: bool,
+    pub variant: i32,
+    pub left: bool,
+    pub scale: f32,
 }
 pub(super) type Paint = fn(&mut ParticleSettings, Shot, &mut Rand);
 
 /// One particle; with a time, the emitter lives and waits that long.
 pub(super) fn recipe(kind: u32, single: Option<f32>, paint: Paint) -> Arc<Recipe> {
+    paced(kind, single.map_or(Pace::Free, Pace::Once), paint)
+}
+/// How often an emitter sends out a particle.
+#[derive(Clone, Copy)]
+pub(super) enum Pace {
+    /// One particle; the emitter lives this long.
+    Once(f32),
+    /// The emitter has no time of its own.
+    Free,
+    /// One after another with this interval, for as long as it is held.
+    Every(f32),
+}
+pub(super) fn paced(kind: u32, pace: Pace, paint: Paint) -> Arc<Recipe> {
     // The particle closure does not see the emitter, so the emitter leaves its values here.
-    let seen = Arc::new(std::sync::Mutex::new(Shot { target: [0.; 2], frames: [0; 2], variant: 0, left: false }));
+    let seen = Arc::new(std::sync::Mutex::new(Shot { target: [0.; 2], frames: [0; 2], variant: 0, left: false, scale: 1. }));
     let noted = seen.clone();
     Arc::new(Recipe {
         emitter: Box::new(move |vars, _| {
             vars.particles_per_emission = 1;
-            if let Some(time) = single {
-                vars.particles_to_emit = 1;
-                (vars.life_time, vars.emission_interval) = (time, 0.25);
-            } else {
-                vars.life_time = 0.;
+            match pace {
+                Pace::Once(time) => {
+                    vars.particles_to_emit = 1;
+                    (vars.life_time, vars.emission_interval) = (time, 0.25);
+                }
+                Pace::Free => vars.life_time = 0.,
+                Pace::Every(time) => {
+                    (vars.inf_particles, vars.inf_life_time) = (true, true);
+                    vars.emission_interval = time;
+                }
             }
             if let Ok(mut shot) = noted.lock() {
                 *shot = Shot {
@@ -319,6 +340,7 @@ pub(super) fn recipe(kind: u32, single: Option<f32>, paint: Paint) -> Arc<Recipe
                     frames: vars.particles_frames,
                     variant: vars.variant_id,
                     left: vars.player_facing_left,
+                    scale: vars.scale_modifier[0],
                 };
             }
         }),

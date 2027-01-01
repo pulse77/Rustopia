@@ -51,15 +51,15 @@ const LARGE9: &str = "game/particles_large9.rttex";
 const LARGE10: &str = "game/particles_large10.rttex";
 const LARGE11: &str = "game/particles_large11.rttex";
 
-fn curve(p: &mut ParticleSettings, field: Field, keys: &[(f32, f32)]) {
+pub(super) fn curve(p: &mut ParticleSettings, field: Field, keys: &[(f32, f32)]) {
     p.curves.push(Curve { field, keys: keys.iter().map(|&(at, v)| (at, [v; 4])).collect() });
 }
-fn jitter(p: &mut ParticleSettings, rand: &mut Rand, by: [f32; 2]) {
+pub(super) fn jitter(p: &mut ParticleSettings, rand: &mut Rand, by: [f32; 2]) {
     for i in 0..2 {
         p.world_pos[i] += rand.float(-by[i], by[i]);
     }
 }
-fn large(p: &mut ParticleSettings, sheet: &'static str, cell: [i32; 2]) {
+pub(super) fn large(p: &mut ParticleSettings, sheet: &'static str, cell: [i32; 2]) {
     picture(p, sheet, &[cell]);
     p.cell = [64.; 2];
 }

@@ -58,7 +58,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
 }
 
 /// `SinGamePulseByMS`.
-fn wave(period: u64, ms: u64) -> f32 {
+pub(super) fn wave(period: u64, ms: u64) -> f32 {
     ((ms % period) as f32 / period as f32 * TAU).sin()
 }
 /// The same between 0 and 1.

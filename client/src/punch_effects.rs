@@ -21,6 +21,7 @@ const BACK: usize = 6;
 const HAIR: usize = 7;
 const NECK: usize = 8;
 
+const MAGEBLADE: u16 = 12342;
 const MEDUSA_CROWN: u16 = 0x2484;
 const DATEMASTER_ROSE: u16 = 0x247c;
 /// The neck item that fires from the shoulder instead of the hand.
@@ -368,7 +369,11 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, kind: u8, rand: &mut Ran
         _ => {}
     }
     let mut moves = Moves::default();
-    if let Some((id, c)) = custom(kind, player, items) {
+    if let Some((id, mut c)) = custom(kind, player, items) {
+        // The constructor of the Mageblade's class adds this to what items.dat says.
+        if id == MAGEBLADE {
+            c.emitter = 0x518;
+        }
         moves = c.moves;
         moves.drops = matches!(id, 0x2f46 | 0x3050);
         if kind == 119 && id == MEDUSA_CROWN {

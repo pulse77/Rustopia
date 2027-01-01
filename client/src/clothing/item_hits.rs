@@ -93,6 +93,9 @@ enum Look {
     SpookyDrops,
     BeastFlash,
     BeastSparks,
+    /// The fruit of five that was thrown.
+    FruitSplash(i32),
+    FruitPieces(i32),
     Explosion,
     Fireball,
     MechBlast,
@@ -263,6 +266,11 @@ const BEAST: Part = v2(0x6cd).look(Look::BeastFlash);
 const BEAST_SPARKS: Part = v2(0x6cd).look(Look::BeastSparks);
 const LEAVES: Part = v2(0x660).checked().look(Look::Shards(P10, [18, 22], 21, 1., 0.8));
 const SPLASH: Part = v2(0x6da).once().life(0.5).look(Look::SpookyDrops);
+/// The Fruit Brigade shows these as it throws, if there is a block.
+const FRUIT: &[Part] = &[
+    v2(0x674).number(1).once().look(Look::FruitSplash(0)),
+    v2(0x673).number(8).once().life(1.).look(Look::FruitPieces(0)),
+];
 const MECH: &[Part] = &[
     v2(0x710).number(1).life(0.).of_item().look(Look::MechBlast),
     v2(0x70f).between(3, 6).life(0.).of_item().look(Look::MechShrapnel),
@@ -422,7 +430,7 @@ const TABLE: &[Hit] = &[
     hit(&[13322], &[v2(0x631), v2(0x632)], &[v2(0x633)], HITS),
     hit(&[13396, 13398], &[v2(0x651).of_item()], &[v2(0x651).of_item()], HITS),
     hit(&[13424], &[LEAVES.number(4)], &[LEAVES.number(16)], NEITHER),
-    hit(&[13498], &[], &[], HITS),
+    hit(&[13498], FRUIT, FRUIT, HITS),
     hit(&[13630], &[v2(0x68d).blink().look(Look::Film(P11, [0, 8], 7, 0., 0.22)), CHARM_SPARKS.number(8)],
         &[CHARM_SPARKS.number(16)], HITS),
     hit(&[13642], &[v2(0x691).look(Look::Film(P10, [20, 29], 7, 0.1, 0.7))],
@@ -509,6 +517,12 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
         if part.kind == weapons::KATANA_FIRE {
             part.life = Some(items.records.get(usize::from(tile)).map_or(0., |i| i.reset_time as f32) + 0.5);
         }
+        let fruit = count.rem_euclid(5) + 24;
+        part.look = match part.look {
+            Look::FruitSplash(_) => Look::FruitSplash(fruit),
+            Look::FruitPieces(_) => Look::FruitPieces(fruit),
+            look => look,
+        };
         let variant = match part.variant {
             Variant::Fixed(n) => n,
             Variant::Item => item.into(),
@@ -743,6 +757,20 @@ fn paint(look: Look, p: &mut ParticleSettings, birth: &Birth, rand: &mut Rand, i
             curve(p, Field::Alpha, &[(0., 1.), (0.1, 0.85), (0.9, 0.4), (1., 0.)]);
             p.anim_frame_interval = 0.2;
             picture(p, P10, film(first, 2));
+        }
+        // `FruitBrigadeRenderObject::UpdatePunchSplashParticle`.
+        Look::FruitSplash(row) => {
+            p.world_pos = p.world_pos.map(|v| v + rand.float(-2., 2.));
+            (p.life_time, p.initial_angle, p.blending_mode) = (0.55, rand.float(0., 360.), 2);
+            fade(p);
+            curve(p, Field::Scale, &[(0., 1.), (1., 1.2)]);
+            picture(p, P10, [[19, row]]);
+        }
+        // `UpdatePunchSparklesParticle`.
+        Look::FruitPieces(row) => {
+            shard(p, rand, 1., 1.);
+            p.blending_mode = 2;
+            picture(p, P10, [[rand.int(16, 19), row]]);
         }
         Look::SpookyFlash => {
             let by = rand.float(-1.5, 1.5);

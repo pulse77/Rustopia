@@ -84,6 +84,8 @@ pub struct State {
     /// What the items of `clothing::weapons` remember.
     pub weapons: clothing::weapons::State,
     pub shots: clothing::shots::State,
+    /// When the Rose Rifle last fired.
+    pub rose: Option<u64>,
     pub shield: clothing::shields::State,
     pub soulbinder: clothing::soulbinder::State,
     pub axe: clothing::axe::State,
@@ -128,9 +130,26 @@ pub fn update(player: &mut Player) {
         player.v2.hold_recipe(slot, recipe, emit);
     }
     let worn = clothing::own_punches::puncher(player, kind);
-    for (number, emit) in clothing::shots::lasting(player, worn, target) {
+    let burning = clothing::shots::lasting(player, worn, target);
+    for (number, emit) in burning.into_iter().chain(clothing::hand_shots::lasting(player, worn, target)) {
         let emit = finish(player, emit);
         player.v2.hold(u32::from(worn) * 16 + number, emit);
+    }
+    for (number, recipe, emit) in clothing::drawn_shots::lasting(player, worn, target) {
+        let emit = finish(player, emit);
+        player.v2.hold_recipe(u32::from(worn) * 16 + number, recipe, emit);
+    }
+    if kind == clothing::hand_shots::FROM_HAND {
+        let (held, once) = clothing::hand_shots::from_hand(player, target);
+        let item = u32::from(player.looks()[5]);
+        for (number, emit) in held {
+            let emit = finish(player, emit);
+            player.v2.hold(item * 16 + number, emit);
+        }
+        for emit in once {
+            let emit = finish(player, emit);
+            player.v2.emit(emit);
+        }
     }
     let Some(item) = puncher(kind, &player.looks()) else { return };
     if begins {

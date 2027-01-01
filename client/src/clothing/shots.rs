@@ -47,15 +47,15 @@ const GUITAR: u16 = 12992;
 const GLASS_SCEPTERS: [u16; 2] = [13114, 13136];
 const VENGEANCE: u16 = 12658;
 
-const SHIRT: usize = 1;
+pub(super) const SHIRT: usize = 1;
 const PANTS: usize = 2;
-const SHOES: usize = 3;
-const STEALTH_DEVICE: u16 = 10048;
+pub(super) const SHOES: usize = 3;
+pub(super) const STEALTH_DEVICE: u16 = 10048;
 /// Shoes that turn the wearer into a robot, and the trousers that keep it low.
-const GROWFORMER: u16 = 7384;
-const LOW_PANTS: u16 = 0xd88;
+pub(super) const GROWFORMER: u16 = 7384;
+pub(super) const LOW_PANTS: u16 = 0xd88;
 const TALL_PANTS: u16 = 0x1896;
-const HIDING_SEAT: u16 = 0x644;
+pub(super) const HIDING_SEAT: u16 = 0x644;
 /// Of `charFlags2`.
 const SWIMS: u32 = 1 << 10;
 
@@ -70,19 +70,19 @@ pub struct State {
 
 /// Where things of an avatar are counted from.
 #[derive(Clone, Copy)]
-struct Stand {
-    body: Body,
-    feet: [f32; 2],
-    scale: [f32; 2],
-    dir: f32,
+pub(super) struct Stand {
+    pub body: Body,
+    pub feet: [f32; 2],
+    pub scale: [f32; 2],
+    pub dir: f32,
 }
 impl Stand {
-    fn of(player: &Player) -> Self {
+    pub fn of(player: &Player) -> Self {
         let body = Body::of(player);
         Self { body, feet: [body.middle, body.bottom], scale: body.scale, dir: body.dir }
     }
     /// `CalculateEdgeCasesOffset` 1403fb9e0: how far the body is moved, or the way to its place on a seat.
-    fn edge(&self, player: &Player) -> [f32; 2] {
+    pub fn edge(&self, player: &Player) -> [f32; 2] {
         match crate::furniture::chair_position(player) {
             Some(_) if player.extra.seat.item == HIDING_SEAT => {
                 let [x, y] = player.extra.seat.tile.map(|v| v as f32 * 32. + 16.);
@@ -93,29 +93,29 @@ impl Stand {
         }
     }
     /// The same of what the avatar rides: its own height is taken off (140104200, 14008ce70).
-    fn ridden(&self, player: &Player) -> [f32; 2] {
+    pub fn ridden(&self, player: &Player) -> [f32; 2] {
         if player.extra.seat.sitting { self.edge(player) } else { [0.; 2] }
     }
-    fn sized(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+    pub fn sized(&self, [x, y]: [f32; 2]) -> [f32; 2] {
         [x * self.scale[0], y * self.scale[1]]
     }
-    fn from_feet(&self, by: [f32; 2]) -> [f32; 2] {
+    pub fn from_feet(&self, by: [f32; 2]) -> [f32; 2] {
         add(self.feet, by)
     }
     /// The feet, or the place where a sitting avatar sits.
-    fn base(&self, player: &Player) -> [f32; 2] {
+    pub fn base(&self, player: &Player) -> [f32; 2] {
         crate::furniture::chair_position(player).unwrap_or(self.feet)
     }
 }
 
-fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
+pub(super) fn add(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
     [a[0] + b[0], a[1] + b[1]]
 }
 fn growformed(player: &Player) -> bool {
     player.looks()[SHOES] == GROWFORMER && !player.extra.seat.sitting
 }
 /// `GetFireSpot` of two guns, `long` ahead of the shoulder (Freeze Ray 1401ed3a0).
-fn muzzle(player: &Player, target: [f32; 2], long: f32) -> [f32; 2] {
+pub(super) fn muzzle(player: &Player, target: [f32; 2], long: f32) -> [f32; 2] {
     let stand = Stand::of(player);
     let body = stand.body.on_seat(player);
     let hand = body.hand(player.pose.angles[1], 6., 4.);
@@ -171,7 +171,7 @@ fn cannon(player: &Player, stand: &Stand) -> [[f32; 2]; 2] {
     };
     [[24., -20.], [-6., -8.]].map(|[x, y]| add(root, stand.sized([x * stand.dir, y + low])))
 }
-fn tile_centre(at: [f32; 2]) -> [f32; 2] {
+pub(super) fn tile_centre(at: [f32; 2]) -> [f32; 2] {
     at.map(|v| (v / 32.).floor() * 32. + 16.)
 }
 

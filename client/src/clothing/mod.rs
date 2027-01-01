@@ -54,6 +54,8 @@ pub mod surfing;
 /// Items whose pictures depend on what their wearer did before.
 pub mod timed;
 /// Effects of held weapons with a class of their own.
+pub mod drawn_shots;
+pub mod hand_shots;
 pub mod shots;
 pub mod weapons;
 /// Shields that are thrown and come back.
