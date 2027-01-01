@@ -30,9 +30,6 @@ fn every_known_pet_has_a_render_object_and_draws_something() {
             }
         }
     }
-    // One without rules stays undrawn.
-    let (pet, owner) = scene(6756);
-    assert!(!knows(6756) && parts(&pet, &owner, 0).is_empty());
 }
 
 #[test]

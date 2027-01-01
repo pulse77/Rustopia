@@ -151,11 +151,20 @@ fn flame(p: &mut ParticleSettings, target: [f32; 2], [sx, sy]: [f32; 2], rand: &
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Wolf {
     /// How far it has come, 0 to 1; it takes 0.2 s each way.
-    way: f32,
+    pub(crate) way: f32,
     goal: [f32; 2],
     clock: f32,
+    /// The punch still lasts.
+    out: bool,
     /// How far from its usual place the wolf is to be drawn.
     pub offset: [f32; 2],
+}
+
+impl Wolf {
+    /// It is at the target.
+    pub(crate) fn fights(&self) -> bool {
+        self.out && self.way >= 1.
+    }
 }
 
 /// Moves the wolf for one frame, and holds the sparkles that go with it. Its picture belongs to
@@ -171,7 +180,8 @@ pub fn leap(player: &mut Player, dt: f32) {
     if let Some(goal) = goal {
         wolf.goal = goal;
     }
-    let step = if goal.is_some() { dt } else { -dt };
+    wolf.out = goal.is_some();
+    let step = if wolf.out { dt } else { -dt };
     wolf.way = (wolf.way + step / 0.2).clamp(0., 1.);
     wolf.clock = if wolf.way > 0. { wolf.clock + dt } else { 0. };
     let home = [player.pet.pos[0], player.pet.pos[1] - 32.];

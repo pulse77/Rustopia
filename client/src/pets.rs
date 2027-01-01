@@ -2,7 +2,7 @@
 //! `PetRenderer::RenderAPet` 1404056a0. The movement of each class and the frame rules come from
 //! the 5.43 bodies; `Update`'s own logic and `RenderAPet`'s constants were compared with 5.63.
 //! Pets with a render object of their own (`OWN_RENDERER`) are drawn by `pet_objects` and
-//! `pet_sprites` as far as those know them, pets described by an ItemRenderers XML by `pet_files`,
+//! `pet_sprites`, or by `pet_own` where the object remembers something, pets described by an ItemRenderers XML by `pet_files`,
 //! and silkworms by `pet_silkworm`. Fighting pets move in `pet_battle`. Pets still left out are
 //! listed in docs/research/parked-pets.md.
 use crate::{
@@ -32,9 +32,9 @@ const HEELED: [u16; 2] = [0x2d94, 0x360a];
 const TWIN_HAT: u16 = 0x1cde;
 
 /// Items whose AvatarRenderObject draws the pet itself (5.43 classes with a `RenderPet`). Those
-/// that `sprites::knows` has no rules for stay undrawn.
+/// that neither `sprites` nor `own` knows stay undrawn.
 const OWN_RENDERER: &[u16] = &[
-    6756, 7192, 7384, 7648, 9654, 10064, 10128, 10288, 10506, 10618, 10994, 10996, 10998, 11000, 11078,
+    6756, 7142, 7192, 7384, 7648, 7748, 7754, 8360, 8374, 9654, 10064, 10128, 10288, 10506, 10618, 10686, 10778, 10994, 10996, 10998, 11000, 11078,
     11080, 11082, 11142, 11284, 11354, 11460, 11534, 11562, 11704, 11706, 11764, 11788, 11990, 12178, 12180,
     12232, 12280, 12282, 12284, 12286, 12288, 12290, 12304, 12350, 12372, 12382, 12416, 12640, 12656, 12850,
     12876, 13066, 13116, 13118, 13168, 13220, 13326, 13374, 13402, 13426, 13496, 13686, 14240, 14266, 14292,
@@ -68,6 +68,7 @@ pub fn textures(item: &ItemInfo) -> impl Iterator<Item = &str> {
     named_sheet(item).into_iter().chain([DRAGON_BODY, DRAGON_WINGS].into_iter().filter(move |_| dragon))
         .chain((pet && class == SILKWORM).then_some(silkworm::SHEET))
         .chain(own)
+        .chain(own::sheet(item.id as u16).filter(|_| pet))
         .chain(battle.map(|a| a.file.as_str()))
 }
 
@@ -103,6 +104,18 @@ pub struct Owner {
     pub chair: Option<[f32; 2]>,
     pub talking: bool,
     pub disguised: bool,
+    /// Action 9.
+    pub building: bool,
+    /// Actions 13 and 33.
+    pub dance: bool,
+    pub on_bed: bool,
+    /// The seat sat on, or 0.
+    pub seat: u16,
+    /// OnFlagMay2019 bit 12: the owner looks like their pet.
+    pub is_pet: bool,
+    /// `OnMinokawaWings`.
+    pub minokawa: i32,
+    pub(crate) wolf: crate::clothing::mask_punches::Wolf,
     /// The same for pets with a file.
     pub(crate) scene: Input,
 }
@@ -138,6 +151,13 @@ impl Owner {
             // TALKING and TALKING2.
             talking: p.pose.mood.left > 0. && matches!(p.pose.mood.kind, Mood::TALKING | 7),
             disguised: p.extra.disguise != 0,
+            building: p.pose.interaction.as_ref().is_some_and(|a| a.build),
+            dance: matches!(emote, Some(Emote::Dance | Emote::Floss)),
+            on_bed: crate::furniture::sleeping_on_bed(p),
+            seat: if p.extra.seat.sitting { p.extra.seat.item } else { 0 },
+            is_pet: p.body.may_2019 & 1 << 12 != 0,
+            minokawa: p.custom.minokawa,
+            wolf: p.clothing_punches.wolf,
             scene: Input::default(),
         };
         owner.scene = files::scene(p, feet, owner.shoulder());
@@ -218,6 +238,7 @@ pub struct Pet {
     twin: Option<[f32; 2]>,
     /// Seconds that the pet and its second have rested, for the render objects that count them.
     calm: [f32; 2],
+    own: own::Own,
     file: Option<Box<files::File>>,
     /// What the file's particle systems ask of the newer effects system.
     effects: Outbox,
@@ -423,6 +444,7 @@ impl Pet {
             0x26 => self.with_file(|file, pet| file.travel(pet, owner, dt)),
             _ => {}
         }
+        self.advance_own(owner, dt);
     }
     /// What the `RenderPet` bodies keep between frames.
     fn sprite_clocks(&mut self, owner: &Owner, dt: f32) {
@@ -1054,6 +1076,9 @@ impl Pet {
                 crate::avatar_render::draw_tinted(c, textures, camera, player, db, feet, colour, time);
             });
         }
+        if own::knows(self.item) {
+            return self.draw_own(c, textures, camera, player, db, &owner, time);
+        }
         if sprites::knows(self.item) {
             // OnFlagMay2019 bit 12: the owner is the ship.
             if self.item != sprites::PIRATE_SHIP || player.body.may_2019 & 1 << 12 == 0 {
@@ -1074,6 +1099,51 @@ impl Pet {
             let Some(texture) = sheet(item).and_then(|name| textures.get(name)) else { return };
             let art = Art { textures, texture, camera, seed: db.records.get(self.item as usize + 1), tint: [255; 4] };
             self.draw_one(c, &art, look, &owner, ghosts, time);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_own(
+        &self,
+        c: &mut Canvas,
+        textures: &HashMap<String, TextureData>,
+        camera: &Camera,
+        player: &Player,
+        db: &ItemDatabase,
+        owner: &Owner,
+        time: Duration,
+    ) {
+        let named = db.records.get(self.item as usize).and_then(named_sheet);
+        for part in self.own_parts(owner, time.as_millis() as u64) {
+            match part {
+                own::Drawn::Cell(p) => {
+                    let Some(texture) = p.file.or(named).and_then(|name| textures.get(name)) else { continue };
+                    let additive = std::mem::replace(&mut c.additive, p.additive);
+                    Sprite {
+                        texture,
+                        size: [p.size; 2],
+                        cell: p.cell,
+                        at: p.at,
+                        anchor: if p.centred { Anchor::Centre } else { Anchor::Bottom },
+                        scale: 1.,
+                        tint: [255, 255, 255, (p.alpha * 255.) as u8],
+                        angle: p.angle,
+                        left: p.left,
+                    }
+                    .draw(c, camera);
+                    c.additive = additive;
+                }
+                own::Drawn::String(from, to) => string(c, camera, from, to, 2, [235, 235, 235, 255]),
+                own::Drawn::Pet(look) => {
+                    let Some(texture) = named.and_then(|name| textures.get(name)) else { continue };
+                    let seed = db.records.get(self.item as usize + 1);
+                    let art = Art { textures, texture, camera, seed, tint: [255; 4] };
+                    self.draw_one(c, &art, look, owner, false, time);
+                }
+                own::Drawn::Owner => {
+                    crate::avatar_render::draw_copy(c, textures, camera, player, db, owner.feet, 1., time);
+                }
+            }
         }
     }
 
@@ -1467,6 +1537,8 @@ pub(crate) fn string(c: &mut Canvas, camera: &Camera, from: [f32; 2], to: [f32; 
 mod files;
 #[path = "pet_objects.rs"]
 mod objects;
+#[path = "pet_own.rs"]
+mod own;
 #[path = "pet_silkworm.rs"]
 pub(crate) mod silkworm;
 #[path = "pet_sprites.rs"]

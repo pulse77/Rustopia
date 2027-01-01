@@ -10,20 +10,27 @@ Nothing here was compared with the running original.
 | `pet_silkworm.rs` | `DrawSilkworm`: `Pose`, `Worm`, `parts`, `draw`; sheet `game/selk.rttex` |
 | `pet_objects.rs` | Cells of 17 pets whose render object only picks cells |
 | `pet_sprites.rs` | 23 more with rules of their own, and what all 40 draw, second pet included |
+| `pet_own.rs` | 27 whose object remembers something: followers with their own trail, balloons, state machines, pairs |
 | `pet_files.rs` | Pets an ItemRenderers XML draws: movement, state, particles, drawing |
 | `item_renderer.rs` | Reader and player for the XML files, shared with clothing |
 
 ## Not drawn
 
-- Render objects (21): 6756, 7648, 10288, 10998, 11142, 11354, 11562, 11704, 11706, 12180, 12304,
-  12350, 12640, 13116, 13118, 13686, 14240, 14266, 14292, 14342, 14960. They keep state machines or
-  move the pet themselves, or were not read. 7384 is in `OWN_RENDERER` too but is not a pet.
 - 16384 Shadow-You: its file draws a copy of the avatar (`RenderClone`).
 - The Food Replicator's clouds and the Avocado Advocate's punch effects.
 - The shadow pet's trail (particle 0x7f): `Particles::shadows()` gives owner, position and opacity,
   but `pets.rs` has no draw call taking them.
 
 ## Findings
+
+**Pets with a state of their own** (`pet_own.rs`, added 2027-01-01)
+
+- Recorded by running each item's 5.63 constructor, `Init`, `Update`, `UpdatePet` and `RenderPet` on
+  made-up avatars: cells, cell times, offsets, and the follow settings of `FollowPlayerBehaviour`.
+- Read in 5.43: the order of the conditions, the flights, and what the twin hat adds.
+- 7648, 12304 and 6756 were not run. Their rules are 5.43; the constants of the owls' `RenderPet`
+  (`1401959e0`) were compared with 5.63.
+- Nothing here was compared with the running game.
 
 **Silkworm** (`140406bb8`-`140406cf0` inside `RenderAPet` `1404056a0`; `DrawSilkworm` `14045c460`)
 
