@@ -13,7 +13,7 @@ fn run(p: &mut Particles, seconds: f32) {
         hold: &hold,
         offset: &|_| [0.; 2],
         solid: &|_| false,
-        camera: [512., 384.],
+        ..crate::particles::QUIET
     };
     for _ in 0..(seconds * 100.).round() as usize {
         p.tick(0.01, &scene);

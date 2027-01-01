@@ -8,7 +8,7 @@ fn run(p: &mut Particles, seconds: f32, player: Option<[f32; 2]>) {
         // A wall at x = 1000; nobody is drawn away from where it stands but player 7, by [3, -2].
         let offset = |id: i32| if id == 7 { [3., -2.] } else { [0.; 2] };
         let solid = |at: [f32; 2]| at[0] >= 1000.;
-        let scene = Scene { player: &look, hold: &hold, offset: &offset, solid: &solid, camera: [512., 384.] };
+        let scene = Scene { player: &look, hold: &hold, offset: &offset, solid: &solid, ..QUIET };
         p.tick(1. / 60., &scene);
     }
 }
@@ -201,7 +201,7 @@ fn a_big_firework_whitens_the_sky_once() {
 }
 
 #[test]
-fn shadow_pets_fade_and_good_smells_linger() {
+fn shadow_pets_fade_and_smells_linger() {
     let mut p = Particles::default();
     p.add(0x7f, AT, Add { hit: 7, ..Add::default() });
     p.add(0xdc, AT, Add::default());
@@ -210,11 +210,11 @@ fn shadow_pets_fade_and_good_smells_linger() {
     run(&mut p, 0.4, None);
     let shadow = p.shadows().next().unwrap();
     assert!(shadow.2 < 0.6 && shadow.1 != AT);
-    assert_eq!(p.good_smells.len(), 1);
+    assert_eq!(p.smells.len(), 1);
     run(&mut p, 0.2, None);
     assert_eq!(p.shadows().count(), 0);
     run(&mut p, 3., None);
-    assert!(p.good_smells.is_empty());
+    assert!(p.smells.is_empty());
 }
 
 #[test]

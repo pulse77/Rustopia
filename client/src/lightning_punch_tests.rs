@@ -76,7 +76,7 @@ fn tick(p: &mut Particle, item: u16) -> Option<bool> {
         hold: &hold,
         offset: &|_| [0.; 2],
         solid: &|_| false,
-        camera: [512., 384.],
+        ..crate::particles::QUIET
     };
     p.life -= 0.01;
     update(p, 0.01, &scene, &mut Rand::seeded(5))

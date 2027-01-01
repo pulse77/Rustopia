@@ -441,10 +441,10 @@ you find one, and delete it when it is fixed.
   protocol 999999 (check `140445340`), its per-frame update has no direct caller, and the
   installed 5.63 catalog has no item with action 133. The client only hides such tiles
   (`pve.rs`).
-- **Particles** ([particles.md](particles.md)): many types are not ported. Among them:
+- **Particles** ([particles.md](particles.md)): all numbered types run except the copies of players
+  0xea, 0x10b, 0x12e and 0x18b. Left:
   - 0x84 and 0x94 follow the body's lift (`m_adjustedPartOffset`), but not its clothing and
-    sitting parts (items 0x6f4 and 0x1cd8, the star fighter, chairs);
-  - 168 and 303, which two ParticleV2 kinds add.
+    sitting parts (items 0x6f4 and 0x1cd8, the star fighter, chairs).
 
   Not compared with the running original: exact look and timing.
 - **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.

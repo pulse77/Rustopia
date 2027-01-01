@@ -750,7 +750,7 @@ fn native_consumable_feedback_callbacks_work_in_legacy_without_mutating_inventor
         &mut s,
         &[
             Text(b"OnParticleEffect".to_vec()),
-            Int(300),
+            Int(302),
             Vec2([80., 112.]),
         ],
     )

@@ -43,7 +43,20 @@ and the transporter respawn beam (0xfe), 82 kinds in all. They also use `particl
 `particles5.rttex`, `particles6.rttex` and `particles8.rttex`. Whips and yo-yos follow the arm
 that holds them.
 
+## The rest
+
+`client/src/more_particles.rs` has every type left: clothes, trails, stink, bubbles, splashes, team
+icons, fireworks (0x15c-0x162), card battle signs and the flying disc (0xf7). Starts, moves and
+sheet cells were read in 5.63; sizes, opacity and the groups in 5.43, with their constants compared.
+Assumed, not confirmed: additive sparks (0x15c, 0x160, 0x162), the start of the splashes 0x105,
+0x123 and 0x12c, and the angle of 0x58. 0x124 and 0x146 do nothing in the original.
+
+Stink is smelled by the first player it touches (`OnBadSmell`, `OnGoodSmell`, `OnReallyGoodSmell`):
+0x0e and 0x11 pull a face, 0xdc makes happy, 0x186 makes nod. 0x11 and 0x186 leave out their owner.
+
 ## Not ported
+
+- Copies of players: 0xea, 0x10b, 0x12e and 0x18b.
 
 - 0x166, and 0x17b and 0x17c do not follow the local player.
 - The shadow pet's trail: 0x7f (`1408427e4`) is tracked, but `pets.rs` cannot draw it yet.

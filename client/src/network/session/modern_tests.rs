@@ -1306,15 +1306,15 @@ fn packet_17_schedules_a_particle_effect_from_header_fields() {
         b
     }
     let mut s = modern();
-    s.receive(&packet(300, 0, 0.), Duration::ZERO).unwrap();
-    assert!(s.interaction_hint.contains("Particle effect 300"), "{}", s.interaction_hint);
+    s.receive(&packet(302, 0, 0.), Duration::ZERO).unwrap();
+    assert!(s.interaction_hint.contains("Particle effect 302"), "{}", s.interaction_hint);
 
     let mut s = modern();
-    s.receive(&packet(300, 250, 0.), Duration::ZERO).unwrap();
+    s.receive(&packet(302, 250, 0.), Duration::ZERO).unwrap();
     assert!(s.interaction_hint.is_empty());
     let (due, net_id, slots) = s.pending.last().unwrap();
     assert_eq!((*due, *net_id), (Duration::from_millis(250), -1));
-    assert_eq!(slots[1], Some(Variant::UInt(300)));
+    assert_eq!(slots[1], Some(Variant::UInt(302)));
     assert_eq!(slots[2], Some(Variant::Vec2([80., 112.])));
     assert_eq!(slots[4], Some(Variant::Float(1.)));
 

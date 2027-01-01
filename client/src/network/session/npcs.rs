@@ -131,6 +131,15 @@ impl Session {
                 offset: &|id| actors.get(&id).map_or([0.; 2], |p| [0., p.pose.lift]),
                 solid: &solid,
                 camera: self.view.map_or([1024., 768.], |v| [v[2] - v[0], v[3] - v[1]]),
+                speed: &|id| actors.get(&id).map(|p| p.velocity),
+                feet: &|id| actors.get(&id).map(|p| p.position[1] + p.size[1]),
+                water: &|at| {
+                    let [x, y] = at.map(|v| (v / 32.).floor());
+                    let inside = x >= 0. && y >= 0. && x < world.width as f32 && y < world.height as f32;
+                    let tile = world.tiles.get(y as usize * world.width as usize + x as usize);
+                    inside && tile.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0)
+                },
+                world: [world.width, world.height].map(|v| v as f32 * 32.),
             },
         );
         for (file, at) in std::mem::take(&mut native.sounds) {
@@ -142,15 +151,29 @@ impl Session {
         if std::mem::take(&mut native.flash) {
             self.avatars.pet_battles.flash = Some(self.clock);
         }
-        for [x, y] in std::mem::take(&mut native.good_smells) {
-            for p in self.avatars.actors.values_mut() {
-                let inside = (p.position[0]..p.position[0] + p.size[0]).contains(&x)
-                    && (p.position[1]..p.position[1] + p.size[1]).contains(&y);
-                // 14050dd10: two items keep their own face.
-                if inside && p.looks()[4] != 0xbea && p.looks()[0] != 0x122c {
-                    p.pose.mood = crate::emotes::Mood { kind: 1, left: 0.5 };
-                }
+        for (at, smell) in std::mem::take(&mut native.smells) {
+            self.smelled(at, smell);
+        }
+    }
+
+    /// The first player at this place notices the smell.
+    fn smelled(&mut self, at: [f32; 2], smell: particles::Smell) {
+        use particles::Smell;
+        let reached = self.avatars.actors.values_mut().find(|p| {
+            (0..2).all(|i| (p.position[i]..=p.position[i] + p.size[i]).contains(&at[i]))
+        });
+        let Some(p) = reached else { return };
+        // 14050dd10: two items keep their own face.
+        let shows = p.looks()[4] != 0xbea && p.looks()[0] != 0x122c;
+        match smell {
+            Smell::Good if shows => p.pose.mood = crate::emotes::Mood { kind: 1, left: 0.5 },
+            Smell::Bad(from) if shows && from != Some(p.net_id) => {
+                p.pose.mood = crate::emotes::Mood { kind: 3, left: 0.5 };
             }
+            Smell::ReallyGood(from) if from != p.net_id && p.pose.emote() != Some(crate::emotes::Emote::Yes) => {
+                p.pose.act(b"yes");
+            }
+            _ => {}
         }
     }
 

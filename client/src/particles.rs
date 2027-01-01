@@ -16,12 +16,14 @@ const LIMIT: usize = 512;
 /// The item sheets the two leaf bombs are drawn from: (type, item, cell).
 const BOMB_CELLS: [(i32, u16, [u32; 2]); 2] = [(0x5c, 0x722, [7, 5]), (0xe3, 0xaae, [9, 2])];
 /// Textures these particles need beside the main sheet.
-pub const ASSETS: [&str; 5] = [
+pub const ASSETS: [&str; 7] = [
     "game/particles2.rttex",
     "game/particles4.rttex",
     "game/particles5.rttex",
     "game/particles6.rttex",
+    "game/particles7.rttex",
     "game/particles8.rttex",
+    crate::battle::ICONS,
 ];
 pub const ITEMS: [u16; 11] =
     [0x722, 0xaae, 0x106, 2, 0x3e2, 0xf2, 0x4d6, 0x101e, 0x104a, 0x10b6, 0x17de];
@@ -41,7 +43,7 @@ pub struct Particle {
     pub frame: i32,
     /// `noHitID`: an owner, a target or a mode.
     pub hit: i32,
-    priority: u8,
+    pub(crate) priority: u8,
 }
 
 /// `ParticleSystem::Add` arguments after the type and position.
@@ -66,7 +68,28 @@ pub struct Scene<'a> {
     pub solid: &'a dyn Fn([f32; 2]) -> bool,
     /// Width and height of the camera in world pixels.
     pub camera: [f32; 2],
+    /// A player's speed, and the y of its feet.
+    pub speed: &'a dyn Fn(i32) -> Option<[f32; 2]>,
+    pub feet: &'a dyn Fn(i32) -> Option<f32>,
+    /// Whether a world position is in water.
+    pub water: &'a dyn Fn([f32; 2]) -> bool,
+    /// Width and height of the world in pixels.
+    pub world: [f32; 2],
 }
+
+/// A scene without anybody in it, for tests.
+#[cfg(test)]
+pub const QUIET: Scene = Scene {
+    player: &|_| None,
+    hold: &|_| None,
+    offset: &|_| [0.; 2],
+    solid: &|_| false,
+    camera: [512., 384.],
+    speed: &|_| None,
+    feet: &|_| None,
+    water: &|_| false,
+    world: [3200., 1920.],
+};
 
 /// The end of a player's arm.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -78,6 +101,14 @@ pub struct Hold {
     pub item: u16,
 }
 
+/// `OnBadSmell`, `OnGoodSmell` and `OnReallyGoodSmell`, with the net ID of who does not mind.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Smell {
+    Bad(Option<i32>),
+    Good,
+    ReallyGood(i32),
+}
+
 #[derive(Clone, Debug)]
 pub struct Particles {
     slots: Vec<Option<Particle>>,
@@ -87,8 +118,8 @@ pub struct Particles {
     pub music: Vec<String>,
     /// A big firework turned the sky white (`Background::m_flashAlpha` 1). For the caller to take.
     pub flash: bool,
-    /// Where a good smell hung in the last update: `OnGoodSmell` for the player there.
-    pub good_smells: Vec<[f32; 2]>,
+    /// Where something smelled in the last update, for the player there.
+    pub smells: Vec<([f32; 2], Smell)>,
     /// Milliseconds, for the sine pulses.
     clock: f64,
     /// The camera size of the last update.
@@ -102,7 +133,7 @@ impl Default for Particles {
             sounds: Vec::new(),
             music: Vec::new(),
             flash: false,
-            good_smells: Vec::new(),
+            smells: Vec::new(),
             clock: 0.,
             camera: [1024., 768.],
         }
@@ -250,6 +281,17 @@ impl Particles {
         let dx = self.rand.float(-x, x);
         [at[0] + dx, at[1] + dy]
     }
+    /// Stink is noticed by the first player it reaches, two kinds not by who they come from.
+    fn smell(&mut self, p: &Particle) {
+        let smell = match p.kind {
+            0xe => Smell::Bad(None),
+            0x11 => Smell::Bad(Some(p.hit)),
+            0xdc => Smell::Good,
+            0x186 => Smell::ReallyGood(p.hit),
+            _ => return,
+        };
+        self.smells.push((p.pos, smell));
+    }
     fn sound(&mut self, file: &'static str, at: [f32; 2]) {
         if self.sounds.len() < 64 {
             self.sounds.push((file, at));
@@ -264,6 +306,12 @@ impl Particles {
         if let Some([beam, flash]) = crate::punch_particles::beam_and_flash(kind) {
             self.add(beam, at, Add { value2: 0., hit: 0, ..arg });
             self.add(flash, at, Add { value: 1., ..Add::default() });
+            return true;
+        }
+        if let Some(all) = crate::more_particles::group(kind, at, arg, &mut self.rand, &mut self.sounds) {
+            for (kind, at, arg) in all {
+                self.add(kind, at, arg);
+            }
             return true;
         }
         let turn = |rand: &mut Rand| rand.float(0., 360.);
@@ -414,7 +462,8 @@ impl Particles {
                 || crate::thrown_items::known(kind)
                 || crate::small_details::known(kind)
                 || crate::lightning_punch::known(kind)
-                || crate::find_arrow::known(kind) =>
+                || crate::find_arrow::known(kind)
+                || crate::more_particles::known(kind) =>
             {
                 self.single(kind, at, arg)
             }
@@ -474,6 +523,7 @@ impl Particles {
             || crate::small_details::init(&mut p, &mut self.rand)
             || crate::lightning_punch::init(&mut p, arg, &mut self.rand)
             || crate::find_arrow::init(&mut p, arg, &mut self.rand, &mut self.sounds)
+            || crate::more_particles::init(&mut p, arg, &mut self.rand, &mut self.sounds, self.camera)
         {
             return p;
         }
@@ -1218,7 +1268,7 @@ impl Particles {
         }
         self.clock += f64::from(dt) * 1000.;
         self.camera = scene.camera;
-        self.good_smells.clear();
+        self.smells.clear();
         for i in 0..self.slots.len() {
             let Some(mut p) = self.slots[i].take() else { continue };
             // New particles may take this slot's neighbours, never this one.
@@ -1247,8 +1297,9 @@ impl Particles {
                 return true;
             }
             0x1e | 0xcf => p.frame == 1,
-            kind => kind == 0x1c,
+            kind => kind == 0x1c || crate::more_particles::waits(kind),
         };
+        crate::more_particles::launch(p, scene);
         if !waits {
             for i in 0..2 {
                 p.pos[i] += p.vel[i] * dt;
@@ -1268,6 +1319,11 @@ impl Particles {
             return alive;
         }
         if let Some(alive) = crate::small_details::update(p, dt, &mut self.rand) {
+            return alive;
+        }
+        let (rand, sounds) = (&mut self.rand, &mut self.sounds);
+        if let Some(alive) = crate::more_particles::update(p, dt, self.clock, scene, rand, sounds, children) {
+            self.smell(p);
             return alive;
         }
         match p.kind {
@@ -1301,9 +1357,7 @@ impl Particles {
                 p.pos = std::array::from_fn(|i| aim[i] * radius + centre[i] * done + (1. - done) * p.start[i]);
             }
             0x11 | 0xdc => {
-                if p.kind == 0xdc {
-                    self.good_smells.push(p.pos);
-                }
+                self.smell(p);
                 p.value = pulse(1500., f64::from(p.life) * 1000.);
                 if p.value == 0. {
                     p.value = 0.01;
@@ -2310,6 +2364,7 @@ impl Particles {
                 || crate::thrown_items::draw(p, canvas, textures, camera)
                 || crate::lightning_punch::draw(p, canvas, textures, camera)
                 || crate::find_arrow::draw(p, canvas, textures, camera)
+                || crate::more_particles::draw(p, canvas, textures, camera, self.clock, items)
             {
                 continue;
             }
