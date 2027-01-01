@@ -7,7 +7,7 @@ use crate::runtime::client::Client;
 use crate::swear_filter::SwearFilter;
 use crate::world::World;
 use crate::world_hud::Hud;
-use crate::world_view::WorldRenderer;
+use crate::world_view::{HiddenCaptions, WorldRenderer};
 use crate::{auction_page, darkness, dungeon_view, party_ui, server_messages, tile_machines};
 
 /// Shown where a Fishgotchi gains a level.
@@ -24,6 +24,7 @@ struct Step<'a> {
     dt: f32,
     /// The graphics setting.
     detail: f32,
+    hidden: HiddenCaptions,
 }
 
 impl Client {
@@ -64,7 +65,11 @@ impl Client {
         let camera = WorldRenderer::camera_with_hud(world, items, &session.avatars, size, &self.hud);
         let detail = self.settings.graphic_detail;
         let (inventory, swear) = (&session.inventory, &session.swear);
-        let step = Step { world, items, inventory, swear, camera, size, dt, detail };
+        let hidden = HiddenCaptions {
+            player_text: self.hud.hide_player_text,
+            billboards: self.hud.hide_billboards,
+        };
+        let step = Step { world, items, inventory, swear, camera, size, dt, detail, hidden };
         animate(&mut self.world_renderer, &mut session.avatars, &step);
 
         let (assets, cache) = (&self.media_config.assets, &self.media_config.cache);
@@ -122,10 +127,10 @@ impl Client {
 
 /// Moves everything that the renderer animates by itself, and starts the effects it asks for.
 fn animate(renderer: &mut WorldRenderer, players: &mut Players, step: &Step) {
-    let &Step { world, items, inventory, swear, camera, size, dt, detail } = step;
+    let &Step { world, items, inventory, swear, camera, size, dt, detail, hidden } = step;
     renderer.advance_sky(dt, detail, world, &camera, size);
     renderer.fish.advance(dt, world, items);
-    renderer.advance_captions(world, items, players, swear);
+    renderer.advance_captions(world, items, players, swear, hidden);
     renderer.darkness.advance(&darkness::Input {
         dt,
         detail,
@@ -137,6 +142,11 @@ fn animate(renderer: &mut WorldRenderer, players: &mut Players, step: &Step) {
         camera,
         size,
     });
+    for player in players.actors.values_mut() {
+        for at in std::mem::take(&mut player.deaths.fires) {
+            renderer.darkness.flash(world, at);
+        }
+    }
     let ms = players.visual_time.as_millis() as u32;
     let input = tile_machines::Input { dt, ms, world, db: items, darkness: &renderer.darkness, camera, size };
     let scents = renderer.machines.advance(&input);

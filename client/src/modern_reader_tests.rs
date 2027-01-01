@@ -597,7 +597,7 @@ fn modern_placement_and_display_state() {
         kind: 62,
         bytes: hex("02000000e8030000000088130000"),
     };
-    assert_eq!(sucker.item_label().as_deref(), Some("1000 / 5000"));
+    assert_eq!(sucker.item_label(), None);
     assert_eq!(sucker.displayed_items()[0], 2);
 }
 

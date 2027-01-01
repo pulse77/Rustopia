@@ -132,6 +132,14 @@ you find one, and delete it when it is fixed.
   of 7582 and 7734. Until 2026-12-22 no death left anything. Missing: the
   gauntlet's feet easing back, the doomstaff's running sparks and the wing feathers. Read in 5.43
   only: that a jump or punch packet revives a dead player.
+  Since 2027-01-01 the death ends by itself after 2.5 s while the freeze stays, a second death
+  resets the punch and the race timer, a dead player keeps following its packets, and another
+  player's death shows on the Demon Crystal or Naval Mine it touches (`OnKilled` 14050ee60,
+  1403c3840). Bats, flames, bubbles and sparks keep coming for the first second, the Phoenix Crown's
+  fire flies to the respawn point and lights dark tiles (`OnUpdate` 1403da160), and a bought return
+  starts at the respawn tile 410 or the world's start (1403d9500). These have unit tests only.
+  Missing: hiding the find-item arrow. Not checked yet: items whose own classes override `OnKilled`,
+  `OnDeath` or `OnRespawned`.
   Seen in the Rust client: the angel, phoenix, bats, gauntlet 6874, doomstaff, hoverboard 8834, spirit 9008.
 - **Thrown and held items, after-images** (`thrown_items.rs`): the shots of punch types 82, 83 and 100,
   resting balls and yo-yos, carrying an egg, wing-beating arms (7350, 9742), Superstar Shades, Angelic
@@ -215,10 +223,11 @@ you find one, and delete it when it is fixed.
   the component's key names and the blanket's height. Server note: neither block is in our server.
 - **Block captions** (`tile_info.rs`): texts, colours and fade times were read in 5.63; a tree, solar
   collector and giving tree were seen in the Rust client. There is no separate info popup, and no
-  list or timer of active effects was found in the 5.63 strings or interface files. Missing:
-  pineapple roots (9674, 9676, 9678), the Winterfest Calendar (5318), more door colour conditions,
-  the setting that hides sign text and the 400 px wrapping. Read in 5.43 only: the box's position,
-  how a caption stays while you stand there, and which mature roots count.
+  list or timer of active effects was found in the 5.63 strings or interface files. Since 2027-01-01
+  the 5.63 dispatcher was followed branch by branch: locked and unnamed doors, mannequin texts, base
+  names in vending captions, another player's billboard over a sign, and the two options that hide
+  player texts and fade bubbles. These have unit tests only. Missing: the 400 px wrapping. Read in
+  5.43 only: the box's position and how a caption stays while you stand there.
 - **Jammers** (`jammers.rs`): the hit sound, Antigravity Generator and Guardian Pineapple aura have
   unit tests only. Missing: with two jammers of
   one kind, removing either switches the original's off, ours keeps the other. Unknown: whether the
@@ -311,7 +320,9 @@ you find one, and delete it when it is fixed.
   `OnSetFriendOfWorldOwner`.
 - **Remembered zoom** (`access_zoom.rs`): a zoom set by hand is saved as `zoomSave` and comes back on
   entering a world and after doors when "Remember Zoom Through Doors" is on, never below half the best
-  zoom. Missing: the 400 ms ease of a zoom by hand and its lower limit; pinching (touch).
+  zoom. A zoom by hand has no ease in 5.63 (`ModZoom` 14057d7f0). F3 and F4 zoom while held, as in
+  `LevelTouchComponent::OnUpdate` 14057f940. On purpose the client zooms out further than the original,
+  whose limit is half the best zoom. Pinching is in the iPhone branch only.
 - **Forced colours and wall hanging** (`state_looks.rs`): grey (state bit 12 or hair 1216), green (bit
   16), and the hanging pose with its sound, read in 5.63. Missing: tints of render objects and the eyes.
 - **Emoticons** (`emoticons.rs`): codes such as `(wl)` become the font's pictures in chat, bubbles,
@@ -377,8 +388,6 @@ you find one, and delete it when it is fixed.
   - the wheel tint of vehicle shoes;
   - from 5.43 only: the faction door frames of items 0x12e2, 0x12e4 and 0x12e6 and the faction
     rule of collision type 10, which the client treats like a VIP door;
-  - the Balloon-O-Matic prompt (`special_prompts.rs`) decides from weather 33, not from the war
-    flag of `OnFactionDataChanged`;
   - from 5.43 only: front sleeve combining, the second hair frame staying untinted and exact
     particle movement;
   - badge offsets for some names;

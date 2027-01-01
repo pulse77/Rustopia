@@ -29,6 +29,7 @@ pub(super) fn input(mut client: ResMut<Client>, mut controls: Controls, mut soun
     if !controls.held() {
         client.dialog_pointer_blocked = false;
     }
+    world::zoom_keys(client, controls);
     let taken = windows::login_screen(client, controls)
         || windows::message(client, controls)
         || world::scroll_hud(client, controls)

@@ -17,6 +17,10 @@ fn frames(p: &mut Player, count: usize) {
         update(p, i as u64 * 16, DT);
     }
 }
+fn come_back(p: &mut Player) {
+    p.dead = false;
+    p.extra.respawns += 1;
+}
 /// The particles left by the death of `p`.
 fn die(p: &mut Player) -> Vec<Spawn> {
     p.dead = true;
@@ -48,7 +52,7 @@ fn an_ordinary_death_leaves_one_angel() {
     assert_eq!((left[0].at, left[0].add), (middle, Add::default()));
     // Only once, and nothing for coming back.
     frames(&mut p, 10);
-    p.dead = false;
+    come_back(&mut p);
     frames(&mut p, 1);
     assert!(p.deaths.take().is_empty() && heard(&mut p).is_empty());
 }
@@ -106,7 +110,7 @@ fn the_maw_leaves_nothing_and_shrinks_nobody() {
         p.deaths.maw = true;
         assert!(die(&mut p).is_empty() && heard(&mut p).is_empty());
         assert!(held(&p) && !hidden(&p) && p.deaths.doomstaff().is_none());
-        p.dead = false;
+        come_back(&mut p);
         frames(&mut p, 1);
         assert!(!held(&p) && !p.deaths.maw);
     }
@@ -131,7 +135,7 @@ fn some_items_take_the_body_away() {
 fn the_phoenix_crown_burns_again_on_return() {
     let mut p = wearing(HAT, PHOENIX_CROWN);
     die(&mut p);
-    p.dead = false;
+    come_back(&mut p);
     frames(&mut p, 2);
     let back = p.deaths.take();
     assert_eq!(kinds(&back), [(FLAME, 16), (SMOKE, 1)]);
@@ -145,7 +149,7 @@ fn gauntlets_sound_by_rank() {
         // The lesser ones die the ordinary way.
         assert_eq!(die(&mut p).is_empty(), death, "gauntlet {id}");
         assert_eq!(heard(&mut p), if death { vec!["audio/gauntlet_death.wav"] } else { vec![] });
-        p.dead = false;
+        come_back(&mut p);
         frames(&mut p, 1);
         assert_eq!(heard(&mut p), if spawn { vec!["audio/gauntlet_spawn.wav"] } else { vec![] });
     }
@@ -169,7 +173,7 @@ fn the_doomstaff_draws_its_bearer_in() {
     let feet = [100., 200.];
     let [x, y] = staff.place([100., 180.], feet);
     assert!((x - 100. - staff.offset[0]).abs() < 0.01 && y < 170.);
-    p.dead = false;
+    come_back(&mut p);
     frames(&mut p, 1);
     assert!(p.deaths.doomstaff().is_none() && !held(&p));
 }
@@ -254,7 +258,7 @@ fn gauntlets_burst_when_they_die_and_the_best_one_on_return() {
         let mut p = wearing(HAND, id);
         die(&mut p);
         assert_eq!(emitter_kinds(&mut p), [0x5d, 0x58, 0x59, 0x5b, 0x5a, 0x5c, 0x5e]);
-        p.dead = false;
+        come_back(&mut p);
         p.facing_left = true;
         frames(&mut p, 1);
         assert_eq!(p.v2.orders().len(), usize::from(back > 0));
@@ -280,8 +284,65 @@ fn bought_animations_send_out_their_emitters() {
         p.extra.respawn_anim = id;
         die(&mut p);
         assert!(emitters(&mut p).is_empty());
-        p.dead = false;
+        come_back(&mut p);
         frames(&mut p, 1);
         assert_eq!(emitter_kinds(&mut p), expected, "return {id}");
     }
+}
+
+#[test]
+fn some_deaths_keep_sending_things_out_for_a_second() {
+    for (slot, id, kind) in [
+        (BACK, 1166, BAT),
+        (BACK, 3112, BAT),
+        (BACK, 1674, FLAME),
+        (BACK, 3104, FLAME),
+        (BACK, 1934, 0x63),
+        (BACK, 1936, 0x64),
+        (SHOES, 8834, ETHERBOARD),
+        (HAT, PHOENIX_CROWN, FLAME),
+    ] {
+        let mut p = wearing(slot, id);
+        die(&mut p);
+        // Twelve frames are 0.2 s, and the first one is over.
+        frames(&mut p, 12);
+        assert_eq!(kinds(&p.deaths.take()), [(kind, 4)], "item {id}");
+        p.pose.death_time = 1.;
+        frames(&mut p, 12);
+        assert_eq!(p.deaths.take().is_empty(), slot != HAT, "item {id}");
+    }
+    let mut p = wearing(BACK, 1166);
+    die(&mut p);
+    p.invisible = true;
+    frames(&mut p, 12);
+    assert!(p.deaths.take().is_empty());
+}
+
+#[test]
+fn the_phoenix_crown_flies_back_to_where_the_avatar_returns() {
+    let mut p = wearing(HAT, PHOENIX_CROWN);
+    p.deaths.goal = [600., 50.];
+    die(&mut p);
+    let start = p.position.map(|v| v + 16.);
+    for (time, part) in [(1., 0.), (1.5, 0.5), (2., 1.), (2.4, 1.)] {
+        p.pose.death_time = time;
+        p.deaths.fires.clear();
+        frames(&mut p, 4);
+        let want = [0, 1].map(|i| start[i] + (p.deaths.goal[i] - start[i]) * part);
+        let fires: Vec<_> = p.deaths.take().into_iter().filter(|s| s.kind == FIRE).collect();
+        assert!(!fires.is_empty() && fires.iter().all(|s| s.at == want), "{time}");
+        assert!(p.deaths.fires.iter().all(|&at| at == want));
+    }
+}
+
+#[test]
+fn a_bought_return_starts_at_the_respawn_tile() {
+    let mut p = wearing(HAT, 0);
+    p.extra.respawn_anim = 2;
+    die(&mut p);
+    emitters(&mut p);
+    p.deaths.return_at = Some([656., 48.]);
+    come_back(&mut p);
+    frames(&mut p, 1);
+    assert!(emitters(&mut p).iter().all(|&(_, at)| at == [652., 38.]));
 }

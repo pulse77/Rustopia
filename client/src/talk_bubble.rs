@@ -63,6 +63,22 @@ impl Canvas {
     /// `opacity` is the option "Bubble Opacity": it fades the box and not the text
     /// (`TextObject::SetRectColor` 14044c660).
     pub(crate) fn talk_bubble(&mut self, res: &Resources, at: [f32; 2], bubble: &Bubble, opacity: f32) {
+        // TextManager::AddText (5.43 140ab13d0): TEXT_RENDER_BOUNTIFUL (2) uses 0x0f851eff /
+        // 0x5fe69aff, others 0x9f7d27ff / 0xfbe3a5ff, read as b, g, r, a.
+        let colors = if bubble.style == 2 { (0x0f851eff, 0x5fe69aff) } else { (0x9f7d27ff, 0xfbe3a5ff) };
+        self.text_object(res, at, bubble, opacity, colors);
+    }
+
+    /// Any `TextObject`: what people say, and the captions of blocks with their own colours
+    /// (fill and edge, b, g, r, a).
+    pub(crate) fn text_object(
+        &mut self,
+        res: &Resources,
+        at: [f32; 2],
+        bubble: &Bubble,
+        opacity: f32,
+        colors: (u32, u32),
+    ) {
         let font = &res.normal;
         let screen = [self.width as f32, self.height as f32];
         let scale = bubble_scale(font, screen);
@@ -74,15 +90,11 @@ impl Canvas {
         let size = [widths.iter().copied().fold(0., f32::max), line * rows.len() as f32];
         let [left, top, right, bottom] = bubble_box(at, size, screen, bubble.style);
         // `TextObject::OnRender` 14044b570: 10 larger on each side and 3 more on the right.
-        // TextManager::AddText (5.43 140ab13d0): TEXT_RENDER_BOUNTIFUL (2) uses 0x0f851eff /
-        // 0x5fe69aff, others 0x9f7d27ff / 0xfbe3a5ff, read as b, g, r, a.
-        let a = (255. * bubble.alpha * opacity) as u8;
-        let (fill, rim) = if bubble.style == 2 {
-            ([30, 133, 15, a], [154, 230, 95, a])
-        } else {
-            ([40, 125, 158, a], [165, 226, 250, a])
-        };
-        if a > 0 {
+        let [fill, rim] = [colors.0, colors.1].map(|color| {
+            let [r, g, b, a] = crate::tile_visuals::item_color(color);
+            [r, g, b, (f32::from(a) * bubble.alpha * opacity) as u8]
+        });
+        if fill[3] > 0 {
             let r = Rect { x: left - 10., y: top - 10., w: right - left + 23., h: bottom - top + 20. };
             crate::world_hud::nine_box(self, res, r, "game/gui_box_white.rttex", rim, fill);
         }

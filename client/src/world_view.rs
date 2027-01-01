@@ -12,6 +12,7 @@ mod vending_render;
 
 #[path = "tile_prompt.rs"]
 mod tile_prompt;
+pub(crate) use tile_prompt::Hidden as HiddenCaptions;
 
 #[cfg(test)]
 #[path = "wrench_marker_tests.rs"]
@@ -2048,17 +2049,9 @@ impl WorldRenderer {
         db: &ItemDatabase,
         players: &crate::avatar::Players,
         swear: &crate::swear_filter::SwearFilter,
+        hidden: tile_prompt::Hidden,
     ) {
-        let underfoot = players.local().and_then(|player| {
-            let tile = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
-            let index = crate::interaction::index(world, tile).ok()?;
-            let now = players.visual_time;
-            let mut caption = tile_prompt::underfoot(world, index, db, player.user_id, now, player.state[0])?;
-            if world.tiles[index].extra.as_ref().is_some_and(tile_prompt::written_by_player) {
-                caption.text = swear.written(&caption.text);
-            }
-            Some((index, caption))
-        });
+        let underfoot = tile_prompt::current(world, db, players, swear, hidden);
         self.captions.advance(players.visual_time, underfoot);
     }
     /// Drops what belongs to the world just left.
@@ -3140,7 +3133,7 @@ impl WorldRenderer {
             for (index, prompt, alpha) in self.captions.visible(players.visual_time) {
                 let [tx, ty] = [index % world.width as usize, index / world.width as usize];
                 let anchor = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
-                prompt.draw(c, res, anchor, scale, alpha);
+                prompt.draw(c, res, anchor, alpha, hud.bubble_opacity);
             }
         }
         if !hud.menu_open {
@@ -3151,7 +3144,7 @@ impl WorldRenderer {
                 let at = [i % size[0], i / size[0]];
                 let at = crate::server_messages::npc_anchor(at, size[1], fg, camera.zoom);
                 tile_prompt::Prompt { text: text.into(), colors: crate::server_messages::npc_colors(fg) }
-                    .draw(c, res, camera.project(at), scale, alpha);
+                    .draw(c, res, camera.project(at), alpha, hud.bubble_opacity);
             }
             if let Some(player) = players.local() {
                 let icons = crate::small_gaps::wrenches(c);

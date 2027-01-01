@@ -281,19 +281,15 @@ impl TileExtra {
         Some(ids)
     }
 
+    /// The text a block stores at the front of its record.
     pub fn item_label(&self) -> Option<String> {
         let Self::Known { kind, bytes } = self else {
             return None;
         };
         match kind {
-            14 | 36 | 37 | 47 | 48 => {
+            14 | 21 | 36 | 37 | 47 | 48 => {
                 let n = usize::from(u16::from_le_bytes(bytes.get(..2)?.try_into().ok()?));
                 Some(String::from_utf8_lossy(bytes.get(2..2 + n)?).into_owned())
-            }
-            62 => {
-                let amount = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?);
-                let limit = u32::from_le_bytes(bytes.get(10..14)?.try_into().ok()?);
-                Some(format!("{amount} / {limit}"))
             }
             _ => None,
         }

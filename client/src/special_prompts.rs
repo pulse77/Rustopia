@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Specialized branches of ProcessTileWeAreDirectlyOver. See docs/research/special-prompts.md.
-use super::{ItemDatabase, Prompt, TileExtra, World};
+use super::{ItemDatabase, Prompt, TileExtra, Viewer, World};
 use crate::tile_info as T;
 use std::time::Duration;
 
@@ -36,7 +36,8 @@ fn root_line(world: &World, index: usize, db: &ItemDatabase, user: Option<i32>) 
     // 00927af0 / 00927b5c / 00927bc8 use a six-ID stride.
     let family = |id: u16, first: u16| id >= first && id <= first + 90 && (id - first) % 6 == 0;
     let id = soil.foreground;
-    if id == 8772 && family(seed, 8623) {
+    // IsBountifulSeed 1406686b0.
+    if id == 8772 && (family(seed, 8623) || matches!(seed, 2735 | 4753 | 8521)) {
         return Some("A root is growing...".into());
     }
     if family(id, 8626) || matches!(id, 9674 | 9676 | 9678) {
@@ -220,9 +221,10 @@ pub(super) fn caption(
     world: &World,
     index: usize,
     db: &ItemDatabase,
-    user: Option<i32>,
+    viewer: &Viewer,
     now: Duration,
 ) -> Option<Option<Prompt>> {
+    let user = viewer.user;
     let tile = world.tiles.get(index)?;
     let id = tile.foreground;
     let weather = super::super::active_weather(world);
@@ -239,8 +241,9 @@ pub(super) fn caption(
     if let Some(TileExtra::Tree(clock)) = &tile.extra {
         return show(tree(world, index, db, user, clock.elapsed), GREEN);
     }
-    if id == 4858 && weather != 33 && !matches!(tile.extra, Some(TileExtra::Provider(_))) {
-        return show(Some("This only works during `2Balloon Warz``".into()), BLUE);
+    // A provider; its wait shows while the war is on (5.63 1405183b0, avatar byte +0x2a4).
+    if id == 4858 && !viewer.war && matches!(tile.extra, Some(TileExtra::Provider(_))) {
+        return show(Some("This only works during `2Balloon Warz``".into()), GRAY);
     }
     let TileExtra::Known { kind, bytes: b } = tile.extra.as_ref()? else {
         return None;
@@ -321,7 +324,8 @@ mod tests {
         .unwrap();
     }
     fn prompt(w: &World, db: &ItemDatabase, seconds: u64) -> String {
-        super::super::underfoot(w, 0, db, Some(42), Duration::from_secs(seconds), 0)
+        let viewer = Viewer { user: Some(42), ..Default::default() };
+        super::super::underfoot(w, 0, db, &viewer, Duration::from_secs(seconds))
             .map(|p| p.text)
             .unwrap_or_default()
     }
@@ -419,6 +423,9 @@ mod tests {
         let below = w.width as usize;
         w.tiles[below].foreground = 8772;
         assert!(prompt(&w, &db, 10).contains("A root is growing"));
+        w.tiles[0].foreground = 4753;
+        assert!(prompt(&w, &db, 10).contains("A root is growing"));
+        w.tiles[0].foreground = 8623;
         w.tiles[below].foreground = 8624;
         for (flag, label) in [
             (0, "Inactive"),
@@ -446,12 +453,21 @@ mod tests {
             flags: 8,
             guild: None,
         });
-        assert!(prompt(&w, &db, 10).contains("<Locked>"));
+        assert!(prompt(&w, &db, 10).is_empty());
+        w.tiles[0].extra = Some(TileExtra::Door { label: b"SHOP".to_vec(), flags: 8, guild: None });
+        assert_eq!(prompt(&w, &db, 10), "`w<Locked>``");
+        w.tiles[0].extra = Some(TileExtra::Door { label: b"SHOP__&%@PL@%&__B".to_vec(), flags: 0, guild: None });
+        assert_eq!(prompt(&w, &db, 10), "SHOP");
+        w.tiles[0].foreground = 0x248e;
+        assert!(prompt(&w, &db, 10).is_empty());
+        w.tiles[0].foreground = 8626;
         w.tiles[0].extra = Some(TileExtra::Provider(TreeGrowth::new(500, 0, Duration::ZERO)));
         assert!(!prompt(&w, &db, 10).contains("Punch"));
-        w.tiles[0].extra = None;
         w.tiles[0].foreground = 4858;
         assert!(prompt(&w, &db, 10).contains("Balloon Warz"));
+        let war = Viewer { user: Some(42), war: true, ..Default::default() };
+        let text = super::super::underfoot(&w, 0, &db, &war, Duration::from_secs(10)).map(|p| p.text);
+        assert!(text.is_some_and(|text| !text.contains("Balloon Warz")));
     }
 
     #[test]
@@ -475,7 +491,8 @@ mod tests {
         };
         replace(&mut w, &db, 0x1176, 2, &sign(b"brains"));
         assert_eq!(prompt(&w, &db, 10), "Only zombies can read this mess of slimy handprints!");
-        let zombie = super::super::underfoot(&w, 0, &db, Some(42), Duration::from_secs(10), 0x10000);
+        let viewer = Viewer { user: Some(42), zombie: true, ..Default::default() };
+        let zombie = super::super::underfoot(&w, 0, &db, &viewer, Duration::from_secs(10));
         assert_eq!(zombie.map(|p| p.text).as_deref(), Some("brains"));
         replace(&mut w, &db, 20, 2, &sign(b"hello"));
         assert_eq!(prompt(&w, &db, 10), "hello");

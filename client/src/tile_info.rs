@@ -14,12 +14,14 @@ pub const GUZZLER: u16 = 10924;
 pub const WELL_OF_LOVE: u16 = 10656;
 
 /// Box colours of a block captioned with its stored name.
-pub fn named_colors(id: u16, action: u8) -> Colors {
-    match (id, action) {
-        (3548, _) => (0x26221aff, 0x64c8ffff),
+/// 5.63 1405183b0 names only these blocks: action 88, 3548, 3528 and kind 21.
+pub fn named_colors(id: u16, action: u8, extra: &crate::world::TileExtra) -> Option<Colors> {
+    Some(match (id, action) {
         (_, 88) => (0x22364aff, 0x598fc4ff),
-        _ => (0x1e1e1eff, 0xc8c8c8ff),
-    }
+        (3548, _) => (0x26221aff, 0x64c8ffff),
+        _ if id == 3528 || matches!(extra, crate::world::TileExtra::Known { kind: 21, .. }) => (0x1e1e1eff, 0xc8c8c8ff),
+        _ => return None,
+    })
 }
 
 /// IntToTimeSeconds `140d08590` as the captions call it: every non-zero unit.

@@ -270,6 +270,7 @@ const ANGEL_OF_MERCY: u32 = 3;
 #[derive(Clone, Debug)]
 struct Passing {
     dead: bool,
+    respawns: u32,
     time: f32,
     /// `m_scaleAdjust`, equal for both axes here.
     scale: f32,
@@ -282,7 +283,7 @@ struct Passing {
 }
 impl Default for Passing {
     fn default() -> Self {
-        Self { dead: false, time: 0., scale: 1., alpha: 1., arms: [0.; 2], sub: 0, shake: 0., hidden: 0. }
+        Self { dead: false, respawns: 0, time: 0., scale: 1., alpha: 1., arms: [0.; 2], sub: 0, shake: 0., hidden: 0. }
     }
 }
 
@@ -297,13 +298,20 @@ fn turn(angle: f32, target: f32, step: f32) -> f32 {
 
 impl Passing {
     fn update(&mut self, player: &Player, kind: Option<Death>, rand: &mut Rand, dt: f32) {
+        let respawns = player.extra.respawns;
+        if respawns != self.respawns {
+            // It always grows back from nothing.
+            *self = Self { respawns, scale: SMALLEST, ..Self::default() };
+            if player.extra.respawn_anim == ANGEL_OF_MERCY {
+                self.hidden = ANGEL_HIDES;
+            }
+        }
         let Some(kind) = kind else {
             if self.dead {
-                // It always grows back from nothing.
-                *self = Self { scale: SMALLEST, ..Self::default() };
-                if player.extra.respawn_anim == ANGEL_OF_MERCY {
-                    self.hidden = ANGEL_HIDES;
-                }
+                // The death ran out: it grows back from the size it had. An airlock keeps that
+                // size itself and stops at a length of 0.1.
+                let scale = if player.body.airlock().is_some() { 0.07 } else { self.scale };
+                *self = Self { respawns, scale, ..Self::default() };
             }
             self.scale = toward(self.scale, 1., 2. * dt);
             if self.hidden > 0. {
@@ -313,7 +321,7 @@ impl Passing {
             return;
         };
         if !self.dead {
-            *self = Self { dead: true, scale: self.scale, arms: player.pose.angles, ..Self::default() };
+            *self = Self { dead: true, respawns, scale: self.scale, arms: player.pose.angles, ..Self::default() };
         }
         self.time += dt;
         let shrinks_after = match kind {
@@ -459,17 +467,21 @@ impl Plasma {
 
 // ---- Billboard ----
 
-/// The offer an avatar carries. Its price is not shown there.
+/// The offer an avatar carries. The price is in its caption (`tile_prompt`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Billboard {
     pub item: u16,
     pub enabled: bool,
     pub buying: bool,
+    /// World Locks for one item, else items for one World Lock.
+    pub each: bool,
+    pub price: i32,
 }
 impl Billboard {
-    /// `OnBillboardChange` 14050c810: the item and the text "enabled,buying". Without an item
-    /// the old one stays.
-    pub fn set(&mut self, item: u32, text: &str) {
+    /// `OnBillboardChange` 14050c810: the item, the text "enabled,buying", the price and its
+    /// kind. Without an item the old one stays.
+    pub fn set(&mut self, item: u32, text: &str, price: i32, each: bool) {
+        (self.price, self.each) = (price, each);
         let mut flags = text.split(',').map(|part| part.trim().parse::<i32>().unwrap_or(0) != 0);
         self.enabled = flags.next().unwrap_or(false);
         self.buying = flags.next().unwrap_or(false);

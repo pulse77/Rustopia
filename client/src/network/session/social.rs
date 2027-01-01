@@ -246,7 +246,8 @@ impl Session {
                     && let (Ok(item), Ok(flags)) = (number(2), text(3))
                     && let Some(player) = self.avatars.actors.get_mut(&id)
                 {
-                    player.styles.billboard.set(item, &String::from_utf8_lossy(flags));
+                    let (price, each) = (number(4).unwrap_or(0) as i32, number(5).unwrap_or(0) != 0);
+                    player.styles.billboard.set(item, &String::from_utf8_lossy(flags), price, each);
                     bump(&mut self.scene_revision);
                 }
                 let detail = self.social.details.entry(id).or_default();

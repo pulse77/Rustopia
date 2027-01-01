@@ -7,7 +7,7 @@
 //! Emitters of the later particle system are not drawn.
 use crate::{
     assets::TextureData,
-    avatar::{Camera, Players},
+    avatar::{Camera, Player, Players},
     avatar_render::color,
     emotes::Rand,
     items::{ItemDatabase, ItemInfo},
@@ -53,6 +53,27 @@ const TWIN_GAP: u32 = 400;
 /// Seconds: a full day and the age a silkworm dies at.
 const DAY: u32 = 86_400;
 const WORM_LIFE: u32 = 20 * DAY;
+
+/// The block that shows the death of another player (`NetAvatar::OnKilled` 14050ee60): the one
+/// under the middle, else one around it that the body, 6 px larger on each side, touches.
+pub fn tile_of_death(world: &World, player: &Player) -> Option<[i32; 2]> {
+    let middle = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
+    let shows = |at: [i32; 2]| {
+        crate::interaction::index(world, at)
+            .is_ok_and(|i| matches!(world.tiles[i].foreground, DEMON_CRYSTAL | NAVAL_MINE))
+    };
+    let touches = |at: [i32; 2]| {
+        (0..2).all(|i| {
+            let edge = at[i] as f32 * 32.;
+            player.position[i] - 6. < edge + 32. && edge < player.position[i] + player.size[i] + 6.
+        })
+    };
+    if shows(middle) {
+        return Some(middle);
+    }
+    let around = (-1..2).flat_map(|x| (-1..2).map(move |y| [middle[0] + x, middle[1] + y]));
+    around.into_iter().find(|&at| shows(at) && touches(at))
+}
 
 /// Sheets these blocks need besides their own.
 pub fn sheets(world: &World) -> Vec<&'static str> {
@@ -143,7 +164,7 @@ impl Place<'_> {
 }
 
 impl Extras {
-    /// Once per frame. `deaths` are the tiles that killed the local player since the last call.
+    /// Once per frame. `deaths` are the tiles where somebody died since the last call.
     /// Returns particles to add.
     pub fn advance(
         &mut self,

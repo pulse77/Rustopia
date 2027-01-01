@@ -151,7 +151,7 @@ fn an_angel_hides_the_avatar_for_600_ms() {
         let mut s = State::default();
         p.dead = true;
         run(&mut s, &p, false, 0.2);
-        p.dead = false;
+        (p.dead, p.extra.respawns) = (false, p.extra.respawns + 1);
         run(&mut s, &p, false, 0.55);
         assert_eq!(s.vanished(), hidden);
         run(&mut s, &p, false, 0.65);
@@ -283,17 +283,17 @@ fn billboards_show_the_item_on_a_board() {
     let db = items();
     let mut board = Billboard::default();
     assert!(billboard(board, &db, [100., 200.]).is_empty());
-    board.set(300, "1,0");
+    board.set(300, "1,0", 1, false);
     let all = billboard(board, &db, [100., 200.]);
     let face: Vec<_> = all.iter().filter(|i| i.tint == WHITE).map(|i| (i.item, i.centre, i.scale)).collect();
     assert_eq!(face, [(12438, [76., 168.], 0.7), (300, [75., 167.], 0.42)]);
     assert_eq!((all[0].centre, all[2].centre), ([75., 169.], [74., 168.]));
-    board.set(0, "1,1");
+    board.set(0, "1,1", 1, false);
     assert_eq!((board.item, billboard(board, &db, [0.; 2])[0].item), (300, 8282));
     // An item the client does not know leaves the empty board.
-    board.set(60000, "1,0");
+    board.set(60000, "1,0", 1, false);
     assert_eq!(billboard(board, &db, [0.; 2]).len(), 2);
-    board.set(300, "0,0");
+    board.set(300, "0,0", 1, false);
     assert!(billboard(board, &db, [0.; 2]).is_empty());
 }
 

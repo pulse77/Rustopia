@@ -336,6 +336,28 @@ impl Darkness {
         }
     }
 
+    /// A Phoenix Crown's fire lights the dark tile it is in and the eight around it, for a
+    /// moment (`AvatarRenderData::OnUpdate` 1403da160 at 1403dd1b0).
+    pub fn flash(&mut self, world: &World, at: [f32; 2]) {
+        if self.now.len() != world.tiles.len() {
+            return;
+        }
+        let Some(middle) = tile_at(world, at).filter(|&i| self.now[i] > 0.) else { return };
+        for x in [-TILE, 0., TILE] {
+            for y in [-TILE, 0., TILE] {
+                let Some(index) = tile_at(world, [at[0] + x, at[1] + y]) else { continue };
+                if index == middle {
+                    (self.now[index], self.next[index]) = (0.4, 0.65);
+                } else {
+                    let [now, next] = if x == 0. || y == 0. { [0.65, 0.8] } else { [0.8, 0.9] };
+                    self.now[index] *= now;
+                    self.next[index] *= next;
+                }
+                self.hidden[index] &= self.now[index] == self.next[index];
+            }
+        }
+    }
+
     /// The tile is so dark that nothing on it is drawn.
     pub fn hides(&self, index: usize) -> bool {
         self.hidden.get(index).copied().unwrap_or(false)

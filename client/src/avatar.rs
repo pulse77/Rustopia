@@ -346,6 +346,10 @@ pub struct AvatarExtra {
     /// `m_respawnIndex`, and whether the avatar has just respawned there.
     pub respawn_index: Option<usize>,
     pub just_respawned: bool,
+    /// How often this avatar came back, for the effects that follow a respawn.
+    pub respawns: u32,
+    /// Another player died since the last frame: the tiles around may react.
+    pub fell: bool,
 }
 
 /// The `|` flags of a country string (5.43 NetAvatar::SetCountry 140b8ba90).
@@ -744,27 +748,46 @@ impl Player {
         }
         self.splash_quiet = 0.2;
     }
+    /// `NetAvatar::OnKilled` 14050ee60. Only the look (`AvatarRenderData::OnKilled` 1403c3840)
+    /// leaves an avatar alone that is still dying.
     pub fn killed(&mut self) {
-        if self.dead {
-            return;
-        }
-        self.dead = true;
-        self.death_view = self.center();
         // 5.43 NetAvatar::OnKilled 140b7b460 calls ResetPunch.
         self.reset_punch();
-        self.hurt_flash = 0.;
-        self.pose.killed();
         if self.local {
             self.pending_flags |= 0x904;
             self.force_send = true;
+        } else {
+            self.extra.fell = true;
         }
-        // 5.43 OnKilled 140b7b460 also clears the race timer and spike check, and plays
-        // the scream only without an OnWepSfx death-scream override.
+        // It also clears the race timer and spike check, and plays the scream only without
+        // an OnWepSfx death-scream override.
         self.race_start = None;
         self.extra.spike_check = 0;
         if self.extra.weapon_sfx[2].is_empty() {
             self.sound("audio/male_scream.wav");
         }
+        if self.dead {
+            return;
+        }
+        self.dead = true;
+        self.death_view = self.center();
+        self.hurt_flash = 0.;
+        self.pose.killed();
+    }
+    /// The death action ends after 2.5 s even without a respawn (`CheckUpdateDead`, 5.43
+    /// 140a68d10): the avatar stands there again, and a local one stays frozen. A bought
+    /// animation the server does not run keeps the action going until the respawn.
+    fn end_death(&mut self) {
+        use crate::avatar_styles::{Death, death};
+        if !self.dead || self.pose.death_time <= 2.5 {
+            return;
+        }
+        let bought = self.extra.death_anim as i32 > 0 && !self.styles.pve;
+        if bought && matches!(death(self, false), Some(Death::Frozen | Death::Gone)) {
+            return;
+        }
+        self.dead = false;
+        self.pose.state = crate::avatar_animation::AnimationState::Idle;
     }
     /// 5.43 AvatarRenderData::UpdateDead 140a54900 keeps deathPosition on the avatar; under
     /// MAW weather (9) CheckUpdateDead 140a68d10 eases it toward (width / 2, height / 4) in
@@ -808,6 +831,7 @@ impl Player {
     pub fn respawned(&mut self) {
         self.dead = false;
         self.extra.just_respawned = true;
+        self.extra.respawns = self.extra.respawns.wrapping_add(1);
         self.emitters.respawn();
         self.air_jump = false;
         self.pose.respawned();
@@ -1202,11 +1226,6 @@ impl Player {
         }
         self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
         self.pose.clock = now.as_millis() as u64;
-        if self.dead && !self.local {
-            self.track_death_view(world, dt.max(0.));
-            self.animate(false, dt.max(0.));
-            return Ok(());
-        }
         if self.dead {
             self.track_death_view(world, dt.max(0.));
         }
@@ -1267,10 +1286,9 @@ impl Player {
             // stops everything; state 2 (dead, or frozen with gravity) keeps ProcessFloor
             // (14051520c), gravity and drag (NetControllerLocal::OnUpdate 140531c5f) and the
             // move (140515e8a) running, while input, contact and jumps need state 0
-            // (140515738, 140531b0a). A dead avatar never takes input again before respawn.
-            let freeze = if self.dead {
-                if self.freeze_state == 1 { 1 } else { 2 }
-            } else if self.controls.surfaces.ignore_freeze {
+            // (140515738, 140531b0a). Being dead is not asked: the server or the deadly tile
+            // sets the state.
+            let freeze = if self.controls.surfaces.ignore_freeze && !self.dead {
                 0
             } else {
                 self.freeze_state
@@ -1594,7 +1612,8 @@ impl Player {
                 }
                 if self.dead {
                     self.slingshot = None;
-                } else if active {
+                }
+                if active {
                     self.process_jump(
                         input, world, items, &params, center, wet, reduced, floaty, jammed, ledge, phase, dt,
                     )?;
@@ -1828,6 +1847,7 @@ impl Player {
         self.pose.update(grounded, vx, vy, dt);
         crate::clothing::area_items::after(self, &dance, dt);
         crate::state_looks::after_pose(self, dt);
+        self.end_death();
         crate::special_deaths::update(self, self.pose.clock, dt);
         crate::hit_marks::update(self, dt);
         let mut flashes = self.flashes;
@@ -2543,6 +2563,44 @@ pub(crate) mod tests {
         };
         let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
         (world, items, player)
+    }
+    #[test]
+    fn a_death_runs_out_after_two_and_a_half_seconds_but_the_freeze_stays() {
+        let (world, items, mut p) = scene();
+        p.touched_deadly([0, 0]);
+        let run = |p: &mut Player, seconds: f32| {
+            let right = Input { right: true, ..Default::default() };
+            for _ in 0..(seconds * 20.) as u32 {
+                p.step(right, &world, &items, 0.05, Duration::ZERO).unwrap();
+            }
+        };
+        run(&mut p, 2.);
+        assert!(p.dead && p.styles.scale() < 0.02);
+        let x = p.position[0];
+        run(&mut p, 2.);
+        assert!(!p.dead && p.styles.scale() == 1.);
+        assert_eq!((p.position[0], p.freeze_state), (x, 2));
+        // The respawn still plays from the start.
+        p.set_freeze_state(0);
+        run(&mut p, 0.05);
+        assert!(p.styles.scale() < 0.2);
+        // A bought death keeps the action until then.
+        p.extra.death_anim = 1;
+        p.touched_deadly([0, 0]);
+        run(&mut p, 4.);
+        assert!(p.dead);
+    }
+    #[test]
+    fn a_dead_player_keeps_following_its_packets() {
+        let (world, items, mut p) = scene();
+        p.local = false;
+        p.killed();
+        assert!(p.extra.fell);
+        let to = Movement { position: [p.position[0] + 20., p.position[1]], ..Default::default() };
+        p.receive(to, Duration::ZERO);
+        p.step(Input::default(), &world, &items, 0.05, Duration::from_millis(300)).unwrap();
+        assert!(p.dead);
+        assert_eq!(p.position[0], to.position[0]);
     }
     #[test]
     fn the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle() {

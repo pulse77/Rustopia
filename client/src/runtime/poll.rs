@@ -110,7 +110,10 @@ impl Client {
         if session.avatars.effects.ui.update(hud, dt) {
             session.gem_counter.wake();
         }
-        hud.hide_billboards = self.source.integer("Client", 0) & secondary::DISABLE_BILLBOARD != 0;
+        let bits = self.source.integer("Client", 0);
+        hud.hide_billboards = bits & secondary::DISABLE_BILLBOARD != 0;
+        hud.hide_player_text = bits & secondary::DISABLE_PLAYER_TEXT != 0;
+        hud.bubble_opacity = self.settings.bubble_opacity;
         hud.offers_security = session.offers_security();
         session.follow_guide_camera();
         session.inventory.planter = session.planter;

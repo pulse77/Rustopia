@@ -149,3 +149,28 @@ fn the_wheel_and_a_swipe_glide_the_bag_between_rows() {
     }
     assert!((last - 2.).abs() < 0.01, "a swipe of 40 pixels glides 60: {last}");
 }
+
+#[test]
+fn holding_f3_zooms_in_and_f4_zooms_out() {
+    let Some(mut app) = app(Page::World) else { return };
+    let nobody = std::net::SocketAddr::from(([127, 0, 0, 1], 9));
+    let connection = crate::network::Connection::connect(nobody, "Zoom", None, None).unwrap();
+    app.world_mut().resource_mut::<Client>().connection = Some(connection);
+    let mut frame = |key: KeyCode| {
+        let world = app.world_mut();
+        world.resource_mut::<Time>().advance_by(std::time::Duration::from_millis(20));
+        let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+        keys.reset_all();
+        keys.press(key);
+        app.update();
+        let client = app.world().resource::<Client>();
+        let zoom = client.connection.as_ref().unwrap().session.avatars.zoom;
+        assert!(key == KeyCode::F2 || client.zoom_save == zoom);
+        zoom
+    };
+    let start = frame(KeyCode::F2);
+    let near = frame(KeyCode::F3);
+    assert!((near / start - 1.05).abs() < 0.001, "{start} to {near}");
+    let far = frame(KeyCode::F4);
+    assert!((far / near - 0.95).abs() < 0.001, "{near} to {far}");
+}

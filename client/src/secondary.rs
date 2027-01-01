@@ -20,6 +20,8 @@ pub enum Setting {
 
 /// Nobody's billboard is drawn (5.43 `CLIENT_SETTING_DISABLE_BILLBOARD`).
 pub const DISABLE_BILLBOARD: u32 = 0x100;
+/// Signs, mannequins and named boards show no caption (5.63 1405183b0).
+pub const DISABLE_PLAYER_TEXT: u32 = 4;
 
 /// 5.63 Personal Settings, in the 5.43 `ParentalOptionsScreen` order (1405f8xxx).
 /// 5.63 has the same labels (`check_disablechat`, `onlyFriendsChat`,
@@ -37,7 +39,7 @@ pub const PERSONAL: [(&str, Setting); 10] = [
     ),
     ("Disable guild invites", Setting::Bit(0x40)),
     ("Disable guild flag", Setting::Bit(0x80)),
-    ("Disable player text on signs and bulletin boards", Setting::Bit(4)),
+    ("Disable player text on signs and bulletin boards", Setting::Bit(DISABLE_PLAYER_TEXT)),
     ("Disable Billboard", Setting::Bit(DISABLE_BILLBOARD)),
     ("Disable In App Purchase options", Setting::Bit(8)),
 ];

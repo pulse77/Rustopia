@@ -165,3 +165,16 @@ fn faint_squares_are_skipped() {
     dark.now[0] = 11.5 / 255.;
     assert_eq!(dark.alpha(0), Some(11));
 }
+
+#[test]
+fn a_flying_fire_lights_the_tiles_around_it() {
+    let (world, db, _) = scene();
+    let mut dark = Darkness::default();
+    run(&mut dark, &world, &db, None, 1);
+    dark.flash(&world, [80., 80.]);
+    let at = |x: usize, y: usize| dark.now[y * 8 + x];
+    assert_eq!([at(2, 2), at(1, 2), at(2, 3), at(1, 1), at(4, 2)], [0.4, 0.65, 0.65, 0.8, 1.]);
+    assert!(!dark.hides(2 * 8 + 2) && dark.hides(2 * 8 + 4));
+    // Outside the world and on a lit tile it does nothing.
+    dark.flash(&world, [-5., 80.]);
+}

@@ -19,6 +19,20 @@ use crate::{
 
 /// A transporter that shows a beam where a player respawns.
 const RESPAWN_TRANSPORTER: u16 = 0x18f8;
+/// The checkpoint a bought return goes to.
+const RESPAWN_TILE: u16 = 410;
+/// A main door that counts only if the world has no other.
+const SECOND_MAIN_DOOR: u16 = 0x248e;
+
+/// World::GetMapStartPositionWorld (5.63 `140ed6ea0`) without a door name: the first main door.
+fn start_position(world: &World, items: &ItemDatabase) -> [f32; 2] {
+    let main = |i: &usize| items.records.get(world.tiles[*i].foreground as usize).is_some_and(|item| item.action == 13);
+    let other = |i: &usize| world.tiles[*i].foreground != SECOND_MAIN_DOOR;
+    let mut doors = (0..world.tiles.len()).filter(main);
+    let width = world.width as usize;
+    let found = doors.clone().find(other).or_else(|| doors.next_back());
+    found.map_or([200.; 2], |i| [(i % width) as f32 * 32., (i / width) as f32 * 32.])
+}
 const ECTOPLASM_SAMPLE: u32 = 3728;
 
 impl Session {
@@ -189,6 +203,7 @@ struct Step<'a> {
 
 impl Step<'_> {
     fn avatar(&mut self, player: &mut Player, moved: Option<&DungeonMove>) -> Result<(), String> {
+        self.aim_return(player);
         self.walk(player, moved)?;
         self.sit_and_hide(player);
         if self.profile.modern() && !self.in_dungeon {
@@ -213,6 +228,25 @@ impl Step<'_> {
         self.report_deaths(player);
         self.send_movement(player);
         Ok(())
+    }
+
+    /// Where a death sends its effects: the middle of the respawn tile if it is a checkpoint,
+    /// else of the world's start.
+    fn aim_return(&self, player: &mut Player) {
+        if !player.dead && !player.extra.just_respawned {
+            return;
+        }
+        let world = &*self.world;
+        let start = start_position(world, self.items).map(|v| v + 16.);
+        let tile = player.extra.respawn_index.filter(|&i| i < world.tiles.len());
+        let width = world.width as usize;
+        let middle = |i: usize| [(i % width) as f32 * 32. + 16., (i / width) as f32 * 32. + 16.];
+        let checkpoint = tile.filter(|&i| {
+            self.items.records.get(world.tiles[i].foreground as usize).is_some_and(|item| item.action == 27)
+        });
+        player.deaths.goal = checkpoint.map_or(start, middle);
+        let bought = tile.filter(|&i| world.tiles[i].foreground == RESPAWN_TILE);
+        player.deaths.return_at = Some(bought.map_or(start, middle));
     }
 
     fn walk(&mut self, player: &mut Player, moved: Option<&DungeonMove>) -> Result<(), String> {
@@ -419,11 +453,16 @@ impl Step<'_> {
                 body_effects::touched_deadly(player, tile, self.world.tiles[index].foreground);
             }
             self.effects.deadly_tiles.push(tile);
+            self.world.adventure.died();
             self.replies.sent(self.now);
             let [x, y] = tile;
             self.outgoing.text(&format!("action|respawn_spike\ntileX|{x}\ntileY|{y}\n"));
         }
+        if std::mem::take(&mut player.extra.fell) {
+            self.effects.deadly_tiles.extend(crate::tile_extras_view::tile_of_death(self.world, player));
+        }
         if std::mem::take(&mut player.npc_death) {
+            self.world.adventure.died();
             self.replies.sent(self.now);
             self.outgoing.text("action|respawn_spike\n");
         }

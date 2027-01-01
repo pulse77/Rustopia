@@ -88,26 +88,47 @@ pub fn swap_fist(client: &mut Client, controls: &Controls) {
     }
 }
 
+/// F3 zooms in and F4 out while held, whatever window is open: `LevelTouchComponent` reads the
+/// raw keys (5.63 14057ebf1) and zooms by 0.05 per 20 ms (`OnUpdate` 14057f940).
+pub fn zoom_keys(client: &mut Client, controls: &Controls) {
+    if client.page != Page::World {
+        return;
+    }
+    for (key, way) in [(KeyCode::F3, 1.), (KeyCode::F4, -1.)] {
+        if controls.keys.pressed(key) {
+            zoom(client, controls, way * 2.5 * controls.delta());
+        }
+    }
+}
+
+/// Zooms by a part of the current zoom and remembers it.
+fn zoom(client: &mut Client, controls: &Controls, part: f32) {
+    let Some(connection) = &mut client.connection else { return };
+    let session = &mut connection.session;
+    session.camera_viewport(controls.window.width(), true);
+    session.avatars.zoom_by(part);
+    client.zoom_save = session.avatars.zoom;
+    client.dirty = true;
+}
+
 /// The wheel scrolls the list under the pointer, or zooms.
 pub fn wheel(client: &mut Client, controls: &mut Controls) {
-    let (width, pointer) = (controls.window.width(), controls.hud_pointer());
+    let pointer = controls.hud_pointer();
     let history = has_input(client, controls)
         && client.hud.panel_drag.is_none()
         && pointer.is_some_and(|[x, y]| x < HISTORY_WIDTH && y < client.hud.console_bottom());
     let bag = client.hud.inventory_open
         && !client.hud.menu_open
         && pointer.is_some_and(|[_, y]| y >= client.hud.inventory_y + INVENTORY_HEADER);
-    for event in controls.wheel.read().filter(|event| event.y != 0.) {
+    let turns: Vec<f32> = controls.wheel.read().map(|event| event.y).filter(|&y| y != 0.).collect();
+    for turn in turns {
         client.dirty = true;
         if history {
-            client.hud.scroll_history(client.console.rows.len(), if event.y > 0. { 1 } else { -1 });
+            client.hud.scroll_history(client.console.rows.len(), if turn > 0. { 1 } else { -1 });
         } else if bag {
-            client.hud.bag_drag.wheel(event.y);
-        } else if let Some(connection) = &mut client.connection {
-            let session = &mut connection.session;
-            session.camera_viewport(width, true);
-            session.avatars.zoom_by(event.y.signum() * 0.1);
-            client.zoom_save = session.avatars.zoom;
+            client.hud.bag_drag.wheel(turn);
+        } else {
+            zoom(client, controls, turn.signum() * 0.1);
         }
     }
 }

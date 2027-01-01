@@ -25,6 +25,11 @@ impl Controls<'_, '_> {
         self.time.elapsed_secs()
     }
 
+    /// Seconds since the last frame.
+    pub fn delta(&self) -> f32 {
+        self.time.delta_secs()
+    }
+
     pub fn size(&self) -> [f32; 2] {
         [self.window.width(), self.window.height()]
     }

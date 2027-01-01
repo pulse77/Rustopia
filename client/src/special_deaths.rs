@@ -44,6 +44,7 @@ const DEATH: f32 = 2.5;
 
 // Particle types.
 const SMOKE: i32 = 1;
+const FIRE: i32 = 2;
 const ANGEL: i32 = 3;
 const FLAME: i32 = 0x2b;
 const BAT: i32 = 0x33;
@@ -114,7 +115,19 @@ pub struct State {
     /// the arms spin, nothing is left behind and the body does not shrink. Set it before
     /// `update`, at least while the avatar is dead.
     pub maw: bool,
+    /// The middle of the checkpoint the avatar returns to, else of the world's start: where a
+    /// Phoenix Crown flies. Kept by the caller while the avatar is dead.
+    pub goal: [f32; 2],
+    /// The same for a bought return, which knows only the checkpoint 410. None uses the avatar.
+    pub return_at: Option<[f32; 2]>,
+    /// Where a Phoenix Crown's fire was this step, to light dark tiles.
+    pub fires: Vec<[f32; 2]>,
     dead: bool,
+    respawns: u32,
+    /// `cryTimer`, which the running effects of a death share with others.
+    timer: f32,
+    /// `m_onKilledPosition`, where a Phoenix Crown's flight starts.
+    killed_at: [f32; 2],
     doomstaff: Option<Doomstaff>,
     rand: Rand,
     spawns: Vec<Spawn>,
@@ -213,23 +226,75 @@ pub fn staff_away(player: &Player) -> bool {
 }
 
 /// One step of an avatar, before `avatar_styles` moves it. It notices by itself when the avatar
-/// died or came back. `now_ms` is the game clock.
+/// died or came back; a death that only ran out is neither. `now_ms` is the game clock.
 pub fn update(player: &mut Player, now_ms: u64, dt: f32) {
-    if player.dead != player.deaths.dead {
-        player.deaths.dead = player.dead;
-        if player.dead {
-            killed(player);
-        } else {
-            respawned(player);
-        }
+    if player.extra.respawns != player.deaths.respawns {
+        player.deaths.respawns = player.extra.respawns;
+        respawned(player);
     }
+    if player.dead && !player.deaths.dead {
+        killed(player);
+    }
+    player.deaths.dead = player.dead;
     if !dt.is_finite() || dt <= 0. {
         return;
+    }
+    player.deaths.timer += dt;
+    if player.dead {
+        burn_on(player);
     }
     let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
     let (height, left) = (player.size[1], player.facing_left);
     if let Some(doomstaff) = &mut player.deaths.doomstaff {
         doomstaff.update(feet, height, left, now_ms, dt);
+    }
+}
+
+/// What keeps flying off a dead avatar: every 50 ms during the first second, and then a Phoenix
+/// Crown's fire on its way back (5.63 `OnUpdate` 1403da160 from 1403dccb0 on).
+fn burn_on(player: &mut Player) {
+    if player.invisible {
+        return;
+    }
+    let worn = player.looks();
+    let (time, crown) = (player.pose.death_time, worn[HAT] == PHOENIX_CROWN);
+    let stream = (time < 1.).then(|| match (worn[BACK], worn[SHOES]) {
+        (1166, _) => Some((BAT, [135., 405.], [0.; 2])),
+        (3112, _) => Some((BAT, [135., 405.], [1.; 2])),
+        (1674 | 3104, _) => Some((FLAME, [0., 360.], [20.; 2])),
+        _ if crown => Some((FLAME, [0., 360.], [20.; 2])),
+        (1934, _) => Some((0x63, [0., 360.], [20.; 2])),
+        (_, 8834) => Some((ETHERBOARD, [0., 360.], [20.; 2])),
+        (1936, _) => Some((0x64, [0., 360.], [50., 150.])),
+        _ => None,
+    });
+    let stream = stream.flatten();
+    let flies = crown && time >= 1.;
+    if stream.is_none() && !flies {
+        return;
+    }
+    let quiet = player.extra.disguise != 0;
+    let area = Area::of(player);
+    let state = &mut player.deaths;
+    state.timer = state.timer.min(0.5);
+    while state.timer >= 0.05 {
+        state.timer -= 0.05;
+        if quiet {
+            continue;
+        }
+        if let Some((kind, angles, values)) = stream {
+            state.scatter(1, kind, area, angles, values);
+            continue;
+        }
+        // It arrives after a second and waits there.
+        let part = (time - 1.).min(1.);
+        let at = [0, 1].map(|i| state.killed_at[i] + (state.goal[i] - state.killed_at[i]) * part);
+        if state.rand.next() & 1 == 0 {
+            let angle = state.rand.float(0., 360.);
+            state.put(FLAME, at, angle, 10.);
+        }
+        state.put(FIRE, at, 2., 2.);
+        state.fires.push(at);
     }
 }
 
@@ -293,10 +358,10 @@ fn direction(player: &Player) -> f32 {
 }
 
 /// `RespawnRender::OnRespawned`: 1 Nature's Blessing 1407fca70, 2 Born of Fire (its kinds are
-/// read at 1407fa000) and 3 Angel of Mercy 1407f9b80, at the middle of the tile where the avatar
-/// comes back.
+/// read at 1407fa000) and 3 Angel of Mercy 1407f9b80, at `State::return_at`.
 fn bought_return(player: &mut Player) {
-    let [x, y] = exact_middle(player).map(|v| (v / 32.).floor() * 32. + 16.);
+    let here = exact_middle(player).map(|v| (v / 32.).floor() * 32. + 16.);
+    let [x, y] = player.deaths.return_at.unwrap_or(here);
     match player.extra.respawn_anim {
         1 => {
             player.v2.emit(Emit::new(0x193, [x - 7., y]));
@@ -348,7 +413,8 @@ fn leave(player: &mut Player) {
             (1674 | 3104, ..) | (_, PHOENIX_CROWN, _) => {
                 state.burst(area);
                 if worn[HAT] == PHOENIX_CROWN {
-                    state.put(2, middle, 1., 1.);
+                    state.put(FIRE, middle, 1., 1.);
+                    state.killed_at = area.at.map(|v| v + 16.);
                 }
                 return;
             }
