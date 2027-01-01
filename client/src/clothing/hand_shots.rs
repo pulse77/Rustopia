@@ -32,7 +32,7 @@ const DAGGER_OF_TIME: u16 = 13190;
 const JELLYFISH: u16 = 13268;
 
 /// The only kind whose net id is not one: it says which symbol is thrown.
-pub(super) const SYMBOL: u32 = 0x546;
+pub const SYMBOL: u32 = 0x546;
 /// `PUNCH_TYPE_CUSTOMIZED_PUNCH_FROM_HAND`.
 pub(super) const FROM_HAND: u8 = 111;
 const HAND: usize = 5;
