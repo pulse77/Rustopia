@@ -62,7 +62,10 @@ fn lock(w: &mut World, mascot: u32) {
 #[test]
 fn every_machine_has_a_scene() {
     for &(item, id) in MACHINES {
-        assert!(id == 4 || !recipe(id).is_empty(), "machine {item} weather {id}");
+        // These come from files of the installed game.
+        let files = matches!(id, 74..=81 | 83..=88);
+        let known = !recipe(id).is_empty() || !layers::textures(id).is_empty();
+        assert!(id == 4 || known != files, "machine {item} weather {id}");
     }
     // Non-machine scenes the server can still select.
     for id in [1, 6, 7, 9, 12, 13, 14, 16, 24, 25, 26, 27, 38, 39, 40, 43, 45, 46] {
@@ -115,7 +118,7 @@ fn every_scene_steps_at_every_detail_without_losing_its_bounds() {
                 // Walk, then jump through a door, then zoom.
                 let origin = if frame < 100 { [frame as f32 * 4., 100.] } else { [1800., 900.] };
                 let zoom = if frame < 180 { 1. } else { 2.5 };
-                sim.advance(0.1, &w, id, View { size: [960., 576.], origin, zoom, detail });
+                sim.advance(0.1, &w, id, View { size: [960., 576.], origin, zoom, detail }, &|_| None);
             }
             assert!(sim.fade == 0. && sim.parts.len() <= if id == 39 { 384 } else { 250 }, "{id}");
             for q in &sim.parts {
@@ -134,20 +137,20 @@ fn changes_fade_from_white_and_settings_refresh_only_their_scene() {
     let mut w = world([4, 4]);
     let v = View { size: [640., 480.], origin: [0.; 2], zoom: 1., detail: 1. };
     let mut sim = Sim::default();
-    sim.advance(0.05, &w, 28, v);
+    sim.advance(0.05, &w, 28, v, &|_| None);
     assert!((sim.fade - 0.95).abs() < 1e-5);
     for _ in 0..20 {
-        sim.advance(0.1, &w, 28, v);
+        sim.advance(0.1, &w, 28, v, &|_| None);
     }
     assert_eq!(sim.fade, 0.);
     place(&mut w, 3, 3694, 0x28, 0x3020_10ffu32.to_le_bytes().to_vec());
-    sim.advance(0.05, &w, 28, v);
+    sim.advance(0.05, &w, 28, v, &|_| None);
     assert!(sim.fade > 0.9);
     for _ in 0..20 {
-        sim.advance(0.1, &w, 11, v);
+        sim.advance(0.1, &w, 11, v, &|_| None);
     }
     place(&mut w, 3, 3694, 0x28, vec![0; 4]);
-    sim.advance(0.05, &w, 11, v);
+    sim.advance(0.05, &w, 11, v, &|_| None);
     assert_eq!(sim.fade, 0.);
 }
 
@@ -187,7 +190,7 @@ fn weather_sheet() {
     let res = crate::render::Resources::load(&root).unwrap();
     let ids: Vec<u16> = match std::env::var("WX") {
         Ok(v) => v.split(',').map(|v| v.parse().unwrap()).collect(),
-        _ => (0..=90).filter(|&i| i == 0 || !recipe(i).is_empty()).collect(),
+        _ => (0..=90).filter(|&i| i == 0 || !recipe(i).is_empty() || !textures(i).is_empty()).collect(),
     };
     let (w, h) = (960, 576);
     let columns = ids.len().min(if ids.len() > 6 { 6 } else { 2 }) as u32;
@@ -312,7 +315,7 @@ fn object_scenes_scroll_with_walking_only() {
     let w = world([100, 60]);
     let mut sim = Sim::default();
     let mut go = |x: f32| {
-        sim.advance(0.05, &w, 37, View { size: [1024., 768.], origin: [x, 100.], zoom: 1., detail: 1. });
+        sim.advance(0.05, &w, 37, View { size: [1024., 768.], origin: [x, 100.], zoom: 1., detail: 1. }, &|_| None);
         sim.scroll
     };
     assert_eq!(go(1000.), 0.);
@@ -326,7 +329,7 @@ fn digital_rain_never_shares_a_column() {
     let w = world([100, 60]);
     let mut sim = Sim::default();
     for _ in 0..600 {
-        sim.advance(0.05, &w, 42, View { size: [1024., 768.], origin: [800., 400.], zoom: 2., detail: 1. });
+        sim.advance(0.05, &w, 42, View { size: [1024., 768.], origin: [800., 400.], zoom: 2., detail: 1. }, &|_| None);
         let mut at: Vec<_> = sim.texts.iter().flatten().filter(|t| !t.text.is_empty()).map(|t| t.p[0] as i32).collect();
         let n = at.len();
         at.sort();

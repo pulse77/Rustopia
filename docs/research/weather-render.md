@@ -65,6 +65,8 @@ The Ghidra bridge returned Android ARM64 2.994 libgrowtopia.so [ForceBackground]
 
 ## Windows modern extensions surveyed before implementation
 
+Replaced by "The weathers of 5.x" below; kept for the item numbers.
+
 The installed %LOCALAPPDATA%/Growtopia/cache/items.dat is v27 with SHA256 672786329EBEEE823C8086B0742809AB852C8DB7547015BC33064A279ABD697B. Decoded via the Rust ItemDatabase reader, the field named audio_volume supplies the numeric selector on these conventional action 41 records. These are proposed visual associations based on name, file presence and image dimensions under %LOCALAPPDATA%/Growtopia/game, not observed native rendering. cache/game only supplied bg_pc among the matching bg_* names.
 
 | ID | Item | Proposed layers or unresolved association |
@@ -112,7 +114,7 @@ Punching a machine sends an ordinary punch. The server decides and replies with 
 
 ## Implementation
 
-`client/src/weather.rs` holds state and settings, `weather_scenes.rs` the back-to-front scene tables, `weather_sim.rs` the integrating particles and `weather_draw.rs` the drawing.
+`client/src/weather.rs` holds state and settings, `weather_scenes.rs` the back-to-front scene tables, `weather_sim.rs` the integrating particles and `weather_draw.rs` the drawing. `weather_layers.rs` and `weather_config.rs` run the weathers of 5.x.
 
 * Units: s = width/512 for hill strips, S = width/1024 for sprites. Strips wrap at -(camera.x * depth), times zoom only in snow scenes 11, 12, 13 and 20, rounded as in Windows 14012d6dc. RenderObject layers move at speed/60 of the camera.
 * Hills: offsets -46, +60, 0 and depths 0.2, 0.4, 0.6. Clouds are drawn between them by depth band.
@@ -126,9 +128,59 @@ Punching a machine sends an ordinary punch. The server decides and replies with 
 
 * Scenes 0-46 except 34 were recorded in the patched 2.994 client; see Native comparison below. Automatic checks cover strip offsets, walking scroll, rain columns and machine state; the rest was compared by eye, in frozen pictures. Nothing here is a parity claim for 5.62.
 * 0-46 follow the decompiled classes. Placement and motion of random objects use our own random stream, so individual clouds, plants, leaves and hazes sit elsewhere than in a given native session. Still approximate: cloud sizes and drift in 33-37, sway curves, aurora phase and hue timing, smoke lifetime, jungle plant order, Party's random stream, Growch2's extra particles.
-* 47 and above have no readable renderer. Art sets are identified by file name and content; layer positions, parallax, speeds and effects are arranged by eye.
+* 47 and above: see "The weathers of 5.x" below.
 * 500 Infinity shows the default sky. Its cycle list is stored in an undecoded tile extra. The server may instead send each ID in turn, which already works.
 * CheckWeatherCycle (00946d2c), the timed 38/39/40 rotation, is not implemented.
+
+## The weathers of 5.x
+
+Traced 2027-01-01. Names and structure come from the 5.43 classes `Background_*` and
+`Background_ConfigRenderObject`. Every scene's setup function was found in the 5.63 dump by its file
+names; constants marked "confirmed" were compared there, the others are 5.43 only. Nothing was compared
+with the running original yet.
+
+| ID | Scene | 5.63 setup | Constants |
+|---|---|---|---|
+| 47, 48 | Night and Warp again | `WorldRenderer::ForceBackground` | 5.43 only |
+| 49 | Ascended | 14027281b | 5.43 only |
+| 50 | Destroyed | 140276893 | 5.43 only |
+| 51 | Default with the Growtopia hills | 14025c4e1 | 5.43 only |
+| 52 | Dungeon; its art is not installed: ordinary sky | 1402772eb | - |
+| 53 | Legendary City | 140279ca0 | 5.43 only |
+| 54 | Blood Dragon | 14027579a | 5.43 only |
+| 55 | Prince of Persia | 14027c577 | 5.43 only |
+| 56, 57 | no scene of their own: ordinary sky | `ForceBackground` | 5.43 only |
+| 58 | Radical City | 14027ca8e | 5.43 only |
+| 59 | Plaza | 14027c2c7 | confirmed |
+| 60 | Nebula | 14027af44 | confirmed |
+| 61 | Protostar | 14027c824 | 5.43 only |
+| 62 | Dark Mountains | 140276128 | 5.43 only |
+| 63 | Assassin's Creed | 140272f3e | 5.43 only |
+| 64 | Mt. Growmore | 14027ad14 | 5.43 only |
+| 65 | Crack in Reality | 140012b19 | 5.43 only |
+| 66 | Nian's Mountains | 14027b284, 14026ccd0 | layers confirmed |
+| 67 | Rayman | 14027cd68 | confirmed |
+| 68 | Steampunk | 14027ec7f | 5.43 only |
+| 69 | Realm of Spirits | 14027d1ef | confirmed |
+| 70 | Black Hole | 140275349, 1402a5840 | confirmed |
+| 71 | Gems | 140268050 | number of gems confirmed |
+| 72 | Holiday Haven | 14027962c | 5.43 only |
+| 73 | Fenyx | 140277c03 | 5.43 only |
+| 74-81, 83-88 | `GameData/WeatherRenderers/*.xml` of the installed game | 140a96b60-140a975f0 | rules confirmed |
+
+The layered scenes (`Background_Customizable`):
+* Layers are sorted by depth once. Each frame a layer moves by camera way * seconds * its rate. A jump of
+  more than 100 pixels keeps the last way. At an edge it starts again at the other one.
+* Scales follow the width or height of the window, so a new size sets the scene up again.
+* The floating ship of 68 and the dragon and wisps of 53 are pushed once per frame in the original.
+  Ours scales the push by time, as at 60 frames a second.
+* 66 really has the height of the window as its right bound (confirmed in 5.63). Its fog therefore
+  jumps when it starts again, as in the original.
+
+The XML weathers: the file's root name gives the number through `GameData/Configs/WeatherTypes.yaml`.
+Files are read from the installed game and never copied. Turns and tints a file sets last into its next
+frame, which is why the sky of South Pole (83) is upside down. `SetFlip` with a period is not
+supported; no installed file uses it. A weather whose files or art are missing shows the ordinary sky.
 
 ## Native comparison (patched 2.994, private server)
 

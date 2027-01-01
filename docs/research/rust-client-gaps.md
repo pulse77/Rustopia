@@ -12,7 +12,7 @@ you find one, and delete it when it is fixed.
   do not port them now. Moving to the newer ones may be looked at later.
 - **Future work, low priority:** the Seed Diary, card battles, pet battles, and items that very few
   players use. Everyday gameplay comes first. What already works of these stays in.
-- **Skipped for now:** the mailbox, music, build grids, weather backgrounds and ad placement.
+- **Skipped for now:** the mailbox, music, build grids and ad placement.
 - **Partly done:** pets with their own drawing code; 21 are left ([parked-pets.md](parked-pets.md)).
 - **Needs the original running next to ours:** about 170 `partial` rows of
   [coverage-status.tsv](coverage/coverage-status.tsv), mostly exact looks and timing.
@@ -33,7 +33,8 @@ you find one, and delete it when it is fixed.
   The entries below say which items use them. All of it has unit tests only and was never compared
   with the running original, which 2.994 cannot show. Since 2027-01-01 three kinds throw an
   item's picture (0x7d, 0xde, 0xe0), a dash leaves copies of the avatar (0x1dd, 5.43 only), and 0xd2
-  and 0xfe add their older particles. Missing: avatar shadows and drawing fixed to the screen.
+  and 0xfe add their older particles. Particles fixed to the screen run in
+  weathers. Missing: avatar shadows.
 - **Dungeons** ([dungeons-and-finders.md](dungeons-and-finders.md)): live dungeon worlds (terraform 25,
   server protocol 217 and up) with snapshots, prediction, monsters, punch, shots, panels and the party
   panel. Packet layouts, gates and physics constants were read in 5.63; collisions, hit stages and

@@ -1,5 +1,5 @@
 //! Moving weather state: the particle systems that integrate over time.
-use super::{Settings, View, effective, refreshes, settings};
+use super::{Settings, View, config, effective, layers, refreshes, settings};
 use crate::world::World;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -61,6 +61,16 @@ pub(crate) struct Sim {
     /// Digital rain shares its 16-pixel columns; a string without a free one stays empty.
     columns: std::collections::HashSet<i32>,
     pub(super) party: PartyState,
+    modern: Option<Modern>,
+    /// Canvas size the layered scene was set up for.
+    fitted: [f32; 2],
+    /// The camera's way in the last frame times its seconds; a jump leaves it as it was.
+    drift: [f32; 2],
+}
+/// The weathers of the 5.x client, which keep their own state.
+pub(super) enum Modern {
+    Layers(layers::Scene),
+    Config(config::Scene),
 }
 
 /// Stable per-index random value for particles whose motion has a closed form.
@@ -121,7 +131,30 @@ impl Sim {
         (n * v.detail * (2. / v.zoom).min(1.)) as usize
     }
 
-    pub fn advance(&mut self, dt: f32, world: &World, active: u16, v: View) {
+    /// The running scene of a layered or XML weather, if that is the current one.
+    pub(super) fn scene(&self, id: u16) -> Option<&Modern> {
+        self.modern.as_ref().filter(|_| self.key.as_ref().is_some_and(|k| k.1 == id))
+    }
+    fn modern(&mut self, id: u16, dt: f32, v: &View, sizes: layers::Sizes) {
+        if matches!(self.modern, Some(Modern::Layers(_))) && self.fitted != v.size {
+            self.modern = None;
+        }
+        let width = self.area[0];
+        if self.modern.is_none() {
+            self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            self.fitted = v.size;
+            let config = || config::find(id).filter(|c| c.ready(sizes)).map(|c| Modern::Config(config::Scene::new(c)));
+            self.modern = layers::Scene::build(id, v, width, sizes, self.seed).map(Modern::Layers).or_else(config);
+        }
+        match &mut self.modern {
+            Some(Modern::Layers(scene)) => scene.step(dt, self.drift, v),
+            Some(Modern::Config(scene)) => scene.step(dt, v, width, sizes),
+            None => {}
+        }
+    }
+
+    /// `sizes` tells the picture sizes of loaded textures, which the modern scenes are laid out by.
+    pub fn advance(&mut self, dt: f32, world: &World, active: u16, v: View, sizes: layers::Sizes) {
         let id = effective(world, active);
         let set = settings(world, id);
         let kept = refreshes(id).then_some(set);
@@ -140,10 +173,9 @@ impl Sim {
                 || o.detail != v.detail
                 || (0..2).any(|i| (o.origin[i] - v.origin[i]).abs() > v.size[i] / v.zoom)
         });
-        let moved = self.view.map_or(0., |o| {
-            let d = [0, 1].map(|i| o.origin[i] - v.origin[i]);
-            if d[0].hypot(d[1]) > 100. { 0. } else { d[0] }
-        });
+        let way = self.view.map_or([0.; 2], |o| [0, 1].map(|i| o.origin[i] - v.origin[i]));
+        let jumped = way[0].hypot(way[1]) > 100.;
+        let moved = if jumped { 0. } else { way[0] };
         self.view = Some(v);
         self.area = [world.width, world.height].map(|v| v as f32 * 32.);
         // Black hole particles live in the world, so the view does not disturb them.
@@ -159,7 +191,11 @@ impl Sim {
         }
         self.time += dt;
         self.fade = (self.fade - dt).max(0.);
+        if !jumped {
+            self.drift = way.map(|d| d * dt);
+        }
         self.step(id, dt, &v, &set);
+        self.modern(id, dt, &v, sizes);
     }
 
     fn populate(&mut self, id: u16, v: &View, set: &Settings) {
@@ -229,7 +265,7 @@ impl Sim {
                 }
             }
             18 => self.start_party(v),
-            19 | 29 | 41 | 71 => {
+            19 | 29 | 41 => {
                 for i in 0..Self::count(v, 100.) {
                     let mut q = self.stuff(set);
                     q.p = [v.origin[0] + self.r(0., area[0]), v.origin[1] + self.r(0., area[1])];
@@ -693,7 +729,7 @@ impl Sim {
                     q.p[1] = wrap(q.p[1], -edge, h + edge);
                 }
             }
-            19 | 29 | 41 | 71 => {
+            19 | 29 | 41 => {
                 let m = w / 16.;
                 for q in &mut parts {
                     q.v[1] = (q.v[1] + set.gravity * dt).clamp(-200., 200.);

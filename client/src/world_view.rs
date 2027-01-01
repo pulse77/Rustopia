@@ -2101,7 +2101,9 @@ impl WorldRenderer {
         self.sky.advance(dt, detail);
         self.screen_color.step();
         let view = self.weather_view(size, camera);
-        self.weather.advance(dt, world, active_weather(world), view);
+        let textures = &self.textures;
+        let sizes = |name: &str| textures.get(name).map(|t| [t.original_width as f32, t.original_height as f32]);
+        self.weather.advance(dt, world, active_weather(world), view, &sizes);
     }
     /// Return the frame camera so overlays use the identical projection.
     /// The whole world view. Screen bands are drawn in parallel; each runs the same pass.

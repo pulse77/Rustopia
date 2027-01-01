@@ -1,6 +1,6 @@
 //! Scene tables for `weather.rs`: what each weather ID draws, back to front.
-//! IDs 0..46 follow the recovered `Background_*` classes. `modern` is arranged by
-//! eye from shipped art because no readable renderer exists for those machines.
+//! They follow the recovered `Background_*` classes. The layered scenes from 49 on are in
+//! `weather_layers.rs`, the ones the game keeps in XML files in `weather_config.rs`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
     Stars,
@@ -37,12 +37,6 @@ pub(super) enum Kind {
     Mist(u8),
     Desert(u8),
     Blocks,
-    Hole,
-    Shards,
-    Beams,
-    Paws,
-    Waves,
-    RlmBats,
 }
 pub(super) enum Op {
     Fill(u32),
@@ -57,15 +51,11 @@ pub(super) enum Op {
     /// World cloud depth band.
     Clouds(f32, f32, &'static str),
     Kind(Kind),
-    /// Approximate modern layer: design width, top fraction, parallax, drift px/s.
-    Art { t: &'static str, base: f32, y: f32, par: f32, drift: f32 },
     /// Surgery hills: one screen wide, left edge in design pixels, parallax, repeat
     /// in screens (0: drawn once).
     Slide(&'static str, f32, f32, f32),
     /// Digital-rain sky: twice the screen width, ten design pixels above it.
     Wide(&'static str),
-    /// Every second tile of a two-sheet ridge; `bool` selects the odd sheet.
-    Alternate(&'static str, f32, f32, f32, bool),
     /// Everything after this is drawn over the world.
     Front,
 }
@@ -77,6 +67,8 @@ const RED: &str = "game/cloud_red.rttex";
 const SUN: &str = "game/sun.rttex";
 const MOON: &str = "game/moon.rttex";
 const HILLS: [&str; 3] = ["game/hills3.rttex", "game/hills2.rttex", "game/hills1.rttex"];
+const GROWTOPIA: [&str; 3] =
+    ["game/hills3_growtopia.rttex", "game/hills2_growtopia.rttex", "game/hills1_growtopia.rttex"];
 const SNOW: [&str; 3] = ["game/snowy_hill.rttex", "game/hills2.rttex", "game/hills1.rttex"];
 /// moon.rttex and sun.rttex are placed by `width / 161 / n`.
 const DISC: f32 = 1024. / 161.;
@@ -108,15 +100,6 @@ fn pic(t: &'static str, x: f32, y: f32, k: f32, tint: u32) -> Op {
 }
 fn mid(t: &'static str, x: f32, y: f32, k: f32, tint: u32) -> Op {
     Op::Pic { t, at: [x, y], k, align: [0.5, 0.5], tint, spin: 0. }
-}
-fn turning(t: &'static str, k: f32, spin: f32) -> Op {
-    Op::Pic { t, at: [0.5, 0.3], k, align: [0.5, 0.5], tint: W, spin }
-}
-fn art(t: &'static str, par: f32) -> Op {
-    art_at(t, 1920., 0., par, 0.)
-}
-fn art_at(t: &'static str, base: f32, y: f32, par: f32, drift: f32) -> Op {
-    Op::Art { t, base, y, par, drift }
 }
 fn sky(t: &'static str) -> Op {
     Op::Sky(t, 0., 1., W)
@@ -387,93 +370,6 @@ fn modern(id: u16, v: &mut Vec<Op>) {
         // 48 is a second Background_Warp (5.43 ForceBackground; Background_Warp::Update
         // 140919340 only drifts the stars for type 15).
         48 => v.extend([sky("game/warp_back.rttex"), Op::Kind(Warp)]),
-        // 49..73: the 5.43 Background_* classes name these layers (Init of each class); the
-        // placement below is arranged by eye like the other modern scenes, not recovered.
-        // 5.43 only, unverified in 5.63.
-        49 | 50 => {
-            let n = if id == 49 {
-                ["game/st_asec_backsky.rttex", "game/st_asec_back.rttex", "game/st_asec_mid2.rttex", "game/st_asec_mid1.rttex", "game/st_asec_front.rttex"]
-            } else {
-                ["game/st_dsec_backsky.rttex", "game/st_dsec_back.rttex", "game/st_dsec_mid2.rttex", "game/st_dsec_mid1.rttex", "game/st_dsec_front.rttex"]
-            };
-            v.extend([
-                if id == 49 { sky("game/st_asec_bg.rttex") } else { sky("game/mtn_skybg.rttex") },
-                art_at(n[0], 1024., 0.2, 0.02, 0.),
-                art_at(n[1], 1024., 0.35, 0.05, 0.),
-                art_at(n[2], 1024., 0.45, 0.15, 0.),
-                art_at(n[3], 1024., 0.55, 0.3, 0.),
-                Op::Front,
-                art_at(n[4], 1024., 0.8, 0.5, 0.),
-            ]);
-        }
-        // 52 (Background_Dungeon: dun_forst_bg, dun_trees_*, dun_leaves_ftop, dun_roots_fbot,
-        // dun_spark*_additive) is left out: its art is not in the installed game folder.
-        53 => v.extend([
-            sky("game/ld_ctybg.rttex"),
-            art_at("game/ld_ctyrer.rttex", 1024., 0.2, 0.05, 0.),
-            art_at("game/ld_ctymid2.rttex", 1024., 0.3, 0.1, 0.),
-            art_at("game/ld_ctymid.rttex", 1024., 0.4, 0.2, 0.),
-            art_at("game/ld_ctyfro.rttex", 1024., 0.6, 0.4, 0.),
-        ]),
-        54 => v.extend([
-            sky("game/bg_bdfc_gradient_sky.rttex"),
-            mid("game/bg_bdfc_sun.rttex", 0.5, 0.45, 0.8, W),
-            art_at("game/bg_bdfc_mountain3.rttex", 1024., 0.35, 0.05, 0.),
-            art_at("game/bg_bdfc_mountain1.rttex", 1024., 0.45, 0.15, 0.),
-            art_at("game/bg_bdfc_grid.rttex", 1024., 0.7, 0.3, 0.),
-        ]),
-        55 => v.extend([
-            sky("game/bg_pp_sky.rttex"),
-            art_at("game/bg_pp_cloudsmoonstars.rttex", 1365., 0., 0.05, 0.),
-            art_at("game/bg_pp_mountains2.rttex", 1365., 0.3, 0.15, 0.),
-            art_at("game/bg_pp_cityfront1.rttex", 1365., 0.25, 0.4, 0.),
-        ]),
-        58 => v.extend([
-            sky("game/bg_vd_radsky.rttex"),
-            art_at("game/bg_vd_radrow3.rttex", 1365., 0.3, 0.05, 0.),
-            art_at("game/bg_vd_radrow2.rttex", 1365., 0.4, 0.15, 0.),
-            Op::Alternate("game/bg_vd_radrow1a.rttex", 1365., 0.55, 0.3, false),
-            Op::Alternate("game/bg_vd_radrow1b.rttex", 1365., 0.55, 0.3, true),
-        ]),
-        63 => v.extend([
-            sky("game/bg_a1c5_sky.rttex"),
-            art_at("game/bg_a1c5_layer4.rttex", 1365., 0., 0.03, 0.),
-            art_at("game/bg_a1c5_layer3.rttex", 1365., 0.3, 0.1, 0.),
-            Op::Alternate("game/bg_a1c5_layer2_1.rttex", 1365., 0.25, 0.25, false),
-            Op::Alternate("game/bg_a1c5_layer2_2.rttex", 1365., 0.25, 0.25, true),
-            art_at("game/bg_a1c5_layer1.rttex", 1365., 0.6, 0.5, 0.),
-        ]),
-        67 => v.extend([
-            sky("game/bg_rm_sky.rttex"),
-            art_at("game/bg_rm_layer4.rttex", 1365., 0., 0.03, 0.),
-            art_at("game/bg_rm_layer3.rttex", 1365., 0.3, 0.1, 0.),
-            art_at("game/bg_rm_layer2.rttex", 1365., 0.4, 0.25, 0.),
-            art_at("game/bg_rm_layer1.rttex", 1365., 0.6, 0.5, 0.),
-        ]),
-        68 => v.extend([
-            sky("game/bg_vd_stpk_layer7.rttex"),
-            art_at("game/bg_vd_stpk_layer6.rttex", 1365., 0., 0.03, 0.),
-            art_at("game/bg_vd_stpk_layer5.rttex", 1365., 0.2, 0.06, 0.),
-            Op::Alternate("game/bg_vd_stpk_layer4a.rttex", 1365., 0.3, 0.1, false),
-            Op::Alternate("game/bg_vd_stpk_layer4b.rttex", 1365., 0.3, 0.1, true),
-            art_at("game/bg_vd_stpk_layer3.rttex", 1365., 0.4, 0.2, 0.),
-            Op::Alternate("game/bg_vd_stpk_layer2a.rttex", 1365., 0.5, 0.3, false),
-            Op::Alternate("game/bg_vd_stpk_layer2b.rttex", 1365., 0.5, 0.3, true),
-            art_at("game/bg_vd_stpk_layer1.rttex", 1365., 0.7, 0.5, 0.),
-        ]),
-        73 => v.extend([
-            sky("game/bg_im_sky.rttex"),
-            art_at("game/bg_im_cloud01.rttex", 1365., 0.05, 0.02, 4.),
-            art_at("game/bg_im_cloud02.rttex", 1365., 0.15, 0.04, 8.),
-            art_at("game/bg_im_hill.rttex", 1365., 0.35, 0.08, 0.),
-            art_at("game/bg_im_smalltemple.rttex", 1365., 0.4, 0.15, 0.),
-            art_at("game/bg_im_foreground3.rttex", 1365., 0.55, 0.3, 0.),
-            art_at("game/bg_im_foreground2.rttex", 1365., 0.65, 0.45, 0.),
-            Op::Front,
-            art_at("game/bg_im_fog.rttex", 1365., 0.6, 0.5, 0.),
-            Op::Pic { t: "game/bg_im_cornerleft.rttex", at: [0., 1.], k: 0.5, align: [0., 1.], tint: W, spin: 0. },
-            Op::Pic { t: "game/bg_im_cornerright.rttex", at: [1., 1.], k: 0.5, align: [1., 1.], tint: W, spin: 0. },
-        ]),
         47 => {
             v.extend([
                 Op::Fill(0x6a01_00ff),
@@ -483,149 +379,14 @@ fn modern(id: u16, v: &mut Vec<Op>) {
             ]);
             hills(v, HILLS, 0x2020_00ff, None);
         }
-        51 => v.extend([
-            Op::Fill(0xf0d5_60ff),
-            pic(SUN, 0.7, 0.1, DISC / 6., W),
-            Op::Clouds(0., 0.5, CLOUD),
-            art_at("game/hills3_growtopia.rttex", 1397., 0.16, 0.1, 0.),
-            art_at("game/hills2_growtopia.rttex", 1397., 0.3, 0.2, 0.),
-            Op::Clouds(0.5, 2., CLOUD),
-            art_at("game/hills1_growtopia.rttex", 1397., 0.68, 0.4, 0.),
-        ]),
-        59 => v.extend([
-            sky("game/bg_pp_sky.rttex"),
-            art_at("game/bg_pp_cloudsmoonstars.rttex", 1365., 0., 0.05, 0.),
-            art_at("game/bg_pp_mountains2.rttex", 1365., 0.3, 0.15, 0.),
-            art_at("game/bg_pp_cityfront1.rttex", 1365., 0.25, 0.4, 0.),
-        ]),
-        60 => v.extend([
-            sky("game/bg_nb_sky.rttex"),
-            art_at("game/bg_nb_layer3.rttex", 1600., 0., 0.03, 0.),
-            art_at("game/bg_nb_layer2.rttex", 1365., 0.05, 0.08, 4.),
-            art_at("game/bg_nb_layer1.rttex", 1600., 0., 0.15, 8.),
-        ]),
-        61 => v.extend([
-            sky("game/bg_stp_sky.rttex"),
-            art_at("game/bg_stp_layer4.rttex", 1365., 0., 0.03, 0.),
-            art_at("game/bg_stp_layer3.rttex", 1365., 0.3, 0.1, 0.),
-            Op::Alternate("game/bg_stp_layer2_1.rttex", 1365., 0.25, 0.25, false),
-            Op::Alternate("game/bg_stp_layer2_2.rttex", 1365., 0.25, 0.25, true),
-            art_at("game/bg_stp_layer1.rttex", 1365., 0.6, 0.5, 0.),
-        ]),
-        64 => v.extend([
-            sky("game/bg_mg_sky.rttex"),
-            art_at("game/bg_mg_layer3.rttex", 1365., 0., 0.03, 0.),
-            Op::Alternate("game/bg_mg_layer2_1.rttex", 1365., 0.25, 0.25, false),
-            Op::Alternate("game/bg_mg_layer2_2.rttex", 1365., 0.25, 0.25, true),
-            art_at("game/bg_mg_layer1.rttex", 1365., 0.75, 0.5, 0.),
-        ]),
-        62 => v.extend([
-            sky("game/bg_dm_sky.rttex"),
-            art_at("game/bg_dm_layer4.rttex", 1365., 0., 0.03, 0.),
-            art_at("game/bg_dm_layer3.rttex", 1365., 0.3, 0.1, 0.),
-            art_at("game/bg_dm_layer2.rttex", 2591., 0.4, 0.25, 0.),
-            art_at("game/bg_dm_layer1.rttex", 2591., 0.58, 0.5, 0.),
-        ]),
-        65 => v.push(Op::Kind(Shards)),
-        66 => v.extend([
-            sky("game/bg_lnynn_sky.rttex"),
-            art_at("game/bg_lnynn_layer3.rttex", 2490., 0.6, 0.05, 4.),
-            mid("game/bg_lnynn_cloud1.rttex", 0.2, 0.2, 0.5, W),
-            mid("game/bg_lnynn_cloud2.rttex", 0.75, 0.3, 0.5, W),
-            Op::Pic { t: "game/bg_lnynn_layer2.rttex", at: [0.5, 1.], k: 0.75, align: [0.5, 1.], tint: W, spin: 0. },
-            mid("game/bg_lnynn_cloud3.rttex", 0.85, 0.12, 0.4, W),
-            art_at("game/bg_lnynn_layer1.rttex", 2490., 0.78, 0.3, 8.),
-        ]),
-        69 => v.extend([
-            sky("game/bg_rlm_sky.rttex"),
-            art_at("game/bg_rlm_layer8.rttex", 1024., -0.2, 0.02, 0.),
-            art_at("game/bg_rlm_layer7.rttex", 1024., 0.05, 0.06, 5.),
-            art_at("game/bg_rlm_layer6.rttex", 1024., 0.15, 0.1, 8.),
-            mid("game/bg_rlm_layer5.rttex", 0.5, 0.45, 0.7, W),
-            mid("game/bg_rlm_layer3.rttex", 0.5, 0.42, 0.75, W),
-            mid("game/bg_rlm_layer2.rttex", 0.5, 0.62, 0.9, W),
-            Op::Kind(RlmBats),
-            art_at("game/bg_rlm_layer1.rttex", 1024., 0.35, 0.4, 0.),
-        ]),
-        70 => v.extend([sky("game/bg_bh_sky.rttex"), Op::Kind(Hole)]),
-        71 => {
-            v.extend([Op::Fill(0xf0d5_60ff), pic(SUN, 0.7, 0.1, DISC / 6., W)]);
-            hills(v, HILLS, W, Some(CLOUD));
-            v.push(Op::Kind(Stuff(false)));
+        51 => {
+            v.extend([Op::Fill(0xf2d7_60ff), pic(SUN, 0.7, 0.1, DISC / 6., W)]);
+            hills(v, GROWTOPIA, W, Some(CLOUD));
         }
-        72 => v.extend([
-            sky("game/bg_hhvn_sky.rttex"),
-            art_at("game/bg_hhvn_layer4.rttex", 1024., 0.25, 0.05, 0.),
-            art_at("game/bg_hhvn_layer3.rttex", 1024., 0.4, 0.1, 0.),
-            art_at("game/bg_hhvn_car_b.rttex", 1024., 0.2, 0.15, 15.),
-            art_at("game/bg_hhvn_layer2.rttex", 1024., 0.42, 0.25, 0.),
-            art_at("game/bg_hhvn_car_a.rttex", 1024., 0.1, 0.35, 30.),
-            art_at("game/bg_hhvn_layer1.rttex", 1024., 0.75, 0.5, 0.),
-        ]),
-        76 => v.extend([
-            art("game/bg_NWM_bg.rttex", 0.),
-            art("game/bg_NWM_shadow.rttex", 0.05),
-            art("game/bg_NWM_RaysBack.rttex", 0.05),
-            art("game/bg_NWM_castle.rttex", 0.12),
-            art("game/bg_NWM_frontRock.rttex", 0.25),
-            art("game/bg_NWM_RaysFront.rttex", 0.1),
-            art("game/bg_NWM_frontLayer.rttex", 0.4),
-        ]),
-        77 => v.extend([
-            sky("game/bg_PPH_bg.rttex"),
-            art("game/bg_PPH_BT.rttex", 0.05),
-            art_at("game/bg_PPH_frontRiver01.rttex", 1920., 0.26, 0.12, 0.),
-            art("game/bg_PPH_frontLayer02.rttex", 0.3),
-            Op::Kind(Paws),
-        ]),
-        79 => v.extend([
-            sky("game/WM-Draconic_Layer8.rttex"),
-            art("game/WM-Draconic_Layer7.rttex", 0.),
-            turning("game/WM-Draconic_Layer6.rttex", 0.6, 8.),
-            turning("game/WM-Draconic_Layer5.rttex", 0.8, -5.),
-            art("game/WM-Draconic_Layer4.rttex", 0.1),
-            art("game/WM-Draconic_Layer3.rttex", 0.2),
-            art("game/WM-Draconic_Layer1.rttex", 0.4),
-        ]),
-        80 => v.extend([
-            sky("game/bg_EC_sky.rttex"),
-            art("game/bg_EC_mountain.rttex", 0.05),
-            art("game/bg_EC_castle.rttex", 0.1),
-            art("game/bg_EC_foreground.rttex", 0.3),
-            art("game/bg_EC_cloud.rttex", 0.2),
-        ]),
-        81 => v.extend([
-            sky("game/bg_acwm_laye05.rttex"),
-            art_at("game/bg_acwm_laye04.rttex", 1920., 0.25, 0.05, 0.),
-            art("game/bg_acwm_laye02.rttex", 0.1),
-            art("game/bg_acwm_laye03.rttex", 0.2),
-            art("game/bg_acwm_laye01.rttex", 0.4),
-        ]),
-        83 => v.extend([sky("game/bg_SP_sky.rttex"), art("game/bg_SP_globe.rttex", 0.1)]),
-        85 => v.push(Op::Kind(Beams)),
-        87 => v.extend([
-            sky("game/bg_BN_sky.rttex"),
-            art("game/bg_BN_layer3.rttex", 0.05),
-            art("game/bg_BN_layer2.rttex", 0.15),
-            art("game/bg_BN_layer1.rttex", 0.35),
-        ]),
-        88 => v.extend([
-            sky("game/bg_pc_sky.rttex"),
-            art_at("game/bg_pc_city.rttex", 1920., -0.1, 0.1, 0.),
-            Op::Kind(Waves),
-            art_at("game/bg_pc_island.rttex", 1920., -0.2, 0.3, 0.),
-        ]),
         _ => {}
     }
 }
 
-pub(super) const SHARDS: [&str; 5] = [
-    "game/bg_cir_layer3.rttex",
-    "game/bg_cir_layer4.rttex",
-    "game/bg_cir_layer5.rttex",
-    "game/bg_cir_layer6.rttex",
-    "game/bg_cir_layer7.rttex",
-];
 pub(super) const HEARTS: [&str; 6] = [
     "game/w_heart_01.rttex",
     "game/w_heart_02.rttex",
@@ -727,30 +488,6 @@ pub(super) fn kind_textures(kind: Kind) -> Vec<&'static str> {
             .collect(),
         Growch(_) => vec!["game/groch_b.rttex", "game/groch_l.rttex", "game/groch_a.rttex", "game/groch_h.rttex"],
         Desert(_) => vec![SUN, "game/desert_wobbly.rttex"],
-        Hole => vec![
-            "game/bg_bh_sta.rttex",
-            "game/bg_bh_ring1.rttex",
-            "game/bg_bh_ring2-4.rttex",
-            "game/bg_bh_ring3.rttex",
-            "game/bg_bh_pivot.rttex",
-            "game/bg_bh_hal.rttex",
-        ],
-        Shards => SHARDS
-            .into_iter()
-            .chain(["game/bg_cir_layer8.rttex", "game/bg_cir_layer1.rttex", "game/bg_cir_layer2.rttex"])
-            .collect(),
-        Beams => vec![
-            "game/bg_cl_sky2.rttex",
-            "game/bg_cl_sky1.rttex",
-            "game/bg_cl_rays1.rttex",
-            "game/bg_cl_rays2.rttex",
-            "game/bg_cl_dots1.rttex",
-            "game/bg_cl_dots2.rttex",
-            "game/bg_cl_lights.rttex",
-        ],
-        Paws => vec!["game/bg_PPH_particle.rttex"],
-        Waves => vec!["game/bg_pc_waves1.rttex", "game/bg_pc_waves2.rttex", "game/bg_pc_waves3.rttex"],
-        RlmBats => vec!["game/bg_rlm_layer4.rttex"],
         Stuff(_) | Party | Digits(_) | Blocks => vec![],
     }
 }

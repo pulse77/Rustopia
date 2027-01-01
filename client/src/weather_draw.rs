@@ -1,9 +1,9 @@
 //! Draws the scene tables and particles onto the world canvas.
 use super::{
     Settings, View, effective,
-    scenes::{self, ISLANDS, Kind, Op, SHARDS, kind_textures, recipe},
+    scenes::{self, ISLANDS, Kind, Op, kind_textures, recipe},
     settings,
-    sim::{COMET, P, WOLF, Sim, comet, hash, line_height, span, wrap},
+    sim::{COMET, Modern, P, WOLF, Sim, comet, hash, line_height, span, wrap},
     textures,
 };
 use crate::{
@@ -43,7 +43,7 @@ pub(super) fn strip_x(id: u16, camera: f32, par: f32, zoom: f32, drift: f32) -> 
 fn cell(x: usize, y: usize, size: f32) -> Rect {
     Rect { x: x as f32 * size, y: y as f32 * size, w: size, h: size }
 }
-fn size(t: &TextureData) -> [f32; 2] {
+pub(super) fn size(t: &TextureData) -> [f32; 2] {
     [t.original_width as f32, t.original_height as f32]
 }
 fn whole(t: &TextureData) -> Rect {
@@ -69,6 +69,20 @@ impl Draw<'_> {
     /// Draw one half of a scene. Returns false when the ordinary sky should be used.
     pub fn render(&self, c: &mut Canvas, active: u16, front: bool) -> bool {
         let id = effective(self.world, active);
+        match self.sim.scene(id) {
+            Some(Modern::Layers(scene)) => {
+                scene.draw(c, &self.view, front, &|name| self.tex(name));
+                return true;
+            }
+            Some(Modern::Config(scene)) => {
+                if !front {
+                    c.fill([0, 0, 0, 255]);
+                }
+                scene.draw(c, &self.view, front, self.textures);
+                return true;
+            }
+            None => {}
+        }
         let ops = recipe(id);
         let needed = textures(id);
         // Unknown ID, or art missing from this install: keep the world readable.
@@ -144,9 +158,6 @@ impl Draw<'_> {
         let View { size: [w, h], origin, zoom, detail } = self.view;
         let time = self.sim.time;
         let (s, k) = (w / 512., w / 1024.);
-        // Modern art: a 16:9 design frame covering the screen, registered to its bottom.
-        let frame = w.max(h * 16. / 9.);
-        let top = |y: f32| h - frame * 9. / 16. * (1. - y);
         match *op {
             Op::Front => {}
             Op::Fill(color) => c.fill(item_color(color)),
@@ -202,31 +213,6 @@ impl Draw<'_> {
             Op::Wide(t) => {
                 if let Some(t) = self.tex(t) {
                     c.texture(t, Rect { x: 0., y: -10. * k, w: 2. * w, h }, WHITE);
-                }
-            }
-            Op::Alternate(t, base, y, par, odd) => {
-                let Some(t) = self.tex(t) else { return };
-                let [tw, th] = size(t).map(|v| v * frame / base);
-                let mut x = (-origin[0] * par * zoom + if odd { tw } else { 0. }).rem_euclid(tw * 2.) - tw * 2.;
-                while x < w {
-                    c.texture(t, Rect { x: x.round(), y: top(y), w: (x + tw).round() - x.round(), h: th }, WHITE);
-                    x += tw * 2.;
-                }
-            }
-            Op::Art { t, base, y, par, drift } => {
-                let Some(t) = self.tex(t) else { return };
-                let [tw, th] = size(t).map(|v| v * frame / base);
-                if par == 0. {
-                    c.texture(t, Rect { x: (w - tw) * 0.5, y: top(y), w: tw, h: th }, WHITE);
-                } else if tw < frame * 0.999 || drift > 0. {
-                    self.tiled(c, t, [-origin[0] * par * zoom - drift * k * time, top(y)], [tw, th], WHITE);
-                } else {
-                    // Full paintings do not tile: pan inside an overscan instead.
-                    let [gw, gh] = [tw, th].map(|v| v * (1. + par * 0.3));
-                    let room = self.world.width as f32 * 32. - w / zoom;
-                    let at = if room > 0. { (origin[0] / room).clamp(0., 1.) } else { 0.5 };
-                    let x = (w - frame) * 0.5 - (gw - frame) * at;
-                    c.texture(t, Rect { x, y: top(y) - (gh - th) * 0.5, w: gw, h: gh }, WHITE);
                 }
             }
             Op::Clouds(lo, hi, t) => {
@@ -488,79 +474,6 @@ impl Draw<'_> {
                 }
             }
             // --- approximate modern sets ---
-            Hole => {
-                let at = [w * 0.5, h * 0.45];
-                self.image(c, names[0], at, k * 1.2, 0., WHITE);
-                for (name, spin) in [(names[2], 6.), (names[3], -9.), (names[1], 14.)] {
-                    self.image(c, name, at, 0.7 * k, time * spin + 0.01, WHITE);
-                }
-                // Both sheets hold two animation frames.
-                let f = (time * 2.) as usize % 2;
-                for (name, grid) in [(names[4], [2, 1]), (names[5], [1, 2])] {
-                    let Some(t) = self.tex(name) else { continue };
-                    let [tw, th] = size(t);
-                    let (fw, fh) = (tw / grid[0] as f32, th / grid[1] as f32);
-                    let src = Rect { x: if grid[0] == 2 { f as f32 * fw } else { 0. }, y: if grid[1] == 2 { f as f32 * fh } else { 0. }, w: fw, h: fh };
-                    let q = k * 0.55;
-                    c.blit(t, src, Rect { x: at[0] - fw * q * 0.5, y: at[1] - fh * q * 0.5, w: fw * q, h: fh * q }, WHITE, true);
-                }
-            }
-            Shards => {
-                if let Some(t) = self.tex("game/bg_cir_layer8.rttex") {
-                    let side = 480. * k;
-                    let mut y = 0.;
-                    while y < h {
-                        self.tiled(c, t, [-origin[0] * 0.05, y], [side; 2], WHITE);
-                        y += side;
-                    }
-                }
-                let at = [[0.22, 0.28], [0.78, 0.25], [0.5, 0.5], [0.2, 0.74], [0.8, 0.74]];
-                for (i, (name, [x, y])) in SHARDS.iter().zip(at).enumerate() {
-                    let i = i as f32;
-                    let p = [x * w - origin[0] * 0.02, y * h + pulse(time + i, 5000. + i * 400.) * 10. * k];
-                    self.image(c, name, p, 0.5 * k, 0., WHITE);
-                }
-                for (name, right) in [("game/bg_cir_layer1.rttex", false), ("game/bg_cir_layer2.rttex", true)] {
-                    if let Some(t) = self.tex(name) {
-                        let width = 800. / 900. * h;
-                        c.texture(t, Rect { x: if right { w - width } else { 0. }, y: 0., w: width, h }, WHITE);
-                    }
-                }
-            }
-            Beams => {
-                let hue = |phase: f32, a: f32| -> [u8; 4] {
-                    let q = |o: f32| byte(0.5 + 0.5 * ((time * 0.25 + phase + o) * TAU).sin());
-                    [q(0.), q(0.33), q(0.66), byte(a)]
-                };
-                c.fill([16, 10, 32, 255]);
-                let beat = pulse(time, 3000.);
-                self.full(c, names[1], hue(0., 0.6));
-                self.full(c, names[2], hue(0.2, 0.6 + 0.3 * beat));
-                self.full(c, names[3], hue(0.5, 0.6 - 0.3 * beat));
-                self.full(c, names[if (time * 2.) as u32 & 1 == 0 { 4 } else { 5 }], hue(0.7, 0.4));
-                for x in [0.12, 0.88] {
-                    self.image(c, names[6], [x * w, 0.92 * h], 0.6 * k, 0., hue(x, 0.85));
-                }
-            }
-            Paws => {
-                for i in 0..16 {
-                    let y = wrap(hash(i, 1) * h + span(i, 2, 15., 35.) * k * time, -40., h + 40.);
-                    let x = wrap(hash(i, 3) * w + pulse(time + i as f32, 5000.) * 20. * k - origin[0] * 0.5, -40., w + 40.);
-                    self.image(c, names[0], [x, y], span(i, 4, 0.12, 0.25) * k, hash(i, 5) * 360. + 20. * time, fade(0.75));
-                }
-            }
-            Waves => {
-                let t = names[(time * 2.) as usize % 3];
-                self.op(c, &Op::Art { t, base: 1920., y: -0.1, par: 0.1, drift: 0. }, id, set);
-            }
-            RlmBats => {
-                for i in 0..8 {
-                    let x = wrap(hash(i, 1) * w - span(i, 2, 20., 50.) * k * time, -40., w + 40.);
-                    let y = span(i, 3, 0.1, 0.5) * h + pulse(time + i as f32, 2500.) * 12. * k;
-                    let f = [0, 1, 2, 1][((time * 6.) as usize + i) % 4];
-                    self.sprite(c, t, cell(f, 0, 32.), [x, y], 32. * k, 0., WHITE, false);
-                }
-            }
             Stuff(_) | Party | Digits(_) | Blocks | Haze(_) | Growch(_) => unreachable!("handled above"),
         }
         let _ = detail;
@@ -612,7 +525,7 @@ impl Draw<'_> {
     }
 
     fn stuff(&self, c: &mut Canvas, id: u16, set: &Settings, front: bool) {
-        if !front && id != 71 {
+        if !front {
             // An item's seed is the following record; its two colours paint the sky.
             let seed = self.db.records.get(set.items[0] as usize | 1);
             let base = match seed {

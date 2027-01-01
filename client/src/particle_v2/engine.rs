@@ -1136,6 +1136,10 @@ impl System {
         })
     }
     #[cfg(test)]
+    pub fn places(&self) -> impl Iterator<Item = [f32; 2]> {
+        self.particles.iter().flatten().map(|p| p.s.world_pos)
+    }
+    #[cfg(test)]
     pub fn emitter_count(&self) -> usize {
         self.emitters.iter().flatten().count()
     }
@@ -1390,6 +1394,24 @@ impl System {
         out
     }
 
+    /// Draws particles whose place is a share of a tile, once for every tile across the screen
+    /// (5.43 `ParticleV2::RenderWithScreenPos`).
+    pub fn draw_tiled(&self, canvas: &mut Canvas, textures: &HashMap<String, TextureData>, tile: [f32; 2], at: [f32; 2], width: f32) {
+        if tile[0] < 1. {
+            return;
+        }
+        for p in self.particles.iter().flatten().filter(|p| p.life > 0.) {
+            let [px, py] = p.s.world_pos;
+            let (mut x, y) = (tile[0] * px + at[0], tile[1] * py + at[1]);
+            while x > -tile[0] {
+                x -= tile[0];
+            }
+            while x < width {
+                p.draw(canvas, textures, &Camera { origin: [px - x, py - y], zoom: 1. });
+                x += tile[0];
+            }
+        }
+    }
     pub fn draw(&self, canvas: &mut Canvas, textures: &HashMap<String, TextureData>, camera: &Camera, layer: Layer) {
         for p in self.particles.iter().flatten() {
             // A new particle is drawn from its first update on.

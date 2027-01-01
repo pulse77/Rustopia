@@ -1,7 +1,11 @@
 //! Weather backgrounds. Scenes 0..46 follow the 2.994-era `Background_*` classes;
 //! see docs/research/weather-render.md for provenance, approximations and gaps.
+#[path = "weather_config.rs"]
+mod config;
 #[path = "weather_draw.rs"]
 mod draw;
+#[path = "weather_layers.rs"]
+mod layers;
 #[path = "weather_scenes.rs"]
 mod scenes;
 #[path = "weather_sim.rs"]
@@ -98,7 +102,6 @@ pub(crate) fn settings(world: &World, id: u16) -> Settings {
         }
         34 => s.items[0] = value(5000).map_or(14, |v| v as u16),
         42 => s.music = value(6854).is_some_and(|v| v != 0),
-        71 => s.items[0] = 112,
         _ => {}
     }
     s
@@ -127,19 +130,22 @@ pub(crate) fn items(world: &World, active: u16) -> Vec<u16> {
     match id {
         34 => vec![settings(world, id).items[0], 14],
         29 => vec![settings(world, id).items[0], 2],
-        19 | 41 | 71 => settings(world, id).items.into_iter().filter(|&i| i != 0).collect(),
+        19 | 41 => settings(world, id).items.into_iter().filter(|&i| i != 0).collect(),
         _ => vec![],
     }
 }
 
 /// Every texture a scene can draw. Empty for the ordinary sky and unknown IDs.
 pub(crate) fn textures(id: u16) -> Vec<&'static str> {
-    let mut names = Vec::new();
+    let mut names = layers::textures(id).to_vec();
+    if names.is_empty() {
+        names = config::textures(id);
+    }
     for op in recipe(id) {
         match op {
-            Op::Sky(t, ..) | Op::Ground(t, ..) | Op::Clouds(_, _, t) | Op::Alternate(t, ..) => names.push(t),
+            Op::Sky(t, ..) | Op::Ground(t, ..) | Op::Clouds(_, _, t) => names.push(t),
             Op::Slide(t, ..) | Op::Wide(t) => names.push(t),
-            Op::Strip { t, .. } | Op::Pic { t, .. } | Op::Art { t, .. } => names.push(t),
+            Op::Strip { t, .. } | Op::Pic { t, .. } => names.push(t),
             Op::Kind(k) => names.extend(kind_textures(k)),
             Op::Fill(_) | Op::Front => {}
         }
