@@ -3,6 +3,7 @@
 #include <set>
 #include "../data/playmods.hpp"
 #include "../data/item_effects.hpp"
+#include "../data/punch_slots.hpp"
 
 // Character state (update 20) and extra modifiers (45). Packet offsets below
 // include the four-byte ENet application type. 5.63 receiver evidence is in
@@ -51,20 +52,39 @@ struct Stats {
 };
 // The Xenonite Crystal of the current world (world_effects.hpp).
 inline void (*world_powers)(const Session&,Stats&)=nullptr;
+// The punch type of the worn clothes: the last slot that has one wins, as the mods of the
+// reference do. Newer items without a mod have the type of their slot (punch_slots.hpp).
+inline uint8_t punch_type(const Session& actor) {
+    uint8_t type=0;
+    uint16_t all[10]={};
+    std::copy(std::begin(actor.clothing),std::end(actor.clothing),all);
+    all[9]=actor.progress.artifact; // the tenth slot
+    for(auto id:all) {
+        uint8_t own=0;
+        if(auto found=grants.find(id); id && found!=grants.end()) own=uint8_t(found->second->punch_fx);
+        if(const auto* effect=item_effects::find(id); effect && effect->mod.punch_fx) own=uint8_t(effect->mod.punch_fx);
+        if(!own) own=punch_slots::type_of(id);
+        if(own) type=own;
+    }
+    return type;
+}
 // PlayModManager::GetActiveMods @007f1c90: every slot adds its deltas; High
 // Jump (mod 6) counts once however many jetpacks are worn.
 inline Stats stats(const Session& actor) {
     Stats s;
     auto mods=worn(actor);
+    const auto clothes=mods.size();
+    s.punch_fx=punch_type(actor);
     for(const auto& slot:actor.progress.mods) if(slot.mod) if(const auto* mod=playmods::find(slot.mod)) mods.push_back(mod);
     bool high_jump=false, dragoscarf=false, lightning=false;
-    for(const auto* mod:mods) {
+    for(size_t i=0;i<mods.size();++i) {
+        const auto* mod=mods[i];
         if(mod->id==6) { if(high_jump) continue; high_jump=true; }
         dragoscarf|=mod->id==174; lightning|=mod->id==193;
         s.speed+=mod->speed; s.water+=mod->water; s.gravity+=mod->gravity; s.knockback+=mod->knockback;
         s.damage_add+=mod->damage; s.punch_range+=mod->punch_range; s.build_range+=mod->build_range;
         s.fire+=float(mod->fire)/100;
-        if(mod->punch_fx) s.punch_fx=uint8_t(mod->punch_fx);
+        if(i>=clothes && mod->punch_fx) s.punch_fx=uint8_t(mod->punch_fx);
         s.all_flags|=mod->flags;
         s.flags|=mod->flags&verified_flags;
     }

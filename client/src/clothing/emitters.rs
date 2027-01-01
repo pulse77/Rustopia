@@ -25,6 +25,7 @@
 //! 4948, 5264, 7296, 7298, 7350, 7396, 7412, 7584, 7650, 7652, 7734, 7834, 7912, 7918, 7948, 8356,
 //! 8480, 8834, 8914, 9132, 9174, 9178, 9182, 9252, 9254, 9314, 9342, 9742 and 10184. Nothing here
 //! was compared with the running game.
+use crate::clothing::ancestral;
 use crate::{
     avatar::Player,
     clothing::particles::Wearer,
@@ -44,10 +45,23 @@ const SHIRT: usize = 1;
 const PANTS: usize = 2;
 const SHOES: usize = 3;
 const FACE: usize = 4;
+const LEGENDARY_OWL: u16 = 11142;
+/// Kinds of ordered particles, which the system leaves to the item's class: it draws these in
+/// `RenderAura`, `RenderBehind` or `RenderBackpack`, so behind the wearer. Only 0x285, 0x3d3 and
+/// the front one of 0x5a0 and 0x5a1 are drawn in `RenderInFront`. Read from 5.43.
+#[rustfmt::skip]
+const UNDER: &[u32] = &[
+    0x229, 0x2c2, 0x2f1, 0x2f2, 0x2f6, 0x309, 0x356, 0x364, 0x368, 0x3c0, 0x3d8, 0x3dd, 0x3fc, 0x3fd, 0x412, 0x45d,
+    0x463, 0x472, 0x4b5, 0x51d, 0x51e, 0x536, 0x581, 0x58c, MATRIX_BACK, 0x5cb, 0x5d1, 0x5ea, 0x67d, 0x696, 0x697,
+    0x69b, 0x6bb, 0x6bf, 0x6c0, 0x6cd, 0x6fb, 0x6fc, 0x70c, 0x713, 0x714,
+];
+const MATRIX_BACK: u32 = 0x5a0;
 const HAND: usize = 5;
 const BACK: usize = 6;
 const HAIR: usize = 7;
 const CHEST: usize = 8;
+/// The tenth item's place in `Body::worn`.
+const TENTH: usize = 9;
 
 const RIFT_CAPE: u16 = crate::clothing::custom::RIFT_CAPE;
 const RIFT_WINGS: u16 = crate::clothing::custom::RIFT_WINGS;
@@ -216,6 +230,8 @@ struct Row {
     /// The same for `charFlagsMay2019`.
     may: [u32; 2],
     standing: bool,
+    /// Only next to an artifact of the last level.
+    ascended: bool,
 }
 const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32; 2]) -> Row {
     Row {
@@ -254,6 +270,7 @@ const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32
         bits: [0; 2],
         may: [0; 2],
         standing: false,
+        ascended: false,
     }
 }
 impl Row {
@@ -408,6 +425,10 @@ impl Row {
         self
     }
     /// Not on a seat.
+    const fn ascended(mut self) -> Self {
+        self.ascended = true;
+        self
+    }
     const fn standing(mut self) -> Self {
         self.standing = true;
         self
@@ -571,6 +592,9 @@ static ROWS: &[Row] = &[
     row(SHOES, &[12636], 0x581, Sideways(0.), [-20., -5.]).may(SPEEDING, 0).standing().without(&[(PANTS, 3464)]),
     row(SHOES, &[12636], 0x582, Always, [-16., -8.]).may(SPEEDING, SPEEDING).standing().without(&[(PANTS, 3464)]),
     row(SHOES, &[12636], 0x582, Always, [16., -8.]).may(SPEEDING, SPEEDING).standing().without(&[(PANTS, 3464)]),
+    // `LightningBootsRenderObject::AddClothingParticles`, 5.43 1407d33a0: two trails of light.
+    row(SHOES, &[12344, 12346], 0x51d, Moving, [0., -16.]).variant(ITEM).speed(Plain),
+    row(SHOES, &[12344, 12346], 0x51e, Moving, [0., -16.]).variant(ITEM).speed(Plain),
     row(SHOES, &[13644], 0x695, Moving, [0., -8.]).jitter(0., 6.).every(0.05, 0.1).count(2).endless().own(snow_spray),
     row(SHOES, &[14076], 0x6fa, Moving, [0., 0.]).emissions(1).count(1).speed(Plain).own(chill),
     row(SHOES, &[7384], 0x8b, Moving, [-13., -6.]).side(270., 90.).bits(ROBOT, 0).without(&[(PANTS, 3464)]),
@@ -601,6 +625,7 @@ static ROWS: &[Row] = &[
     row(PANTS, &[10914], 0x2fa, Walking(0.), [2., -16.]),
     row(PANTS, &[10914], 0x2f8, Always, [0., -16.]).without(AURAS),
     // ---- Back ----
+    row(TENTH, &[13680], 0x69b, Always, [0., 0.]).stream(1, 0.4).own(look::eldritch_flame),
     row(BACK, &[10754], 0x2d5, DoubleJump, [0., 24.]),
     row(BACK, &[12306], 0x51b, Stamp, [0., 0.]),
     row(BACK, &[12638], 0x58a, Stamp, [0., -12.]),
@@ -877,9 +902,11 @@ static ROWS: &[Row] = &[
     row(HAIR, &[11454], 0x403, Always, [0., -32.]),
     row(HAIR, &[11454], 0x404, Moving, [0., -28.]).variant(1),
     row(HAIR, &[8480], 0x100, Always, [0., 0.]).gap(20.),
+    // 5.63 1402cd8a0 and its table of artifacts 1415ced80.
+    row(HAIR, &[9334], 0x140, SidewaysOrAir, [-6., 0.]).target(0., 0.).ascended(),
     // ---- Face ----
-    row(FACE, &[11134], 0x34b, Always, [0., 0.]),
-    row(FACE, &[11134], 0x34c, Sideways(0.1), [0., 0.]),
+    row(TENTH, &[11134], 0x34b, Always, [0., 0.]),
+    row(TENTH, &[11134], 0x34c, Sideways(0.1), [0., 0.]),
     row(FACE, &[9314], 0x144, Always, [0., 0.]).gap(200.),
     row(FACE, &[7396, 7402, 7404], 0x97, Moving, [0., 0.]),
     row(FACE, &[11536], 0x42a, Punching, [4., -17.]).frames(21, 7),
@@ -976,6 +1003,9 @@ static ROWS: &[Row] = &[
     row(CHEST, &[13394], 0x644, Moving, [-4., -12.]).jitter(-28., -20.),
     row(CHEST, &[9376], 0x7f, Always, [-2., -26.]).side(90., 270.).standing(),
     // ---- Hand, only what `AvatarRenderData::AddClothingParticles` itself starts ----
+    // And `SoaringBeastRenderObject`, 5.43 1406f19c0.
+    row(HAND, &[13936], 0x6cd, DoubleJump, [0., -64.]).own(look::beast_aura),
+    row(HAND, &[13936], 0x6cd, Moving, [0., -64.]).stream(1, 0.05).every(0.05, 0.2).own(look::beast_trail),
     row(HAND, &[7350], 0x87, SidewaysOrAir, [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
     row(HAND, &[7350], 0x87, ChanceInAir(9), [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
     row(HAND, &[9742], 0x18c, SidewaysOrAir, [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
@@ -1085,6 +1115,7 @@ pub struct Body {
     /// `ShouldHideClothingParticles`, or not drawn at all.
     pub gone: bool,
     pub sitting: bool,
+    pub in_bed: bool,
     /// The wings, glider or jump pack flag of the last jump.
     pub winged: bool,
     pub state: [u32; 2],
@@ -1092,6 +1123,8 @@ pub struct Body {
     pub may: u32,
     /// The tenth item.
     pub artifact: u16,
+    /// The application clock, which the pictures of the shards follow.
+    pub ms: u64,
     /// What the Rift Cape and the Rift Wings are set to.
     pub cape_aura: Option<u8>,
     pub wing_trail: Option<u8>,
@@ -1107,10 +1140,17 @@ impl Body {
             state: player.state,
             may: player.body.may_2019,
             artifact: player.custom.other,
+            ms: player.pose.clock,
+            in_bed: crate::furniture::sleeping_on_bed(player),
             cape_aura: player.custom.cape.aura(),
             wing_trail: player.custom.wings.trail(),
             wing_stamp: player.custom.wings.stamp(),
         }
+    }
+    fn worn(&self) -> [u16; 10] {
+        let mut all = [self.artifact; 10];
+        all[..TENTH].copy_from_slice(&self.wearer.worn);
+        all
     }
     fn dir(&self) -> f32 {
         if self.wearer.motion.left { -1. } else { 1. }
@@ -1281,15 +1321,20 @@ impl Emitters {
         let mut all = Vec::new();
         if !body.gone {
             for (index, row) in ROWS.iter().enumerate() {
-                if row.items.contains(&body.wearer.worn[row.slot]) {
+                if row.items.contains(&body.worn()[row.slot]) {
                     self.row(index, row, body, &events, &mut all);
                 }
             }
             rift(body, &events, &mut all);
             self.held(body, &events, &mut all);
             self.wyvern(body, &mut all);
+            Self::owl(body, &mut all);
         }
+        self.shards(body, &events, &mut all);
         flagged(body, &mut all);
+        for ask in &mut all {
+            ask.emit.behind |= UNDER.contains(&ask.emit.kind);
+        }
         all
     }
     fn events(&mut self, body: &Body, dt: f32) -> Events {
@@ -1333,6 +1378,7 @@ impl Emitters {
         let [looked_at, set] = row.bits;
         let [may, must] = row.may;
         if row.standing && body.sitting
+            || row.ascended && !matches!(body.artifact, 5134 | 5152 | 5170 | 5188 | 9212)
             || [row.with, row.also].into_iter().flatten().any(|(slot, id)| worn[slot] != id)
             || row.without.iter().any(|&(slot, id)| worn[slot] == id)
             || body.state[1] & looked_at != set
@@ -1376,6 +1422,33 @@ impl Emitters {
             _ => {}
         }
     }
+    /// `LegendaryOwlRenderObject::AddClothingParticles`, 5.43 14085ef10. The original looks at the
+    /// speed the pet heard of last, a moment after the wearer's.
+    fn owl(body: &Body, all: &mut Vec<Ask>) {
+        let (w, m) = (&body.wearer, &body.wearer.motion);
+        if let (LEGENDARY_OWL, Some(pet)) = (w.worn[FACE], w.pet) {
+            let punching = m.punching;
+            for (index, kind, on) in [
+                (0, 0x367, true),
+                (1, 0x368, punching),
+                (2, 0x369, m.velocity[0].abs() > 0.1),
+                (3, 0x36a, m.velocity[0].abs() > 0.1),
+            ] {
+                if on {
+                    let mut recipe = Recipe::new(kind);
+                    if index == 0 {
+                        recipe.emitter = Box::new(move |vars, _| {
+                            vars.emission_interval = if punching { 0.12 } else { 0.3 };
+                            vars.particles_frames = [i32::from(punching), 0];
+                        });
+                    }
+                    let emit = Emit { at: pet, ..body.emit(kind, [0.; 2]) };
+                    let slot = Some(u32::from(LEGENDARY_OWL) * 16 + index);
+                    all.push(Ask { slot, emit, recipe: Some(Arc::new(recipe)) });
+                }
+            }
+        }
+    }
     /// The leaves of the Wyvern Wings, 5.43 1406affa0: five a second around someone who stands,
     /// one every frame behind someone who moves.
     fn wyvern(&mut self, body: &Body, all: &mut Vec<Ask>) {
@@ -1403,6 +1476,21 @@ impl Emitters {
         let mut recipe = Recipe::new(0x394);
         recipe.emitter = Box::new(move |vars, _| vars.emission_interval = wait);
         all.push(Ask { slot: Some(u32::from(WYVERN_WINGS) * 16), emit, recipe: Some(Arc::new(recipe)) });
+    }
+    /// The Ancient Shards, drawn at the same time as their pictures.
+    fn shards(&mut self, body: &Body, events: &Events, all: &mut Vec<Ask>) {
+        let m = &body.wearer.motion;
+        if body.artifact != ancestral::SHARDS || m.hidden || m.ghost || body.in_bed {
+            return;
+        }
+        for _ in 0..events.ticks(1. / 60.) {
+            let sparkles = ancestral::sparkles(body.wearer.feet, body.ms, &mut self.rand);
+            all.extend(sparkles.into_iter().map(|emit| Ask {
+                slot: None,
+                emit: Emit { net_id: body.wearer.net_id, ..emit },
+                recipe: None,
+            }));
+        }
     }
     fn place(&mut self, row: &Row, body: &Body) -> Emit {
         let dir = body.dir();
@@ -1433,7 +1521,7 @@ impl Emitters {
         if let Some([x, y]) = row.target {
             emit.target = [emit.at[0] + offset[0] + x * side, emit.at[1] + offset[1] + y];
         }
-        emit.variant = if row.variant == ITEM { i32::from(body.wearer.worn[row.slot]) } else { row.variant };
+        emit.variant = if row.variant == ITEM { i32::from(body.worn()[row.slot]) } else { row.variant };
         if row.sided {
             emit.variant = dir as i32;
         }

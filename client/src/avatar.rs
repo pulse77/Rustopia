@@ -336,6 +336,8 @@ pub struct AvatarExtra {
     /// m_punchType (header byte 1), read when this avatar punches someone.
     pub knockback_power: f32,
     pub punch_type: u8,
+    /// The worn item that has transformed (`OnSetItemTransform` 5.63 140511e50), or 0.
+    pub item_transform: u16,
     /// m_audioTimer: OnPaintTile 140b7bcd0 and OnTileBePaintballed 140b7eac0 play
     /// audio/thwoop.wav at most every 150 ms (pose clock, ms).
     pub audio_timer: u64,
@@ -791,6 +793,10 @@ impl Player {
     }
     /// 5.43 NetAvatar::CanPlayAudioAgain 140b71620: one 150 ms gate per avatar, shared by
     /// springs (OnTrampoline) and paint sounds; the tick must pass it strictly.
+    /// `m_bDoubleJumpActive`.
+    pub fn double_jumps(&self) -> bool {
+        self.jump_wings & 0x400_0000 != 0
+    }
     pub fn can_play_audio_again(&mut self, now_ms: u64) -> bool {
         if self.extra.audio_timer < now_ms {
             self.extra.audio_timer = now_ms + 150;

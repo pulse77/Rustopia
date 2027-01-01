@@ -34,6 +34,14 @@ static void item_effects_test() {
     st=character_state::stats(a); check(st.damage_add==1 && st.punch_range==1 && st.punch_fx==4,"Winter Frost Bow state");
     a.clothing[5]=0;
 
+    // Newer items name their slot, and the last slot with a punch wins.
+    a.clothing[0]=16578; check(character_state::stats(a).punch_fx==241,"Immortal Giant Eye Head punches");
+    a.clothing[5]=11994; check(character_state::stats(a).punch_fx==237,"Pineapple of Locksley wins over the hat");
+    a.clothing[5]=5276; check(character_state::stats(a).punch_fx==47,"Celestial Lance wins over the hat");
+    a.clothing[8]=11554; check(character_state::stats(a).punch_fx==248,"the chest wins over all");
+    a.clothing[0]=0; a.clothing[5]=0; a.clothing[8]=0; check(!character_state::stats(a).punch_fx,"bare fist");
+    a.progress.artifact=13268; check(character_state::stats(a).punch_fx==246,"Jellyfish Trio punches from the artifact slot"); a.progress.artifact=0;
+
     // Artifact slot: toggle, swap, resonance, sound on removal, and loss of the item.
     a.inventory.add(5078,1); a.inventory.add(5126,1); a.inventory.add(3236,1);
     check(!ie::toggle_artifact(&pa,a,2),"other items are not artifacts");
@@ -47,7 +55,39 @@ static void item_effects_test() {
     check(!a.progress.artifact && saw(&pa,"has returned to normal."),"unequip artifact");
     ie::toggle_artifact(&pa,a,5126); a.inventory.remove(5126,1); refresh_equipment(a);
     check(!a.progress.artifact,"lost artifact");
-    check(ie::resonates(310,5186) && !ie::resonates(310,5084) && !ie::resonates(310,5188) && ie::resonates(4778,5162),"resonance pairs");
+    check(ie::resonates(310,5186) && !ie::resonates(310,5084) && ie::resonates(310,5188) && !ie::resonates(310,5190) && ie::resonates(4778,5162)
+          && ie::resonates(3124,9212) && ie::resonates(3124,7168) && !ie::resonates(3124,7166),"resonance pairs");
+
+    // Digger's Spade: dirt and bare Cave Background go in one hit, with one effect.
+    {
+        auto punch=[&](int x,int y) {
+            const bool digs=ie::digs(a,g,x,y);
+            const uint16_t block=!digs?0:g.foreground[size_t(y*100+x)]?2:14;
+            auto r=g.edit(x,y,18,a.inventory,a.id,gameplay::World::clock_ms(),int32_t(a.user_id()),digs?50:character_state::punch_damage(a));
+            if(digs) ie::dug(r,x,y,block);
+            return r;
+        };
+        auto effects=[](const gameplay::Result& r) { return std::count_if(r.packets.begin(),r.packets.end(),[](const wire::Bytes& b) { return b[4]==17 && b[7]==0x61; }); };
+        for(auto id:{2,10,14}) { g.item_durability[id]=8; g.item_reset_seconds.resize(12000,8); }
+        g.item_actions[14]=18;
+        const auto granted=character_state::grants; // the mod of the spade: 4 less damage
+        character_state::grants[ie::spade]=playmods::find(129);
+        const size_t at=2020;
+        g.foreground[at]=2; g.background[at]=14;
+        a.clothing[5]=0; check(!effects(punch(20,20)) && g.foreground[at]==2,"a fist needs more hits");
+        g.damage.clear(); a.clothing[5]=ie::spade;
+        check(ie::digs(a,g,20,20) && !ie::digs(a,g,-1,20) && !ie::digs(a,g,20,60),"spade tiles");
+        auto dirt=punch(20,20);
+        check(effects(dirt)==1 && !g.foreground[at] && g.background[at]==14,"spade breaks dirt only");
+        float id=0; std::memcpy(&id,dirt.packets.front().data()+4+32,4); check(id==2,"spade effect carries the block");
+        auto cave=punch(20,20);
+        check(effects(cave)==1 && !g.background[at],"spade breaks bare cave background");
+        g.foreground[at]=10; const auto rock=punch(20,20);
+        check(!effects(rock) && g.foreground[at]==10 && g.damage[at].amount==2,"rock takes 2");
+        gameplay::Result refused; refused.event="REJECT edit"; ie::dug(refused,20,20,2); check(refused.packets.empty(),"no effect on a refused punch");
+        g.foreground[at]=0; g.drops.clear(); g.damage.clear(); a.clothing[5]=0;
+        character_state::grants=granted;
+    }
 
     // Spirit Storage Unit: jars on the tile are stored; past 20 the unit can explode.
     {
@@ -89,6 +129,9 @@ static void item_effects_test() {
         check(ie::actor==&a,"acting player");
     }
     check(!ie::actor,"actor cleared");
+    check(g.provider_start(10,1000)==10,"no provider bonus without the Orb of Time");
+    a.progress.artifact=9212;
+    { ie::Acting acting(a); check(g.provider_start(10,1000)==70 && g.provider_start(990,1000)==1000,"Orb of Time takes 6 % off"); }
 
     // Growth: level 5 takes 1/20 off, Food: Tree Growth another 1/20.
     a.progress.artifact=5168; a.inventory.add(3,2);

@@ -49,9 +49,13 @@ pub fn effective(player: &Player) -> u8 {
 }
 /// The same before the types that stretch the fist become 0.
 fn full_type(player: &Player) -> u8 {
+    type_with(player, &player.wardrobe)
+}
+/// `full_type` for a player whose wardrobe is being worked on.
+pub fn type_with(player: &Player, wardrobe: &crate::clothing::render::Wardrobe) -> u8 {
     let worn = &player.clothing;
     let kind = crate::clothing::punch_types::change(player, player.extra.punch_type);
-    let kind = crate::small_gaps::punch_type(player, kind);
+    let kind = wardrobe.punch_type(kind, player.extra.seat.sitting);
     let mut kind = crate::lightning_punch::punch_type(player, kind);
     if worn[4] == 0x10c0 && kind != MUSIC {
         kind = THROW_BALL;
@@ -169,7 +173,31 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     let posed = crate::clothing::punch_poses::pose_type(player, raw, kind);
     player.punches.reset();
     let worn = player.clothing;
-    if let Some(name) = sound(kind, player, items, rand, now_ms) {
+    let spoken = player.wardrobe.punch_sound(raw, items, now_ms);
+    let looks = player.looks();
+    for slot in spoken.iter().flat_map(|s| &s.0) {
+        let custom = &player.extra.weapon_sfx[0];
+        let file = items.records.get(usize::from(looks[*slot])).map(|i| String::from_utf8_lossy(&i.extra_file).into_owned());
+        if let Some(name) = if custom.is_empty() { file.filter(|f| !f.is_empty()) } else { Some(custom.clone()) } {
+            player.sound(name);
+        }
+    }
+    let swing = player.wardrobe.swing_sound();
+    let name = match (&spoken, swing) {
+        // A file that keeps the ordinary sound has the fist's, or the one a file puts in its place.
+        (Some((_, false)), _) => None,
+        (Some((_, true)), Some(swing)) => {
+            player.sound(swing);
+            None
+        }
+        (Some((_, true)), None) => Some("audio/punch_miss.wav".into()),
+        (None, Some(swing)) if kind == 0 => {
+            player.sound(swing);
+            None
+        }
+        (None, _) => sound(kind, player, items, rand, now_ms),
+    };
+    if let Some(name) = name {
         // The Harvest Jade Hat's sound (item 11250) waits for the shared audio gate.
         if kind == 228 {
             if let Some(name) = crate::weapon_feedback::weapon_sound(player, name, now_ms) {

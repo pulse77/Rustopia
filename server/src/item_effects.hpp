@@ -66,7 +66,28 @@ inline const Session* actor=nullptr;
 inline void smash_hook(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t item,unsigned& gems) {
     if(actor) smash_bonus(*actor,g,r,x,y,item,gems);
 }
-struct Acting { explicit Acting(const Session& s) { actor=&s; gameplay::World::smash_bonus=smash_hook; } ~Acting() { actor=nullptr; } };
+inline unsigned provider_hook() {
+    int total=0;
+    if(actor) each_worn(*actor,[&](const Effect& e) { total+=e.provider; });
+    return unsigned(std::clamp(total,0,100));
+}
+struct Acting {
+    explicit Acting(const Session& s) { actor=&s; gameplay::World::smash_bonus=smash_hook; gameplay::World::provider_bonus=provider_hook; }
+    ~Acting() { actor=nullptr; }
+};
+// Digger's Spade (reference @005b61a4..@005b639f): the holder breaks Dirt, and Cave
+// Background with nothing in front of it, in one hit.
+constexpr uint16_t spade=2952;
+inline bool digs(const Session& s,const gameplay::World& g,int x,int y) {
+    if(s.clothing[5]!=spade || x<0 || x>=100 || y<0 || y>=60) return false;
+    const auto at=size_t(y*100+x);
+    return g.foreground[at]==2 || (!g.foreground[at] && g.background[at]==14);
+}
+// The flying pieces of the dug block, sent only when the punch went through.
+inline void dug(gameplay::Result& r,int x,int y,uint16_t block) {
+    if(r.event.rfind("DAMAGE",0)!=0 && r.event.rfind("BREAK",0)!=0) return;
+    r.packets.insert(r.packets.begin(),side::particle(0x61,side::centre(size_t(y*100+x)),0,float(block)));
+}
 // OnTryingToUseASeedOnSomething @005a5400: Food: Tree Growth (mod 176, 1/20 of the grow
 // time) and ApplyClientItemEffectGrowMods @00586c10, for planting and splicing.
 inline void after_plant(ENetPeer* peer,const Session& s,gameplay::Result& r) {
@@ -83,10 +104,12 @@ inline void after_plant(ENetPeer* peer,const Session& s,gameplay::Result& r) {
     tree.initial_age=std::min(tree.duration,tree.initial_age+add);
     r.packets.push_back(g.lock_update(size_t(r.planted)));
 }
-// CheckForResonanceWithArtifact @00776470: levels 2-5 pair with one clothing item.
+// CheckForResonanceWithArtifact @00776470 (5.63 14065a320, which adds level 6 and the Orb
+// of Time): levels 2-6 pair with one clothing item.
 inline bool resonates(uint16_t clothing,uint16_t artifact) {
-    auto within=[&](int first) { return artifact>=first && artifact<=first+6; };
-    return (clothing==3236 && within(5126)) || (clothing==3790 && within(5144)) || (clothing==4778 && within(5162)) || (clothing==310 && within(5180));
+    auto within=[&](int first) { return artifact>=first && artifact<=first+8; };
+    return (clothing==3236 && within(5126)) || (clothing==3790 && within(5144)) || (clothing==4778 && within(5162)) || (clothing==310 && within(5180))
+        || (clothing==3124 && ((artifact>=7168 && artifact<=7174) || artifact==9212));
 }
 // Tail of GameClient::ToggleClothing @005667d0 after putting something on.
 inline void worn_with_artifact(ENetPeer* peer,const Session& s,uint16_t clothing) {

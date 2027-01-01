@@ -10,6 +10,7 @@
 use crate::{
     avatar::Player,
     avatar_animation::AnimationState,
+    clothing::punch_types::of_slot,
     emotes::{Emote, Rand},
     item_particles::{Context, Runner},
     item_renderer::{self, Changes, Emission, Input, Layer, Output, Pen, Place, Play},
@@ -101,10 +102,40 @@ struct Worn {
     id: u16,
     /// Face and chest items of two visual effects sit 16 px higher, as without a file.
     raised: bool,
+    /// The type its punch has, and whether it only shows while the item is transformed.
+    kind: u8,
+    transforms: bool,
+    /// When its punch last made its sound.
+    spoke: u64,
     play: Play,
     runner: Runner,
     /// Its particles are hidden with their wearer.
     hidden: bool,
+}
+/// What an item with a file brings along.
+struct Kit {
+    renderer: &'static item_renderer::Renderer,
+    high: bool,
+    /// The body part it is made for.
+    part: usize,
+    transforms: bool,
+}
+impl Worn {
+    /// `input` as this item sees it: only the item the punch belongs to punches.
+    fn input(&self, input: &Input, kind: u8, transform: u16, double_jump: bool) -> Input {
+        let own = self.kind == kind;
+        // `GetAction` alone also lets a file with this option see the punches of others.
+        let sees = own
+            || self.play.always("IgnorePunchTypeCheck")
+                && (kind == 0 || !self.play.always("IgnorePunchTypeCheckForNormalPunchOnly"));
+        Input {
+            action: self.play.action(input.action, sees, input, double_jump),
+            struck: input.struck && own,
+            other_punch: !own,
+            item_transformed: transform == self.id || input.mods & item_renderer::MANNEQUIN != 0,
+            ..input.clone()
+        }
+    }
 }
 /// The files of one avatar's clothes.
 #[derive(Clone, Debug, Default)]
@@ -123,6 +154,10 @@ pub struct Wardrobe {
     tile: Option<[[f32; 3]; 2]>,
     /// How far the punch under way was at the last update.
     punch: Option<f32>,
+    /// The player's punch type and item transform at the last update.
+    kind: u8,
+    transform: u16,
+    double_jump: bool,
     legacy: Vec<(i32, [f32; 2])>,
     seen: [u16; 10],
     /// The variables text each worn file already has.
@@ -198,7 +233,7 @@ impl Wardrobe {
     pub fn is_empty(&self) -> bool {
         self.worn.is_empty()
     }
-    fn dress(&mut self, looks: [u16; 10], find: impl Fn(u16) -> Option<(&'static item_renderer::Renderer, bool)>) -> Vec<usize> {
+    fn dress(&mut self, looks: [u16; 10], find: impl Fn(u16) -> Option<Kit>) -> Vec<usize> {
         if self.seen == looks {
             return Vec::new();
         }
@@ -212,10 +247,13 @@ impl Wardrobe {
             if id == 0 || self.worn.iter().any(|w| w.slot == slot) {
                 continue;
             }
-            if let Some((renderer, high)) = find(id) {
+            if let Some(Kit { renderer, high, part, transforms }) = find(id) {
                 let raised = high && matches!(slot, FACE | CHEST);
+                // The type goes with the item, also when it is worn as an aura.
+                let kind = of_slot(if slot < 9 { slot } else { part });
                 self.known.remove(&id);
-                self.worn.push(Worn { slot, id, raised, play: Play::new(renderer), runner: Runner::default(), hidden: false });
+                let (play, runner) = (Play::new(renderer), Runner::default());
+                self.worn.push(Worn { slot, id, raised, kind, transforms, spoke: 0, play, runner, hidden: false });
                 added.push(slot);
             }
         }
@@ -277,9 +315,17 @@ impl Wardrobe {
         looks[..9].copy_from_slice(&player.looks());
         looks[9] = player.custom.other;
         let added = self.dress(looks, |id| {
-            let effect = db.records.get(usize::from(id))?.visual_effect;
-            Some((renderer(db, id)?, matches!(effect, 23 | 24)))
+            let item = db.records.get(usize::from(id))?;
+            Some(Kit {
+                renderer: renderer(db, id)?,
+                high: matches!(item.visual_effect, 23 | 24),
+                part: usize::from(item.clothing_type),
+                transforms: item.modern_fields().is_transform,
+            })
         });
+        self.transform = player.extra.item_transform;
+        self.kind = crate::weapon_punch::type_with(player, self);
+        self.double_jump = player.double_jumps();
         if self.worn.is_empty() {
             self.parts.clear();
             self.changes = Changes::default();
@@ -314,8 +360,9 @@ impl Wardrobe {
         let mut wishes: Vec<Vec<Emission>> = Vec::with_capacity(worn.len());
         for w in &mut worn {
             w.play.tags.clone_from(&tags);
-            w.runner.before(&mut w.play, input.struck);
-            let step = w.play.step(&input, &mut rand);
+            let own = w.input(&input, self.kind, self.transform, self.double_jump);
+            w.runner.before(&mut w.play, own.struck);
+            let step = w.play.step(&own, &mut rand);
             out.emissions = step.emissions;
             out.legacy.extend(step.legacy);
             out.changes.merge(step.changes);
@@ -343,7 +390,7 @@ impl Wardrobe {
                 w.runner.stop(owner(w.slot, w.id), &mut self.effects);
             }
             for list in lists {
-                w.play.play_list(list, Pen::new(&input, input.center, 0., false), &input, &mut rand, &mut out);
+                w.play.play_list(list, Pen::new(&own, own.center, 0., false), &own, &mut rand, &mut out);
             }
             wishes.push(std::mem::take(&mut out.emissions));
         }
@@ -360,7 +407,8 @@ impl Wardrobe {
                 if !w.play.renderer.has(list) {
                     continue;
                 }
-                let part = part(w, list, &input, offset, tint, head, &mut rand, &mut out);
+                let own = w.input(&input, self.kind, self.transform, self.double_jump);
+                let part = part(w, list, &own, offset, tint, head, &mut rand, &mut out);
                 self.parts.push(part);
                 wishes.append(&mut out.emissions);
             }
@@ -436,6 +484,18 @@ impl Wardrobe {
     pub fn text(&self, name: &str) -> Option<&'static str> {
         self.worn.iter().find_map(|w| w.play.option(self.action, name))
     }
+    /// The punch type after the item it belongs to has had its say (5.43
+    /// `ItemConfigRenderObject::changePunchType` 1408c40a0): a sitting player, or one whose item
+    /// is not transformed, gets the fist back.
+    pub fn punch_type(&self, kind: u8, sitting: bool) -> u8 {
+        let Some(w) = self.worn.iter().find(|w| w.kind == kind) else { return kind };
+        let rests = if w.transforms { self.transform != w.id } else { sitting };
+        if rests && w.play.allows(self.action, "AllowChangePunchType") { 0 } else { kind }
+    }
+    /// Whether a file moves the arms in a punch of this type instead of the ordinary fist.
+    pub fn poses(&self, kind: u8) -> bool {
+        self.worn.iter().any(|w| w.kind == kind && !w.play.always("IgnorePunchTypeCheck"))
+    }
     /// Whether every worn file leaves this option on.
     pub fn every(&self, option: &str) -> bool {
         self.worn.iter().all(|w| w.play.allows(self.action, option))
@@ -451,10 +511,25 @@ impl Wardrobe {
     pub fn name_offset(&self) -> f32 {
         self.worn.iter().map(|w| w.play.amount(self.action, "UserNameOffset")).fold(0., f32::max)
     }
-    /// The file's own punch sound, or whether the ordinary one plays.
-    pub fn punch_sound(&self) -> Result<bool, &'static str> {
-        let own = self.worn.iter().find_map(|w| w.play.option(self.action, "DefaultPunchSound").filter(|s| !s.is_empty()));
-        own.map_or_else(|| Ok(self.every("PlayDefaultPunchAudio")), Err)
+    /// The sounds of a punch that begins now (5.43 `ItemConfigRenderObject::OnPunchStart`
+    /// 14087c9d0): the slots whose items speak, and whether the ordinary sound stays. `None`
+    /// when no file owns this punch.
+    pub fn punch_sound(&mut self, kind: u8, db: &ItemDatabase, now_ms: u64) -> Option<(Vec<usize>, bool)> {
+        let (mut speakers, mut ordinary) = (Vec::new(), None);
+        for w in self.worn.iter_mut().filter(|w| w.kind == kind) {
+            ordinary = Some(w.play.always("PlayDefaultPunchAudio"));
+            let Some(slot) = w.play.default_text("PunchSoundOverride").and_then(item_renderer::slot) else { continue };
+            let item = db.records.get(usize::from(w.id)).filter(|i| !i.extra_file.is_empty());
+            if item.is_some_and(|i| now_ms.saturating_sub(w.spoke) > u64::from(i.audio_volume)) {
+                w.spoke = now_ms;
+                speakers.push(slot);
+            }
+        }
+        Some((speakers, ordinary?))
+    }
+    /// What replaces the swing of a fist, from any worn file (`GetDefaultPunchSound`).
+    pub fn swing_sound(&self) -> Option<&'static str> {
+        self.worn.iter().rev().find_map(|w| w.play.default_text("DefaultPunchSound"))
     }
 
     // Particles and events.
@@ -482,7 +557,15 @@ impl Wardrobe {
         input.punch = Some(tile);
         let colours = tile_colours(db, scene.aimed);
         let mut out = Output::default();
+        let kind = crate::weapon_punch::type_with(player, self);
+        let mut ordinary = true;
         for w in &mut self.worn {
+            // 5.63 1403bd132 and 1403bf953: only the item that punches, or with a bare fist the
+            // ones that say so.
+            if w.kind != kind && !(kind == 0 && w.play.always("IgnorePunchTypeDamagedTileCheck")) {
+                continue;
+            }
+            let input = w.input(&input, kind, self.transform, self.double_jump);
             w.runner.before(&mut w.play, false);
             w.play.play_list(list, Pen::new(&input, tile, 0., false), &input, &mut self.rand, &mut out);
             if !input.invisible {
@@ -490,9 +573,13 @@ impl Wardrobe {
                 let wishes = std::mem::take(&mut out.emissions);
                 w.runner.after(&w.play, &wishes, &context, owner(w.slot, w.id), &mut self.rand, &mut self.effects);
             }
+            if w.play.allows(self.action, option) {
+                ordinary = false;
+                break;
+            }
         }
         self.legacy.extend(out.legacy);
-        !self.any(option)
+        ordinary
     }
     /// `OnItemVariablesHasChanged`: `type/name/value` for each variable (5.43 14087e570).
     /// Cheap to call every frame: a text a worn file already has does nothing.

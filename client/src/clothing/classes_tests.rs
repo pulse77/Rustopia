@@ -140,3 +140,68 @@ fn lifts_float_trot_rattle_and_add_up() {
     p.velocity = [100., 0.];
     assert_eq!(lift(&p, 100), -10.);
 }
+
+/// Items whose 5.63 class draws before the body or after everything else when it gets the tint the
+/// game passes, 0. From running `RenderAura`, `RenderBehind` and `RenderInFront` of every class.
+#[rustfmt::skip]
+const DRAW_BEHIND: &[u16] = &[
+    5020, 5481, 7174, 7480, 8486, 9173, 9210, 9212, 9236, 9378, 9408, 9648, 9730, 9732, 9956, 10246, 10332,
+    10413, 10456, 10496, 10500, 10502, 10644, 10674, 10714, 10726, 10748, 10810, 10886, 11008, 11118, 11140,
+    11166, 11232, 11352, 11386, 11672, 11714, 11722, 11724, 11750, 11752, 11760, 11792, 11882, 11884, 11906,
+    11908, 11988, 12000, 12052, 12172, 12188, 12240, 12296, 12380, 12388, 12390, 12404, 12634, 12636, 12642,
+    12644, 12834, 12836, 13022, 13024, 13162, 13320, 13370, 13408, 13422, 13552, 13554, 13604, 13632, 13644,
+    13684, 13716, 13718, 13898, 13900, 13932, 13940, 14022, 14048, 14230,
+];
+#[rustfmt::skip]
+const DRAW_IN_FRONT: &[u16] = &[
+    5020, 6338, 7174, 7192, 8418, 8420, 8422, 8424, 8954, 9006, 9210, 9212, 9236, 9408, 9410, 9618, 9648,
+    9712, 9732, 9954, 10016, 10172, 10250, 10496, 10500, 10674, 10810, 10886, 11012, 11134, 11288, 11714,
+    11722, 11724, 11750, 11752, 12188, 12224, 12240, 12344, 12346, 12380, 12388, 12390, 12392, 12432, 12434,
+    12634, 12878, 13022, 13024, 13268, 13322, 13370, 13422, 13552, 13554, 13632, 13642, 13644, 13936, 14022,
+];
+/// The ones items.dat makes artifacts (action 107), which are worn in the tenth place.
+const ARTIFACTS: &[u16] = &[7174, 9212, 9236, 11134, 12224, 12432, 12434, 12634, 13268];
+/// The ones that are not drawn here, and where they are or why not.
+const ELSEWHERE: &[(&str, &[u16])] = &[
+    ("the body of a full set or a transformation: effects.rs, transformations.rs", &[5481, 7480, 9173, 9956, 10413]),
+    ("drawn by effects.rs", &[10016]),
+    ("the same picture twice, the second without colour", &[10172]),
+    ("gap: its place is absolute in the recording", &[10250]),
+    ("gap: the fox spirit's tails", &[10456]),
+    ("gap: the picture's cell is not known", &[11134]),
+    ("gap: the glow of the hammer, which a null item draws", &[9954]),
+    ("drawn by custom.rs once a dragon is out or a season is set, tested there", &[10246, 10674]),
+    ("gap: looks that follow the target of the punch, see hands.rs", &[12172, 13552, 13554]),
+];
+
+#[test]
+fn every_class_that_draws_around_the_wearer_is_covered() {
+    let db = crate::avatar::tests::scene().1;
+    let draws = |id: u16, list: &str| {
+        let mut p = wearing(0, id);
+        // Each where items.dat puts it: what draws in one place may be skipped in the other.
+        let artifact = ARTIFACTS.contains(&id);
+        (p.clothing, p.custom.other) = if artifact { ([0; 9], id) } else { ([id; 9], 0) };
+        [[0., 0.], [100., 0.], [0., -200.], [0., 200.], [0., 1.]].iter().enumerate().any(|(n, &velocity)| {
+            (p.velocity, p.grounded) = (velocity, velocity[1] == 0.);
+            if n == 4 {
+                p.grounded = true;
+                p.pose.interact([200., 100.], false);
+            }
+            (0..8000).step_by(250).any(|ms| {
+                let (fig, fx) = (at(ms), Effects::default());
+                !layers(list, &p, fig, &fx).is_empty()
+                    || !crate::clothing::hands::layers(list, &p, fig, &fx, [0.; 2], [255; 4]).is_empty()
+                    || !crate::clothing::hands::worn_layers(list, &p, fig).is_empty()
+                    || !crate::clothing::custom::layers(list, &p, &db, fig, &fx).is_empty()
+                    || !crate::clothing::ancestral::layers(list, &p, fig).is_empty()
+            })
+        })
+    };
+    let known = |id| ELSEWHERE.iter().any(|(_, ids)| ids.contains(&id));
+    let mut missing = Vec::new();
+    for (ids, list) in [(DRAW_BEHIND, "RenderBehind"), (DRAW_IN_FRONT, "RenderInFront")] {
+        missing.extend(ids.iter().filter(|&&id| !draws(id, list) && !known(id)).map(|id| (*id, list)));
+    }
+    assert!(missing.is_empty(), "no drawing and no reason: {missing:?}");
+}

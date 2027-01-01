@@ -237,10 +237,3 @@ fn trees_drops_wrenches_and_slots_are_found() {
     let found = look(&world, &db, &player, &hud, &bag, Target::Item(77)).unwrap();
     assert_eq!((found.at, found.push), ([slot.x + 60., slot.y + 60.], 60.));
 }
-
-#[test]
-fn a_sitting_player_without_such_an_item_keeps_its_punch() {
-    let (_, _, mut player) = scene();
-    player.extra.seat.sitting = true;
-    assert_eq!(punch_type(&player, 40), 40);
-}

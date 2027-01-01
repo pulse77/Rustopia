@@ -436,22 +436,13 @@ pub struct Shown {
 /// for the other slots, and two with a type of their own.
 fn puncher(player: &Player) -> Option<u16> {
     let looks = player.looks();
-    let slot = match player.extra.punch_type {
-        237 => 5,
-        241 => 0,
-        242 => 1,
-        243 => 2,
-        244 => 3,
-        245 => 4,
-        246 => 6,
-        247 => 7,
-        248 => 8,
+    let item = match player.extra.punch_type {
         239 if looks[4] == 11384 => return Some(11384),
         111 if looks[5] == 11358 => return Some(11358),
-        _ => return None,
+        kind => crate::clothing::own_punches::puncher(player, kind),
     };
     // Those two do not answer to the type of their slot.
-    (!matches!(looks[slot], 0 | 11384 | 11358)).then_some(looks[slot])
+    (!matches!(item, 0 | 11384 | 11358)).then_some(item)
 }
 
 /// To be shown before every other effect of the hit, and instead of them when it is `alone`.

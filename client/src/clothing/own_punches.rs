@@ -35,6 +35,19 @@ pub fn slot(kind: u8) -> Option<usize> {
     }
 }
 
+/// Artifacts, worn in the tenth place, whose class compares the player's type with the back's
+/// (docs/evidence/5.63-punch-types; 14028 by its pose).
+const ARTIFACTS: [u16; 4] = [12432, 12434, 13268, 14028];
+
+/// The worn item that punches with type `kind`, or 0. With such an artifact and a back item of the
+/// same type both classes answer in the game; here it is the artifact alone.
+pub fn puncher(player: &Player, kind: u8) -> u16 {
+    if kind == 246 && ARTIFACTS.contains(&player.custom.other) {
+        return player.custom.other;
+    }
+    slot(kind).map_or(0, |slot| player.looks()[slot])
+}
+
 /// `TransformItemsRenderObject`: something thrown from beside the avatar's middle, up to six
 /// pixels off the line to the target.
 struct Thrown {
@@ -77,7 +90,7 @@ impl Sent {
 /// `count` is `m_punchCount` with this punch.
 pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut Rand) -> Sent {
     let mut out = Sent::default();
-    let Some(item) = slot(kind).map(|slot| player.looks()[slot]).filter(|id| *id != 0) else { return out };
+    let Some(item) = Some(puncher(player, kind)).filter(|id| *id != 0) else { return out };
     let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     // Of the item's picture: 1 facing right, -1 facing left; and one of two frames in turn.
     let shown = |kind: u32, at: [f32; 2]| Emit {

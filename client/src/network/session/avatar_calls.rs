@@ -110,6 +110,8 @@ impl Session {
                     player.state[0] &= !0x1000000;
                 }
             }
+            b"OnSetItemTransform" => player.extra.item_transform = variant_u32(&slots[1]) as u16,
+            b"OnClearItemTransforms" => player.extra.item_transform = 0,
             b"OnWepSfx" => {
                 for (sound, slot) in player.extra.weapon_sfx.iter_mut().zip(&slots[1..]) {
                     *sound = match slot {

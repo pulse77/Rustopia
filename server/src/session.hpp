@@ -857,8 +857,14 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             result.event="REJECT edit: punch rate";
         } else if(subtype==11 && !session_rules::pickup_in_reach(s,room().game,wire::at32(p+24))) {
             result.event="REJECT pickup: out of reach";
-        } else if(const item_effects::Acting acting(s); subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
-        else {
+        } else if(const item_effects::Acting acting(s); subtype==3) {
+            const auto x=int32_t(wire::at32(p+48)),y=int32_t(wire::at32(p+52));
+            auto& game=room().game;
+            const bool digs=wire::at32(p+24)==18 && item_effects::digs(s,game,x,y);
+            const uint16_t block=!digs?0:game.foreground[size_t(y*100+x)]?2:14;
+            result=game.edit(x,y,wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),digs?50:character_state::punch_damage(s));
+            if(digs) item_effects::dug(result,x,y,block);
+        } else {
             result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
             if(result.event.rfind("PICKUP",0)==0) side::on_pickup(peer,s,wire::at32(p+24));
         }

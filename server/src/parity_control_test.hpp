@@ -41,6 +41,7 @@ static void parity_control_test() {
         g.item_actions[156]=g.item_actions[592]=20; clothing_slots[156]=6; clothing_slots[592]=3; t.out.clear();
         check(pc::run(pick+"wear 156 592")==ok && a.clothing[6]==156 && b.clothing[3]==592 && a.inventory.quantity(156)==1 && t.sent("OnSetClothing"),"wear dresses everybody");
         check(pc::run(pick+"wear 592\njumps 5")==ok && !a.clothing[6] && !a.inventory.quantity(156) && a.jump_mods==5 && t.updates(45).size()==4,"a new outfit and jump powers");
+        g.item_actions[158]=107; check(pc::run(pick+"wear 592 158")==ok && a.progress.artifact==158 && a.inventory.quantity(158)==1 && pc::run(pick+"wear 592")==ok && !a.progress.artifact && !a.inventory.quantity(158),"wear takes one artifact");
         check(pc::run(pick+"wear 156 156")!=ok && pc::run(pick+"wear 2")!=ok && pc::run(pick+"jumps 8")!=ok,"wear needs clothing for different body parts");
         check(pc::run(pick+"clear")==ok && !a.clothing[3] && !a.jump_mods && !a.inventory.quantity(592),"clear undresses");
         clothing_slots=slots; t.out.clear();
@@ -61,6 +62,11 @@ static void parity_control_test() {
         t.out.clear();
         check(pc::run(pick+"give 2 5")==ok && a.inventory.quantity(2)==5 && b.inventory.quantity(2)==5 && t.updates(9).size()==2,"give");
         check(pc::run(pick+"give 2 200")==ok && a.inventory.quantity(2)==200,"a repeated give fills the stack");
+        const auto bag=a.inventory;
+        a.inventory.slots=unsigned(a.inventory.items.size())+3; // dirt, fist and wrench
+        const auto full=a.inventory.slots;
+        check(pc::run(pick+"give 4 3")==ok && a.inventory.quantity(4)==3 && a.inventory.slots==full+10,"give makes room in a full backpack");
+        a.inventory=bag; b.inventory.remove(4,3);
         const auto packet=wire::update(17,{});
         t.out.clear();
         check(pc::run(pick+"raw "+traffic::hex(packet.data(),packet.size()))==ok && t.out.size()==2,"raw");

@@ -235,8 +235,6 @@ impl Session {
             | b"OnSetFriendOfWorldOwner"
             | b"OnBillboardChange"
             | b"OnEquipNewItem"
-            | b"OnSetItemTransform"
-            | b"OnClearItemTransforms"
             | b"OnTransmutateLinkDataModified" => {
                 if let Some(player) = self.avatars.actors.get_mut(&id)
                     && (player.custom.receive(name, slots) || receive_style(&mut player.styles, name, raw))

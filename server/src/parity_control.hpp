@@ -50,22 +50,29 @@ inline void forget_tile(size_t index) {
     challenge_timer::timers[name].erase(i); families::storage[name].erase(i); families::cameras[name].erase(i);
     cooking::meta[name].erase(i);
 }
-// Everybody wears exactly these items. They leave the inventory with the next outfit.
+// Everybody wears exactly these items, one of them an ancestral item or other artifact. They leave the inventory with the next outfit.
 inline void wear(const std::vector<uint16_t>& items) {
-    uint16_t outfit[9]={};
+    uint16_t outfit[9]={}, artifact=0;
     for(auto id:items) {
+        if(room().game.item_actions[id]==107) {
+            if(artifact) fail("two artifacts");
+            artifact=id; continue;
+        }
         const auto slot=id<clothing_slots.size()?clothing_slots[id]:255;
         if(room().game.item_actions[id]!=20 || slot>=9) fail("item "+std::to_string(id)+" is not clothing");
         if(outfit[slot]) fail("two items for the same body part");
         outfit[slot]=id;
     }
     side::each_player([&](ENetPeer* peer,Session& s) {
-        if(std::equal(std::begin(outfit),std::end(outfit),std::begin(s.clothing)) && !s.jump_mods && !s.character_flags) return;
+        if(std::equal(std::begin(outfit),std::end(outfit),std::begin(s.clothing)) && s.progress.artifact==artifact && !s.jump_mods && !s.character_flags) return;
         for(auto& id:s.clothing) if(id) { s.inventory.remove(id,1); id=0; }
         for(size_t i=0;i<9;++i) if(outfit[i]) {
             if(!s.inventory.add(outfit[i],1)) fail("the inventory of "+s.name+" is full");
             s.clothing[i]=outfit[i];
         }
+        if(s.progress.artifact && s.progress.artifact!=artifact) s.inventory.remove(s.progress.artifact,1);
+        if(artifact && s.progress.artifact!=artifact && !s.inventory.add(artifact,1)) fail("the inventory of "+s.name+" is full");
+        s.progress.artifact=artifact;
         s.jump_mods=0; s.character_flags=0;
         side::send_inventory(peer,s);
         side::each_player([&](ENetPeer* other,Session&) { social::appearance(other,s); });
@@ -188,11 +195,15 @@ inline void move_players(float x,float y) {
     });
 }
 // Adds up to a full stack of 200, so a script can repeat the same scene.
+// A backpack that is too small grows as it does in the store: ten slots at a time, up to 246.
 inline void give(uint16_t id,unsigned amount) {
     if(!id || id==18 || id==32 || !amount) fail("this item or amount cannot be given");
     side::each_player([&](ENetPeer* peer,Session& s) {
         const auto add=std::min(amount,200-s.inventory.quantity(id));
-        if(add && !s.inventory.add(id,add)) fail("the inventory of "+s.name+" is full");
+        while(add && !s.inventory.add(id,add)) {
+            if(s.inventory.slots>=246) fail("the inventory of "+s.name+" is full");
+            s.inventory.slots=std::min(246u,s.inventory.slots+10);
+        }
         side::send_inventory(peer,s);
     });
 }

@@ -164,8 +164,7 @@ fn item(player: &Player, kind: u8) -> u16 {
         238 => looks[5],
         239 => looks[4],
         240 => looks[6],
-        246 if player.custom.other == 14028 => 14028,
-        _ => crate::clothing::own_punches::slot(kind).map_or(0, |slot| looks[slot]),
+        _ => crate::clothing::own_punches::puncher(player, kind),
     }
 }
 fn by_class(kind: u8) -> bool {
@@ -195,8 +194,7 @@ pub fn pose_type(player: &Player, raw: u8, kind: u8) -> u8 {
     let kind = if matches!(raw, 85 | 133 | 162 | 166 | 175 | 182 | 183 | 199 | 236) { raw } else { kind };
     let kind = crate::clothing::punch_types::pose(player, kind);
     let item = item(player, kind);
-    // Whether the item itself has a file cannot be asked, only whether anything worn has one.
-    let file = item != 0 && !player.wardrobe.is_empty();
+    let file = player.wardrobe.poses(kind);
     if !by_class(kind) || clocked(item) || find(player, item).is_some() || file && kind != 236 { kind } else { 0 }
 }
 

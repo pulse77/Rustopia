@@ -491,6 +491,10 @@ impl Dialog {
             }
             let fields: Vec<_> = line.split('|').collect();
             let colored = |value: &str| format!("{color}{value}``");
+            // The builders of text boxes, small text, labels and achievements turn <CR> into a
+            // new line (5.43 AddTextBox 140d866f0, AddTextBoxSmall 140d86ff0, AddLabel 140d7a430,
+            // AddCustomTextBox 140d6f7a0, AddAchieve 140d68ac0 and others; 5.63 text box 140734110).
+            let lines = |value: &str| colored(value).replace("<CR>", "\n");
             if modern {
                 match modern_min_fields(fields[0]) {
                     Some(min) if fields.len() >= min => {}
@@ -523,13 +527,13 @@ impl Dialog {
                     };
                     dialog.records.push(Record::Label {
                         big: fields[1] == "big",
-                        text: colored(fields[2]),
+                        text: lines(fields[2]),
                         center: fields[3] == "center",
                         icon,
                     });
                 }
                 "add_textbox" if fields.len() >= 3 => dialog.records.push(Record::Textbox {
-                    text: colored(fields[1]),
+                    text: lines(fields[1]),
                     center: fields[2] == "center",
                 }),
                 "add_text_input" | "add_text_input_password" if fields.len() >= 5 => {
@@ -862,18 +866,18 @@ impl Dialog {
                         }
                         dialog.records.push(Record::Button {
                             name,
-                            text: colored(fields[1]),
+                            text: lines(fields[1]),
                         });
                     } else {
                         dialog.records.push(Record::Label {
                             big: false,
-                            text: colored(fields[1]),
+                            text: lines(fields[1]),
                             center,
                             icon: None,
                         });
                     }
                     dialog.records.push(Record::Textbox {
-                        text: colored(fields[2]),
+                        text: lines(fields[2]),
                         center,
                     });
                     dialog.presentation.push(line.into());
@@ -888,18 +892,18 @@ impl Dialog {
                     if fields[0] == "add_achieve_custom_btn" {
                         dialog.records.push(Record::Button {
                             name: native_int(fields[4]).to_string(),
-                            text: colored(fields[1]),
+                            text: lines(fields[1]),
                         });
                     } else {
                         dialog.records.push(Record::Label {
                             big: false,
-                            text: colored(fields[1]),
+                            text: lines(fields[1]),
                             center,
                             icon: None,
                         });
                     }
                     dialog.records.push(Record::Textbox {
-                        text: colored(fields[2]),
+                        text: lines(fields[2]),
                         center,
                     });
                     dialog.presentation.push(line.into());
@@ -923,7 +927,7 @@ impl Dialog {
                 // NamedParameterMap 2 (alignment, alpha, ...). Drawn as a textbox.
                 "add_custom_textbox" if modern => {
                     dialog.records.push(Record::Textbox {
-                        text: colored(fields[1]),
+                        text: lines(fields[1]),
                         center: fields[2].contains("center"),
                     });
                     dialog.presentation.push(line.into());
@@ -1027,7 +1031,7 @@ impl Dialog {
                 "add_quick_exit" => dialog.quick_exit = true,
                 "add_dual_layer_icon_label" if modern => {
                     dialog.records.push(Record::Textbox {
-                        text: colored(fields[2]),
+                        text: lines(fields[2]),
                         center: false,
                     });
                     dialog.presentation.push(line.into());
@@ -1041,7 +1045,7 @@ impl Dialog {
                 // 27-lines-per-screen builder 140734970; add_smalltext_forced (14071e850)
                 // calls the 20-line textbox builder 140734110.
                 "add_smalltext" if modern => dialog.records.push(Record::SmallText {
-                    text: colored(fields[1]),
+                    text: lines(fields[1]),
                     center: fields[2] == "center",
                 }),
                 // 14071e850 then rewrites the coloured text as
@@ -1049,7 +1053,7 @@ impl Dialog {
                 // convert 140cfc7a0, append 1401b3f20; same as 5.43 AddEmoticonText 140d70cb0).
                 // `show_emoticons` converts the first half once the dialog opens.
                 "add_smalltext_forced" if modern => {
-                    let text = colored(fields[1]);
+                    let text = lines(fields[1]);
                     dialog.records.push(Record::Textbox {
                         text: format!("{text} {text}"),
                         center: fields[2] == "center",
@@ -1059,7 +1063,7 @@ impl Dialog {
                 // 5.63 14073e368: text 1, alpha 2 (float), alignment 3.
                 "add_smalltext_forced_alpha" if modern => {
                     dialog.records.push(Record::Textbox {
-                        text: colored(fields[1]),
+                        text: lines(fields[1]),
                         center: fields[3] == "center",
                     });
                     dialog.presentation.push(line.into());
@@ -1069,7 +1073,7 @@ impl Dialog {
                 "add_inline_label" if modern => {
                     dialog.records.push(Record::Label {
                         big: fields[1] == "big",
-                        text: colored(fields[2]),
+                        text: lines(fields[2]),
                         center: fields[3] == "center",
                         icon: None,
                     });
@@ -1112,7 +1116,7 @@ impl Dialog {
                         text.push_str(fields[1]);
                     } else {
                         dialog.records.push(Record::Textbox {
-                            text: colored(fields[1]),
+                            text: lines(fields[1]),
                             center: false,
                         });
                     }

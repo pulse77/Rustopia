@@ -93,7 +93,7 @@ fn another_player_looks_as_in_563() {
             frames += 1;
             // The last frame of a build still shakes, but already shows the next action.
             let now_building = a("action") == 9.;
-            let building = now_building || std::mem::replace(&mut was_building, now_building);
+            let building = std::mem::replace(&mut was_building, now_building) || now_building;
             let p = &s.avatars.actors[&PUPPET];
             let turn = |got: f32, want: f32| ((got - want + 180.).rem_euclid(360.) - 180.).abs();
             let off = |got: f32, want: f32, by: f32| (got - want).abs() > by;

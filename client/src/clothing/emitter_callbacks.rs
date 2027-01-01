@@ -357,6 +357,44 @@ pub fn forge_circle(_: f32, _: [f32; 2]) -> ParticleFn {
         one(p, LARGE_11, 64., [14, 7]);
     })
 }
+/// `EldritchFlameAuraRenderObject::UpdateAuraParticle`, 140981730.
+pub fn eldritch_flame(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, _, rand| {
+        p.life_time = 1.5;
+        p.in_specific_order = true;
+        p.vel_relative_to_emitter = true;
+        p.render_alignment = DOWN_CENTER;
+        p.blending_mode = PREMULTIPLIED;
+        alpha(p, &[(0., 0.), (0.1, 1.), (0.6, 1.), (1., 0.)]);
+        scale(p, &[(0., 0.6), (1., 1.2)]);
+        one(p, LARGE_10, 64., [rand.int(12, 16), 15]);
+    })
+}
+/// `SoaringBeastRenderObject::AuraParticleCallback`, 1406fa130.
+pub fn beast_aura(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, _, _| {
+        p.life_time = 1.;
+        p.in_specific_order = true;
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        scale(p, &[(0., 1.), (1., 2.)]);
+        one(p, LARGE_11, 64., [8, 10]);
+    })
+}
+/// `SoaringBeastRenderObject::TrailParticleCallback`, 14073ae20.
+pub fn beast_trail(_: f32, velocity: [f32; 2]) -> ParticleFn {
+    let angle = (-velocity[1]).atan2(-velocity[0]).to_degrees();
+    Box::new(move |p, _, rand| {
+        p.life_time = 0.5;
+        p.in_specific_order = true;
+        fall(p, 25.);
+        p.initial_angle = angle;
+        p.initial_scale = [rand.float(0.5, 1.), 0.5];
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        p.world_pos[0] += rand.float(-12., 12.);
+        p.world_pos[1] += rand.float(-20., 20.);
+        one(p, PARTICLES_11, 32., [17, 3]);
+    })
+}
 /// `SpiritWingsRenderObject::FlashParticleUpdate`, 140700800. The right wing is the mirrored one.
 pub fn spirit_flash<const RIGHT: bool, const Y: i32>(_: f32, _: [f32; 2]) -> ParticleFn {
     Box::new(|p, _, _| {

@@ -201,6 +201,10 @@ const EMOTIONS: [&str; 31] = [
 ];
 const SLOTS: [&str; 9] =
     ["HAT", "SHIRT", "PANTS", "SHOES", "FACEITEM", "HAND", "BACKPACK", "HAIR", "CHESTITEM"];
+/// The avatar's slot of this name.
+pub fn slot(name: &str) -> Option<usize> {
+    SLOTS.iter().position(|s| *s == name)
+}
 /// `eAvatarRendererMods`, whose bits `Input::mods` holds.
 const MODS: [&str; 9] = [
     "NONE", "PLAYER_SHADOW", "SPIRIT_GUIDE", "MINI_YOU", "RAINBOW_GUY", "MANNEQUIN", "COLORED_SHADOW", "PORTRAIT",
@@ -1352,6 +1356,8 @@ pub struct Input {
     pub punch: Option<[f32; 2]>,
     /// A punch began since the last update, even if one was still going on.
     pub struck: bool,
+    /// The punch under way is not this item's: its punch lists rest.
+    pub other_punch: bool,
     /// Something held is open or running, such as an umbrella.
     pub hand_open: bool,
     pub speed: [f32; 2],
@@ -1747,6 +1753,50 @@ impl Play {
     pub fn allows(&self, action: u8, name: &str) -> bool {
         self.option(action, name).map_or(ON.contains(&name), flag)
     }
+    /// An option as it is without regard to actions and states.
+    pub fn always(&self, name: &str) -> bool {
+        let own = self.renderer.options.iter().find(|o| o.0 == name);
+        own.map_or(ON.contains(&name), |o| flag(&o.1))
+    }
+    /// The text of such an option, without what is empty.
+    pub fn default_text(&self, name: &str) -> Option<&'static str> {
+        let own = self.renderer.options.iter().find(|o| o.0 == name)?;
+        Some(own.1.trim()).filter(|t| !t.is_empty())
+    }
+    /// The file's `eAvatarAction` for the avatar's `raw` one (5.63 `AvROState::GetAction`
+    /// 1401ec280). A punch counts only when it is `own`; most files know few actions.
+    pub fn action(&self, raw: u8, own: bool, input: &Input, double_jump: bool) -> u8 {
+        let is = |name| raw == action(name);
+        let all = self.always("IncludeAllActions");
+        if all && is("DIE") {
+            return raw;
+        }
+        if is("PUNCH") && own {
+            return raw;
+        }
+        if double_jump {
+            return action("JUMPDOUBLE");
+        }
+        if is("JUMP") || is("FALL") {
+            let speed = input.speed[1];
+            let near = self.renderer.options.iter().find(|o| o.0 == "JumpEndStateRange").map_or(0., |o| number(&o.1));
+            if speed.abs() < near {
+                return action("JUMPEND");
+            } else if speed < -0.5 {
+                return action("JUMP");
+            } else if speed > 0.5 {
+                return action("FALL");
+            }
+        } else if is("WALK") || is("DANCE") || is("SWIM") {
+            return raw;
+        }
+        match all {
+            true if input.sitting.is_some() => action("SITTING"),
+            true if is("FALL") => action("JUMP"),
+            true if !is("PUNCH") => raw,
+            _ => action("IDLE"),
+        }
+    }
     /// A number option plus the variable of that name (`AdditionalClothingOffset`).
     pub fn amount(&self, action: u8, name: &str) -> f32 {
         let variable = self.find(name).map_or(0., |i| self.variables[i].at(0));
@@ -2052,16 +2102,23 @@ impl Play {
                 self.animate(i, input);
             }
         }
-        let punching = input.punch.is_some();
+        let punching = input.punch.is_some() && !input.other_punch;
         let before = std::mem::replace(&mut self.punching, punching);
         let mut lists = vec!["FixedUpdate", "Update"];
-        if punching && (!before || input.struck) {
-            lists.extend(["OnPunchBegin", "OnPunchStart"]);
+        // `isFirstPunch` is set again when a punch stops.
+        if punching && !before {
+            lists.push("OnPunchBegin");
         }
-        if punching {
-            lists.push("OnPunchUpdate");
-        } else if before {
-            lists.push("OnPunchStop");
+        if punching && (!before || input.struck) {
+            lists.push("OnPunchStart");
+        }
+        // `UpdatePunch` leaves an item with this option to the ordinary fist.
+        if !self.always("IgnorePunchTypeCheck") {
+            if punching {
+                lists.push("OnPunchUpdate");
+            } else if before {
+                lists.push("OnPunchStop");
+            }
         }
         for name in lists {
             self.play_list(name, Pen::new(input, input.center, 0., false), input, rand, &mut out);

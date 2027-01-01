@@ -659,6 +659,12 @@ struct World {
     }
     // Bonuses of the breaking player (item_effects.hpp), applied before the gems drop.
     inline static void (*smash_bonus)(World&,Result&,int,int,uint16_t,unsigned&)=nullptr;
+    // Percent of a provider's time the acting player saves (item_effects.hpp).
+    inline static unsigned (*provider_bonus)()=nullptr;
+    static uint32_t provider_start(int age,uint32_t full) {
+        const uint64_t saved=provider_bonus?uint64_t(full)*provider_bonus()/100:0;
+        return uint32_t(std::min<uint64_t>(full,uint64_t(age)+saved));
+    }
     // LuckyEffectTriggered @008ae0a0 for the acting player (last_features.hpp).
     inline static bool (*lucky_hook)()=nullptr;
     // Drops that depend on the player; ordinary=false for blocks with their own prize.
@@ -922,7 +928,7 @@ struct World {
                 if(provider_special && provider_special(*this,r,x,y,fg,yield,amount)) {}
                 else if(yield==gem_item) spawn_gems(r,x,y,amount);
                 else spawn_scattered(r,x,y,yield,amount);
-                provider->second={now,uint32_t(random_range(0,int(row.headstart*60))),row.minutes*60};
+                provider->second={now,provider_start(random_range(0,int(row.headstart*60)),row.minutes*60),row.minutes*60};
                 r.packets.push_back(lock_update(index,now));
                 r.xp=1;
                 r.event="PROVIDER item="+std::to_string(fg)+" yield="+std::to_string(amount);
@@ -1227,7 +1233,7 @@ struct World {
                 if(fg || !inventory.remove(uint16_t(item),1)) { r.event="REJECT provider: occupied or missing inventory"; return r; }
                 fg=uint16_t(item); damage.erase(index);
                 const auto full=provider->second->minutes*60;
-                provider_tiles[index]={now,uint32_t(random_range(0,int(full))),full};
+                provider_tiles[index]={now,provider_start(random_range(0,int(full)),full),full};
                 r.packets.push_back(tile_change(3,x,y,item,int32_t(actor)));
                 r.packets.push_back(lock_update(index,now));
                 r.inventory_changed=true;

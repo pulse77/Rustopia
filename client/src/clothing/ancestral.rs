@@ -12,17 +12,18 @@
 //! sizes were measured by running those classes from the 5.63 memory dump, except the Soul
 //! Orb's, which were read from the code. Not compared with the running game.
 //!
-//! `clothing::emitters` runs the sparkles every artifact gives off. Missing: the ones of the shards
-//! (0x135).
+//! `clothing::emitters` runs the sparkles every artifact gives off, with `sparkles` for the shards.
 
 use crate::avatar::Player;
 use crate::clothing::effects::{Figure, Sprite};
+use crate::emotes::Rand;
+use crate::particle_v2::Emit;
 use std::f32::consts::TAU;
 
 const FACE: usize = 4;
 const HAND: usize = 5;
 const CHEST: usize = 8;
-const SHARDS: u16 = 9236;
+pub const SHARDS: u16 = 9236;
 const SOUL_ORB: u16 = 3124;
 const THEATER_SEAT: u16 = 1604;
 
@@ -191,9 +192,39 @@ fn circling<'a>(player: &Player, fig: Figure, front: bool) -> Option<Sprite<'a>>
 // ---- Ancient Shards ----
 
 /// `CalculateRainbowShift` 1403fd390 for an effect time of `time` ms.
-fn rainbow(time: f32, ms: u64) -> [u8; 4] {
+pub fn rainbow(time: f32, ms: u64) -> [u8; 4] {
     let hue = ((ms % 18_000) as f32 * 0.02 * time * 0.005).rem_euclid(360.);
     crate::tile_visuals::rainbow_color(0, 0, std::time::Duration::from_secs_f32(hue / 20.))
+}
+/// Kind 0x135: each picture of the shards has a chance to give one off every frame it is drawn
+/// (5.63 1400af510 and 1400bbf40). `feet` is the wearer's `center` and `bottom`.
+pub fn sparkles(feet: [f32; 2], ms: u64, rand: &mut Rand) -> Vec<Emit> {
+    let mut all = Vec::new();
+    let mut give = |anchor: [f32; 2], reach: [f32; 2], angle, tint: [u8; 4], rand: &mut Rand| {
+        let at = [0, 1].map(|i| anchor[i] + rand.float(-reach[i], reach[i]));
+        let tint = [tint[0], tint[1], tint[2]].map(|v| f32::from(v) / 255.);
+        // 180 puts it behind the wearer.
+        all.push(Emit { angle, tint, ..Emit::new(0x135, at) });
+    };
+    if rand.int(0, 16) == 0 {
+        give(big_shard(feet, ms), [4.; 2], 0., rainbow(2000., ms), rand);
+    }
+    let (at, front, _) = circle(ms, 3000, 0.5);
+    for (side, time) in SMALL {
+        if rand.int(0, 6) == 0 {
+            let [x, y] = small_shard(feet, side * at, at);
+            give([x, y - 6.], [1.; 2], if front { 0. } else { 180. }, rainbow(time, ms), rand);
+        }
+    }
+    all
+}
+/// The two that circle: to which side, and the time of their rainbow.
+const SMALL: [(f32, f32); 2] = [(1., 1500.), (-1., 2500.)];
+fn big_shard([center, bottom]: [f32; 2], ms: u64) -> [f32; 2] {
+    [center + wave(ms, 1800) * 2., bottom - 46. - wave(ms, 1000) * 4.]
+}
+fn small_shard([center, bottom]: [f32; 2], across: f32, at: f32) -> [f32; 2] {
+    [center + across * 20., bottom - 6. + at * 5.]
 }
 fn shards<'a>(player: &Player, fig: Figure, front: bool) -> Vec<Sprite<'a>> {
     let ghost = player.state[0] & 1 << 16 != 0;
@@ -204,15 +235,14 @@ fn shards<'a>(player: &Player, fig: Figure, front: bool) -> Vec<Sprite<'a>> {
     let frame = (ms / 200 % 6) as u32;
     let mut all = Vec::new();
     if !front {
-        let anchor = [fig.center + wave(ms, 1800) * 2., fig.bottom - 46. - wave(ms, 1000) * 4.];
-        let mut big = sprite(PARTICLES4, [6 + frame, 11], anchor, 1, rainbow(2000., ms));
+        let mut big = sprite(PARTICLES4, [6 + frame, 11], big_shard([fig.center, fig.bottom], ms), 1, rainbow(2000., ms));
         big.flipped = player.facing_left;
         all.push(big);
     }
     let (at, in_front, size) = circle(ms, 3000, 0.5);
     if in_front == front {
-        for (side, time) in [(1., 1500.), (-1., 2500.)] {
-            let anchor = [fig.center + side * at * 20., fig.bottom - 6. + at * 5.];
+        for (side, time) in SMALL {
+            let anchor = small_shard([fig.center, fig.bottom], side * at, at);
             let mut small = sprite(PARTICLES4, [frame, 11], anchor, 2, rainbow(time, ms));
             small.scale = [size * 0.5; 2];
             all.push(small);

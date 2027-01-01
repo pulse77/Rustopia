@@ -24,6 +24,17 @@ const STEALTH_DEVICE: u16 = 10048;
 /// The type of the Stealth Device's own punch.
 const STEALTH: u8 = 167;
 
+/// The type of an item in this slot (`ItemInfo::GetPunchType`). An item only plays its punch
+/// while the player's punch has its type, so two never play at once.
+pub fn of_slot(slot: usize) -> u8 {
+    match slot {
+        0..=4 => BY_HAT + slot as u8,
+        HAND => BY_HAND,
+        6..=8 => BY_BACK - 6 + slot as u8,
+        _ => 0,
+    }
+}
+
 /// The type after the worn clothes and the transformations of their wearer. `looks` are read
 /// throughout, as in the original.
 pub fn change(player: &Player, mut kind: u8) -> u8 {
@@ -68,7 +79,7 @@ pub fn change(player: &Player, mut kind: u8) -> u8 {
 }
 
 /// `changePunchTypeForRenderObject` of the two classes that have one; files are in
-/// `small_gaps::punch_type`.
+/// `Wardrobe::punch_type`.
 fn by_class(looks: &[u16; 9], sitting: bool, kind: u8) -> u8 {
     let stealth = looks[SHIRT] == STEALTH_DEVICE;
     match (kind, looks[SHOES], looks[CHEST]) {

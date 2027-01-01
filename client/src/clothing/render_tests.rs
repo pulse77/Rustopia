@@ -13,8 +13,11 @@ fn wear(slot: usize, id: u16, renderer: &'static Renderer, input: &Input) -> War
     let mut looks = [0; 10];
     looks[slot] = id;
     let mut wardrobe = Wardrobe::default();
-    let added = wardrobe.dress(looks, |i| (i == id).then_some((renderer, true)));
+    let kit = |i| (i == id).then_some(Kit { renderer, high: true, part: slot.min(8), transforms: false });
+    let added = wardrobe.dress(looks, kit);
     assert_eq!(added, [slot]);
+    // The punches here are this item's own.
+    wardrobe.kind = of_slot(slot);
     wardrobe.advance(input.clone(), WHITE, [2., 1.], &added, false);
     wardrobe
 }
@@ -141,7 +144,6 @@ fn a_player_without_files_changes_nothing() {
     wardrobe.update(&player, &db, &Scene { ms: 20, dt: 0.02, ..Scene::default() });
     assert!(wardrobe.is_empty() && wardrobe.offset() == 0. && !wardrobe.hides_pants());
     assert_eq!(wardrobe.arms([3., 4.]), [3., 4.]);
-    assert_eq!(wardrobe.punch_sound(), Ok(true));
     assert!(wardrobe.hit_tile(&player, &db, &Scene::default(), [16.; 2], true));
 }
 
@@ -230,4 +232,100 @@ fn every_second_punch_can_have_its_own_particles() {
     assert!(effects(&mut wardrobe).0.is_empty());
     wardrobe.advance(punch, WHITE, [0.; 2], &[], false);
     assert_eq!(effects(&mut wardrobe).0[0].1, [150., 190.]);
+}
+
+/// What a file does while punches of other items go on.
+fn punches(wardrobe: &mut Wardrobe, kind: u8, state: Input) -> (usize, usize) {
+    wardrobe.kind = kind;
+    wardrobe.advance(state, WHITE, [0.; 2], &[], false);
+    (effects(wardrobe).0.len(), wardrobe.layers("RenderHat", false, [100., 200.]).len())
+}
+fn punch() -> Input {
+    Input { action: item_renderer::action("PUNCH"), punch: Some([150., 190.]), struck: true, ..input() }
+}
+const LASER: &str = r#"<ParticleSystems><ParticleSystem name="laser" updateStage="OnPunchStart"/></ParticleSystems>"#;
+const GLOW: &str = r#"<RenderHat><StopIf><IsAction operator="NotEqual">PUNCH</IsAction></StopIf><SpriteRender name="a"/></RenderHat>"#;
+fn options(text: &str) -> String {
+    let set = |n: &str| format!(r#"<Set name="{n}">true</Set>"#);
+    let all: String = text.split_whitespace().map(set).collect();
+    format!("{LASER}<RenderOptions><Default>{all}</Default></RenderOptions>")
+}
+
+#[test]
+fn only_the_item_the_punch_belongs_to_punches() {
+    let hat = file(LASER, GLOW);
+    // Its own, a katana's (43), another hand item's and a bare fist's.
+    for (kind, shown) in [(241, (1, 1)), (43, (0, 0)), (237, (0, 0)), (0, (0, 0))] {
+        assert_eq!(punches(&mut wear(HAT, 10, hat, &input()), kind, punch()), shown, "{kind}");
+    }
+}
+
+#[test]
+fn a_file_can_look_as_punching_in_the_punches_of_others() {
+    // It moves along, but what its punch starts still needs its type.
+    let along = file(&options("IgnorePunchTypeCheck"), GLOW);
+    for (kind, shown) in [(241, (1, 1)), (43, (0, 1)), (0, (0, 1))] {
+        assert_eq!(punches(&mut wear(HAT, 10, along, &input()), kind, punch()), shown, "{kind}");
+    }
+    let fists = file(&options("IgnorePunchTypeCheck IgnorePunchTypeCheckForNormalPunchOnly"), GLOW);
+    for (kind, shown) in [(43, (0, 0)), (0, (0, 1))] {
+        assert_eq!(punches(&mut wear(HAT, 10, fists, &input()), kind, punch()), shown, "{kind}");
+    }
+}
+
+#[test]
+fn a_file_knows_only_some_actions() {
+    let see = |data: &str, name: &str, state: Input| {
+        let play = Play::new(file(data, ""));
+        play.action(item_renderer::action(name), false, &state, false)
+    };
+    let all = options("IncludeAllActions");
+    let named = item_renderer::action;
+    for (name, few, many) in [
+        ("WALK", "WALK", "WALK"),
+        ("SWIM", "SWIM", "SWIM"),
+        ("PUNCH", "IDLE", "IDLE"),
+        ("BUILD", "IDLE", "BUILD"),
+        ("DIE", "IDLE", "DIE"),
+        ("CHEER", "IDLE", "CHEER"),
+    ] {
+        assert_eq!((see("", name, input()), see(&all, name, input())), (named(few), named(many)), "{name}");
+    }
+    let sits = Input { sitting: Some(0), ..input() };
+    assert_eq!((see("", "IDLE", sits.clone()), see(&all, "IDLE", sits)), (named("IDLE"), named("SITTING")));
+    let falls = Input { speed: [0., 40.], ..input() };
+    assert_eq!(see("", "JUMP", falls), named("FALL"));
+    assert_eq!(Play::new(file("", "")).action(0, false, &input(), true), named("JUMPDOUBLE"));
+}
+
+#[test]
+fn a_seat_and_an_item_at_rest_give_the_fist_back() {
+    let mut wardrobe = wear(SHOES, 10, file(&options("AllowChangePunchType"), ""), &input());
+    assert_eq!((wardrobe.punch_type(244, false), wardrobe.punch_type(244, true)), (244, 0));
+    // Another item's punch stays.
+    assert_eq!(wardrobe.punch_type(43, true), 43);
+    wardrobe.worn[0].transforms = true;
+    assert_eq!(wardrobe.punch_type(244, false), 0);
+    wardrobe.transform = 10;
+    assert_eq!(wardrobe.punch_type(244, true), 244);
+}
+
+#[test]
+fn a_hit_tile_answers_only_to_the_item_that_punched() {
+    let (_, db, mut player) = crate::avatar::tests::scene();
+    let hit = |list: &str, extra: &str| {
+        let data = format!(r#"{}<ParticleSystems><ParticleSystem name="boom" updateStage="{list}"/></ParticleSystems>"#, options(extra));
+        file(&data, "")
+    };
+    let mut shown = |kind: u8, extra: &str| {
+        player.extra.punch_type = kind;
+        let mut wardrobe = wear(HAT, 10, hit("OnDamagedTile", extra), &input());
+        let ordinary = wardrobe.hit_tile(&player, &db, &Scene::default(), [16.; 2], false);
+        (effects(&mut wardrobe).0.len(), ordinary)
+    };
+    assert_eq!(shown(241, "IgnoreDefaultDamagedTileEffect"), (1, false));
+    assert_eq!(shown(43, "IgnoreDefaultDamagedTileEffect"), (0, true));
+    assert_eq!(shown(0, ""), (0, true));
+    assert_eq!(shown(0, "IgnorePunchTypeDamagedTileCheck"), (1, true));
+    assert_eq!(shown(43, "IgnorePunchTypeDamagedTileCheck"), (0, true));
 }

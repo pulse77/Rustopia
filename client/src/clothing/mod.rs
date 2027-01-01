@@ -15,6 +15,7 @@ pub mod effects;
 pub mod emitter_callbacks;
 /// Emitters that item classes start in their own code.
 pub mod emitters;
+pub mod galaxy_aura;
 pub mod hand_emitters;
 pub mod hands;
 /// What a punch leaves on the tile it hits.
@@ -23,6 +24,8 @@ pub mod item_hits;
 pub mod look_changes;
 /// Emitters that last as long as the punch.
 pub mod mask_punches;
+/// Things that circle the wearer.
+pub mod orbits;
 /// The start of a punch with an item that has a class of its own.
 pub mod own_punches;
 pub mod particles;

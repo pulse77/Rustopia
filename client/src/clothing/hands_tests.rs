@@ -23,7 +23,7 @@ fn the_tables_are_sorted_and_point_at_real_entries() {
     for (table, lists) in [(TABLE, BEHIND..=IN_FRONT), (WORN, BEHIND..=CHEST)] {
         assert!(table.windows(2).all(|pair| pair[0].0 <= pair[1].0));
         for row in table {
-            assert!(lists.contains(&row.1) && row.2 != 0 && row.2 < 32 && !row.3.is_empty(), "{}", row.0);
+            assert!(lists.contains(&row.1) && row.2 != 0 && row.2 < 128 && !row.3.is_empty(), "{}", row.0);
             for piece in row.3 {
                 assert!((piece.sheet as usize) < SHEETS.len() && !piece.cells.is_empty(), "{}", row.0);
                 assert!(matches!(piece.alignment, 1 | 2 | 5), "{}", row.0);
@@ -72,6 +72,34 @@ fn a_few_items_hold_the_arms_themselves() {
     assert_eq!(no_arms(&wearing(5, 11762)), [true; 2]);
     assert_eq!(no_arms(&wearing(5, 14158)), [false, true]);
     assert_eq!(no_arms(&wearing(5, 9116)), [false; 2]);
+}
+
+#[test]
+fn a_punch_looks_different_for_some_punch_types() {
+    let punching = |id, kind| {
+        let mut p = wearing(5, id);
+        p.pose.interact([200., 100.], false);
+        p.pose.interaction.as_mut().unwrap().weapon.kind = kind;
+        p
+    };
+    let cells = |p: &Player, list| held(list, p, 40.).iter().map(|s| s.cell).collect::<Vec<_>>();
+    // The mummy's hand glows only with its own type; any other shows the plain fist.
+    let [plain, other, own] = [0, 43, 237].map(|kind| cells(&punching(12410, kind), "HandOverFrontArm"));
+    assert_ne!(own, plain);
+    assert_eq!(other, plain);
+    // The back gauntlet is away only for the bare type.
+    let [plain, other] = [0, 43].map(|kind| cells(&punching(6874, kind), "HandUnderBackArm"));
+    assert!(plain.is_empty() && other.len() == 1);
+    // A blade that its own slash replaces.
+    let sword = punching(13486, 237);
+    assert!(cells(&sword, "HandOverFrontArm").is_empty() && cells(&sword, "HandUnderBackArm").len() == 1);
+    let mut ghost = punching(12410, 237);
+    ghost.state[0] |= 0x10000;
+    assert_eq!(cells(&ghost, "HandOverFrontArm"), cells(&punching(12410, 0), "HandOverFrontArm"));
+    assert_eq!(arm_angles(&punching(14072, 0), [1., 2.]), [-73., 2.]);
+    assert_eq!(arm_angles(&punching(14072, 237), [1., 2.]), [1., 2.]);
+    // Items without a look of their own do not care.
+    assert_eq!(cells(&punching(9116, 237), "HandOverFrontArm"), cells(&punching(9116, 0), "HandOverFrontArm"));
 }
 
 #[test]

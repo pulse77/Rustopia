@@ -291,14 +291,6 @@ pub fn set_inventory_height(hud: &mut Hud, percent: f32) {
     hud.inventory_open = hud.inventory_y <= 1082.;
 }
 
-// ---- Punch type ----
-
-/// ItemConfigRenderObject::changePunchType (5.43 `1408c40a0`): an XML item with
-/// AllowChangePunchType gives a sitting player its fist back.
-pub fn punch_type(player: &Player, kind: u8) -> u8 {
-    if player.extra.seat.sitting && player.wardrobe.any("AllowChangePunchType") { 0 } else { kind }
-}
-
 // ---- Tutorial hands ----
 
 /// What a hand points at, by eIndicatorTargetCode.

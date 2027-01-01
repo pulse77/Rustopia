@@ -217,3 +217,24 @@ fn native_numeric_helpers_follow_atoi() {
     assert_eq!(native_format("%s : %d%%", &["a".into(), "2".into()]), "a : 2%");
     assert_eq!(named_param("a:1;resultLimit:8", "resultLimit"), Some("8"));
 }
+
+/// The mannequin's wrench dialog has its paragraphs in one text box.
+#[test]
+fn text_records_break_lines_at_cr() {
+    for line in [
+        "add_textbox|One.<CR><CR>Two|left|",
+        "add_smalltext|One.<CR><CR>Two|left|",
+        "add_label|small|One.<CR><CR>Two|left|",
+        "add_custom_textbox|One.<CR><CR>Two|size:small|",
+        "add_achieve|Title|One.<CR><CR>Two|left|5|",
+    ] {
+        let dialog = modern(&format!("{line}\nend_dialog|x|Cancel|OK|"));
+        let broken = dialog.records.iter().any(|record| match record {
+            Record::Textbox { text, .. } | Record::SmallText { text, .. } | Record::Label { text, .. } => {
+                text.contains("One.\n\nTwo") && !text.contains("<CR>")
+            }
+            _ => false,
+        });
+        assert!(broken, "{line}");
+    }
+}

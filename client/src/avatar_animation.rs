@@ -518,7 +518,8 @@ mod tests {
         let mut pose = PlayerAnimation::default();
         pose.interact([55., 18.], false);
         pose.update_hand(0., 32., false, 0.1, [0.; 4]);
-        assert_eq!(pose.angles[0], 270.);
+        // 5.63 keeps a punch between -180 and 180 (docs/evidence/parity-563/others).
+        assert_eq!(pose.angles[0], -90.);
         assert_eq!(pose.interaction.as_ref().unwrap().scale, [0.75, 0.5]);
         pose.update_hand(0., 32., false, 0.1, [0.; 4]);
         assert_eq!(pose.interaction.as_ref().unwrap().scale, [1.5, 1.]);

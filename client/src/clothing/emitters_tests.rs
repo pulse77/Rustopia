@@ -3,6 +3,9 @@ use crate::{clothing::effects::Motion, particle_v2::System};
 
 const FEET: [f32; 2] = [100., 192.];
 fn wearing(slot: usize, id: u16) -> Body {
+    if slot == TENTH {
+        return Body { artifact: id, ..wearing(BACK, 0) };
+    }
     let mut worn = [0; 9];
     worn[slot] = id;
     let motion = Motion { on_ground: true, ..Motion::default() };
@@ -36,7 +39,7 @@ fn vars(ask: &Ask) -> EmitterVars {
 fn rows_are_well_formed() {
     assert!(ROWS.len() < 0xfff0, "slots must not reach the ones after the table");
     for row in ROWS {
-        assert!(row.slot < 9 && !row.items.is_empty());
+        assert!(row.slot <= TENTH && !row.items.is_empty());
         assert!((1..=0x71a).contains(&row.kind), "{:#x}", row.kind);
         let [low, high] = row.interval.unwrap_or([0.; 2]);
         assert!(low <= high && low >= 0., "{:#x}", row.kind);
@@ -59,6 +62,9 @@ fn every_row_runs_under_its_condition_and_not_for_other_items() {
             body.state[1] = row.bits[1];
             body.may = row.may[1];
             body.winged = true;
+            if row.ascended {
+                body.artifact = 5134;
+            }
             let mut state = emitters();
             // Comes back to life and rests for six seconds.
             state.respawn();
@@ -270,12 +276,38 @@ fn artifacts_and_the_charged_state_have_a_glow() {
     for (id, kind) in [(5078, 0x11), (5130, 0x1d), (5196, 0x1c), (7168, 0x76), (9212, 0x77), (5162, 0x14), (5146, 0x1e)] {
         assert_eq!(kinds(&glow(id)), [kind], "{id}");
     }
-    assert!(glow(9236).is_empty(), "the shards have none");
-    assert!(glow(11134).is_empty());
+    assert_eq!(kinds(&glow(11134)), [0x34b]);
     let mut hidden = Body { artifact: 5078, state: [1 << 29, 0], ..Body::default() };
     assert_eq!(kinds(&once(&hidden)), [0x11, 0x26]);
     hidden.wearer.motion.hidden = true;
     assert!(once(&hidden).is_empty());
+}
+
+#[test]
+fn the_ancient_shards_sparkle() {
+    let mut body = Body { artifact: 9236, ms: 20_000, ..Body::default() };
+    body.wearer.feet = FEET;
+    let mut state = emitters();
+    let all: Vec<_> = (0..6000).flat_map(|_| state.ask(&body, FRAME)).collect();
+    // 1 in 16 frames for the big one and 1 in 6 for each small one, both behind at this time.
+    let (big, small): (Vec<_>, Vec<_>) = all.iter().partition(|a| a.emit.angle == 0.);
+    assert!((300..=450).contains(&big.len()) && (1800..=2200).contains(&small.len()), "{} {}", big.len(), small.len());
+    assert!(all.iter().all(|a| a.emit.kind == 0x135 && a.slot.is_none()));
+    assert!(big.iter().all(|a| (a.emit.at[1] - FEET[1] + 46.).abs() <= 4.));
+    assert!(small.iter().all(|a| a.emit.angle == 180. && (a.emit.at[1] - FEET[1] + 16.33).abs() <= 1.01));
+    body.in_bed = true;
+    assert!((0..600).all(|_| state.ask(&body, FRAME).is_empty()));
+}
+
+#[test]
+fn dandys_hair_leaves_a_trail_next_to_a_level_6_artifact() {
+    let trail = |artifact, vx| {
+        let body = Body { artifact, ..walking(wearing(HAIR, 9334), vx) };
+        once(&body).iter().filter(|a| a.emit.kind == 0x140).map(|a| a.emit.offset).collect::<Vec<_>>()
+    };
+    assert_eq!(trail(5134, 100.), [[-6., 0.]]);
+    assert_eq!(trail(9212, -100.), [[6., 0.]]);
+    assert!(trail(5134, 0.).is_empty() && trail(5132, 100.).is_empty());
 }
 
 #[test]
@@ -494,4 +526,27 @@ fn emitters_with_a_life_repeat_and_endless_ones_do_not_end() {
     let ghosts = vars(&once(&walking(wearing(HAT, 13964), -1.))[0]);
     assert_eq!((ghosts.inf_particles, ghosts.inf_life_time, ghosts.particles_per_emission), (true, true, 4));
     assert_eq!((ghosts.speed_up_particles, ghosts.speed_up_particles_value), (true, -4.));
+}
+
+#[test]
+fn the_owl_trails_sparkles_and_glows_when_its_wearer_punches() {
+    let mut body = wearing(FACE, LEGENDARY_OWL);
+    assert!(once(&body).is_empty(), "no pet yet");
+    body.wearer.pet = Some([50., 60.]);
+    let still = once(&body);
+    assert_eq!((kinds(&still), still[0].emit.at), (vec![0x367], [50., 60.]));
+    assert_eq!(vars(&still[0]).emission_interval, 0.3);
+    body.wearer.motion.punching = true;
+    let asks = once(&walking(body, 90.));
+    assert_eq!(kinds(&asks), [0x367, 0x368, 0x369, 0x36a]);
+    assert_eq!((vars(&asks[0]).emission_interval, vars(&asks[0]).particles_frames), (0.12, [1, 0]));
+    assert_eq!(asks.iter().map(|a| a.emit.behind).collect::<Vec<_>>(), [false, true, false, false]);
+}
+
+#[test]
+fn ordered_particles_lie_behind_the_wearer() {
+    for (slot, id) in [(SHOES, 12344), (HAND, 13936), (TENTH, 13680)] {
+        let asks = once(&walking(wearing(slot, id), 90.));
+        assert!(!asks.is_empty() && asks.iter().all(|a| a.emit.behind), "{id}");
+    }
 }

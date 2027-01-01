@@ -372,4 +372,44 @@ mod tests {
         assert_eq!(mask.iter().map(|l| l.asset).collect::<Vec<_>>(), ["item4260.rttex"]);
         assert!((mask[0].anchor[1] - 23.).abs() < 0.001);
     }
+
+    /// Dressed mannequins drawn with the installed game's art (read only) for looking at:
+    /// `target/mannequins.png`, 20 a row, three tiles apart. `MANNEQUINS` lists them as
+    /// `id:hat,shirt,pants,shoes,face,hand,back,hair,neck` separated by `;`.
+    #[test]
+    #[ignore = "writes a picture from the installed game's art"]
+    fn picture_of_dressed_mannequins() {
+        let root = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("Growtopia");
+        let db = ItemDatabase::parse_offline(&std::fs::read(root.join("cache/items.dat")).unwrap()).unwrap();
+        let list = std::env::var("MANNEQUINS").unwrap_or("6214:6782,6778,0,0,288,8942,9408,270,0".into());
+        let list: Vec<(u16, [u16; 9])> = list
+            .split(';')
+            .map(|one| {
+                let (id, clothes) = one.split_once(':').unwrap();
+                let clothes: Vec<u16> = clothes.split(',').map(|v| v.trim().parse().unwrap()).collect();
+                (id.trim().parse().unwrap(), clothes.try_into().unwrap())
+            })
+            .collect();
+        let rows = list.len().div_ceil(20);
+        let (mut w, _, _) = crate::avatar::tests::scene();
+        (w.width, w.height) = (60, (rows * 3) as u32);
+        let mut empty = w.tiles[0].clone();
+        (empty.foreground, empty.background) = (0, 0);
+        w.tiles = vec![empty; 60 * rows * 3];
+        for (n, (id, clothes)) in list.into_iter().enumerate() {
+            let tile = &mut w.tiles[(n / 20 * 3 + 1) * 60 + n % 20 * 3 + 1];
+            tile.foreground = id;
+            tile.extra = Some(mannequin_extra(clothes, WHITE));
+        }
+        let mut renderer = crate::world_view::WorldRenderer::default();
+        renderer.load(&w, &db, &root, &root.join("cache")).unwrap();
+        let camera = Camera { origin: [0.; 2], zoom: 2. };
+        let mut c = Canvas::new(60 * 64, rows as u32 * 3 * 64);
+        c.fill([96, 214, 241, 255]);
+        for (n, tile) in w.tiles.iter().enumerate().filter(|(_, tile)| tile.extra.is_some()) {
+            let item = &db.records[tile.foreground as usize];
+            draw(&mut c, &renderer.textures, &camera, &db, item, tile, n % 60, n / 60, false, Duration::from_millis(400));
+        }
+        c.write_png(std::path::Path::new("target/mannequins.png")).unwrap();
+    }
 }

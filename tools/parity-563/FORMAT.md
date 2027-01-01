@@ -96,14 +96,14 @@ reply is `{"ok":true}` or `{"ok":false,"line":N,"error":"..."}`; nothing after a
 | `world NAME` | World for the following lines. Created from the blank scene if missing. |
 | `clear` | Reset to the blank scene: 100x60, ground (item 2) from row 25 down, main door at tile 50,24, no other tiles, drops, locks or weather, no clothing |
 | `tile X Y FG BG FLAGS [EXTRAHEX]` | Set one tile |
-| `wear [ITEM ...]` | Dress every player in exactly these items, with the powers they give. Ends jump powers |
+| `wear [ITEM ...]` | Dress every player in exactly these items, at most one of them an ancestral item or other artifact, with the powers they give. Ends jump powers |
 | `jumps FLAGS` | Jump powers: 1 charged jump, 2 double-tap dash, 4 drop jump. Add them up |
 | `puppet X Y` | Show a second player, net ID 900000, that `raw` movement packets can move. `clear` removes it |
 | `lock X Y ITEM OWNER` | Place a lock that belongs to user ID OWNER. A World Lock (242) closes the whole world to everyone else |
 | `door X Y ID [TARGET]` | Name the door or portal on this tile, and let it lead to the door named TARGET |
 | `weather ID` | Current weather |
 | `pos X Y` | Move every player in the world to a pixel position and end any freeze |
-| `give ITEM AMOUNT` | Give an item to every player in the world |
+| `give ITEM AMOUNT` | Give an item to every player in the world. A full backpack gets ten more slots |
 | `raw HEX` | Send one packet to every player in the world; net ID `ffffffff` becomes theirs |
 
 Clients already in the world must see every change without rejoining. Parity worlds are never saved.

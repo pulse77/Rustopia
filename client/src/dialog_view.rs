@@ -25,6 +25,15 @@ mod tests {
     }
 
     #[test]
+    fn wrapping_keeps_the_line_breaks_of_the_text() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
+        let res = Resources::load(&root).unwrap();
+        assert_eq!(wrap(&res, "One.\n\nTwo", 0.48, 500.), "One.\n\nTwo");
+        let long = wrap(&res, "One.\nTwo three four five six seven", 0.48, 120.);
+        assert!(long.starts_with("One.\nTwo") && long.lines().count() > 2, "{long}");
+    }
+
+    #[test]
     fn smalltext_uses_27_lines_per_screen_and_forced_variants_keep_20() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.is_dir() {
@@ -428,7 +437,11 @@ struct Row {
 fn width(res: &Resources, text: &str, scale: f32) -> f32 {
     res.big.text_width(text, scale)
 }
+/// Breaks lines wider than `max`; the line breaks of the text stay.
 pub(crate) fn wrap(res: &Resources, text: &str, scale: f32, max: f32) -> String {
+    text.split('\n').map(|line| wrap_line(res, line, scale, max)).collect::<Vec<_>>().join("\n")
+}
+fn wrap_line(res: &Resources, text: &str, scale: f32, max: f32) -> String {
     let mut output = String::new();
     let mut line = String::new();
     for word in text.split_whitespace() {

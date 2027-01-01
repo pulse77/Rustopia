@@ -98,3 +98,15 @@ fn clocks_drive_the_drum_and_the_hood() {
     let angles: Vec<_> = (0..60).map(|_| after(&mut p, 1)[0]).collect();
     assert!(angles.contains(&315.) && angles.contains(&225.), "{angles:?}");
 }
+
+#[test]
+fn an_artifact_punches_with_the_type_of_the_back() {
+    let mut p = punching(6, 11594, 246);
+    assert_eq!(item(&p, 246), 11594);
+    p.custom.other = 5134;
+    assert_eq!(item(&p, 246), 11594);
+    for id in [12432, 12434, 13268, 14028] {
+        p.custom.other = id;
+        assert_eq!((item(&p, 246), item(&p, 245)), (id, 0));
+    }
+}
