@@ -1502,7 +1502,7 @@ impl Emitters {
     /// and the other, in four colours.
     fn sparks(&mut self, body: &Body, events: &Events, all: &mut Vec<Ask>) {
         let (w, m) = (&body.wearer, &body.wearer.motion);
-        if w.worn[BACK] != DYNAMITE_SPARKS || m.ghost || m.velocity == [0.; 2] && !m.dancing {
+        if body.artifact != DYNAMITE_SPARKS || m.ghost || m.velocity == [0.; 2] && !m.dancing {
             return;
         }
         for _ in 0..events.ticks(0.25) {

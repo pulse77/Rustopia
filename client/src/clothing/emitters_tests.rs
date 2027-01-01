@@ -554,13 +554,13 @@ fn ordered_particles_lie_behind_the_wearer() {
 #[test]
 fn dynamite_sparks_take_turns_in_side_and_colour() {
     let mut state = emitters();
-    let body = walking(wearing(BACK, DYNAMITE_SPARKS), 100.);
+    let body = walking(wearing(TENTH, DYNAMITE_SPARKS), 100.);
     let sent: Vec<_> = (0..90).flat_map(|_| state.ask(&body, FRAME)).collect();
     assert!((5..=6).contains(&sent.len()), "{}", sent.len());
     let what: Vec<_> = sent.iter().take(5).map(|a| (a.emit.angle, a.emit.variant)).collect();
     assert_eq!(what, [(-1., 12), (1., 13), (-1., 14), (1., 15), (-1., 12)]);
     assert_eq!((kinds(&sent)[0], sent[0].emit.offset, sent[0].emit.target), (0x604, [0., -24.], FEET));
-    assert!((0..60).all(|_| state.ask(&wearing(BACK, DYNAMITE_SPARKS), FRAME).is_empty()), "standing still");
+    assert!((0..60).all(|_| state.ask(&wearing(TENTH, DYNAMITE_SPARKS), FRAME).is_empty()), "standing still");
 }
 
 #[test]
