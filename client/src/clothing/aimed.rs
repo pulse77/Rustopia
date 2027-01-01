@@ -265,6 +265,20 @@ fn relative(player: &Player, [x, y]: [f32; 2]) -> [f32; 2] {
     [(x - body.middle) * body.dir, y - body.bottom]
 }
 
+/// Where the scythe flies.
+fn flying(player: &Player, state: &State) -> [f32; 2] {
+    let hand = [-4., -24.];
+    let to = relative(player, state.aim);
+    let angle = bearing(hand, to);
+    between(step(hand, angle, 8.), step(to, angle, -16.), state.way)
+}
+/// The same in the world, while it is away.
+pub(super) fn scythe(player: &Player) -> Option<[f32; 2]> {
+    let state = &player.clothing_punches.aimed;
+    let away = player.looks()[5] == SCYTHE && state.flight != Flight::Home;
+    away.then(|| flying(player, state)).map(|[x, y]| Body::of(player).at(x, y))
+}
+
 /// Whether the hand does not hold its item because that is somewhere else.
 pub fn away(player: &Player) -> bool {
     let state = &player.clothing_punches.aimed;
@@ -452,10 +466,7 @@ pub fn layers(list: &str, player: &Player, fig: Figure, arms: [f32; 2]) -> Vec<S
         }
         (SCYTHE, _) => {
             if list == "RenderBehind" && state.flight != Flight::Home {
-                let hand = [-4., -24.];
-                let to = relative(player, state.aim);
-                let angle = bearing(hand, to);
-                let at = between(step(hand, angle, 8.), step(to, angle, -16.), state.way);
+                let at = flying(player, state);
                 c.put(LARGE10, [64; 2], [15, 3], at, 0., [1.; 2]);
                 let last = c.out.last_mut().unwrap();
                 (last.flipped, last.angle) = (true, state.angle + 180.);

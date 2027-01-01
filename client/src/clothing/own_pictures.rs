@@ -48,6 +48,8 @@ const FEDORA: u16 = 13682;
 const MANTLE: u16 = 13830;
 const SMORES: u16 = 14078;
 /// Who wears it is not seen wearing anything else.
+const ASTRAL: u16 = 14146;
+const ROYAL_ASTRAL: u16 = 14148;
 const STEALTH_DEVICE: u16 = 10048;
 const DOOM_STAFF: u16 = 9410;
 
@@ -61,6 +63,7 @@ const PARTICLES6: &str = "game/particles6.rttex";
 const PARTICLES9: &str = "game/particles9.rttex";
 const PARTICLES8: &str = "game/particles8.rttex";
 const PARTICLES11: &str = "game/particles11.rttex";
+const LARGE12: &str = "game/particles_large12.rttex";
 const LARGE9: &str = "game/particles_large9.rttex";
 const AURORA: &str = "game/gd_wn.rttex";
 const DARK_AURORA: &str = "game/ev_aw.rttex";
@@ -88,6 +91,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         BLACK_ROLLERS => &[PARTICLES9],
         VOLCANIC | VOLCANIC_BLUE | MANTLE | SMORES => &[COSMETICS3],
         FEDORA => &[COSMETICS3, PARTICLES11],
+        ASTRAL | ROYAL_ASTRAL => &[COSMETICS3, PARTICLES11, LARGE12],
         _ => &[],
     }
 }
@@ -193,6 +197,8 @@ pub struct State {
     /// Milliseconds the punching hair has been left alone, and which of its three games it plays.
     bored: Option<(f32, usize)>,
     shaking: bool,
+    /// Milliseconds the Astral Crest has glowed, and which picture of its sun or moon shows.
+    crest: (f32, f32),
     rand: Rand,
 }
 
@@ -255,6 +261,11 @@ pub fn update(player: &mut Player, world: &World, dt: f32, now_ms: u64) {
     if state.colour.1 >= 1. {
         state.colour = ((state.colour.0 + 1) % AURORA_COLOURS.len(), 0.);
     }
+    // It glows steadily in the air, and its sun turns twice as fast in a punch.
+    if m.velocity[1] == 0. {
+        state.crest.0 = (state.crest.0 + ms) % 5000.;
+    }
+    state.crest.1 = (state.crest.1 + ms / if m.punching { 50. } else { 100. }) % 8.;
     if m.punching {
         state.flash.0 += dt;
         if state.flash.0 > 0.2 {
@@ -485,6 +496,33 @@ pub(super) fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure,
         }
         (SHOWMAN, "RenderChestItem") => {
             pen.put(COSMETICS2, 32, [8, 31], zero, 1.);
+        }
+        // 5.43 `AstralCrest::RenderBehind` 1409d0df0 and `RenderCharm` 1409d3710. A seat of its own
+        // place is not done.
+        (ASTRAL | ROYAL_ASTRAL, "RenderBehind" | "RenderChestItem") => {
+            let royal = id == ROYAL_ASTRAL;
+            let glow = if m.velocity[1] == 0. { curve(EMBERS, state.crest.0 / 5000.) } else { 1. };
+            if list == "RenderChestItem" {
+                let x = if royal { 19 } else { 21 };
+                pen.put(COSMETICS3, 32, [x, 9], [1., 0.], 1.);
+                if !fig.shadow {
+                    pen.put(COSMETICS3, 32, [x + 1, 9], [1., 0.], glow);
+                }
+                return;
+            }
+            let x = if royal { 2 } else { 0 };
+            for (cell, alpha) in [(x, 1.), (x + 1, glow)] {
+                if cell != x && fig.shadow {
+                    continue;
+                }
+                if let Some(ring) = pen.put(LARGE12, 64, [cell, 7], [0., -32. - 2. * pulse(ms, 2000)], alpha) {
+                    ring.alignment = 1;
+                }
+            }
+            if !fig.shadow {
+                let cell = [8 + state.crest.1 as u32, 12 + u32::from(royal)];
+                pen.put(PARTICLES11, 32, cell, [0., -32. - 2. * pulse(ms + 10, 2000)], 1.);
+            }
         }
         (FEDORA, "RenderHat") => {
             pen.put(COSMETICS3, 32, [22, 4], [0., -16.], 1.);

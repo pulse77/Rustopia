@@ -17,6 +17,7 @@ use crate::{
     avatar::Player,
     avatar_animation::{AnimationState, approach_angle},
     clothing::effects::{Figure, Sprite},
+    particle_v2::Emit,
 };
 use std::f32::consts::TAU;
 
@@ -60,7 +61,7 @@ const DIAMOND_FORM: u32 = 1 << 10;
 const FOX_FORM: u32 = 1 << 11;
 const SHIP_FORM: u32 = 1 << 12;
 const TONFA_FORM: u32 = 1 << 18;
-const DRAGON_FORM: u32 = 1 << 19;
+pub(super) const DRAGON_FORM: u32 = 1 << 19;
 
 const ROBOT_CHANGE_MS: f32 = 900.;
 /// How long the tonfas and the masks show nothing after the change.
@@ -516,6 +517,8 @@ pub struct State {
     /// The tonfa or mask form of the last update, and how long its change still hides it.
     masked: Option<Form>,
     hidden: f32,
+    /// The one that has just changed, there or back.
+    changed: Option<Form>,
     glow: f32,
     /// Milliseconds a Nightking's Cape has been standing still.
     still: f32,
@@ -537,6 +540,9 @@ pub fn update(player: &mut Player, before: [f32; 2], dt: f32) {
     if let Some(sound) = state.update(player, dt * 1000.) {
         player.sound(sound);
     }
+    if let Some(form) = state.changed.take() {
+        burst(player, form);
+    }
     if state.still >= FOLD_MS && state.still - dt * 1000. < FOLD_MS {
         // 5.43.
         player.sound("audio/wing_flap.wav");
@@ -555,6 +561,42 @@ fn guests(player: &mut Player) {
         if let Some(changed) = now.or(before).filter(|_| now != before) {
             super::guests::burst(player, changed);
         }
+    }
+}
+
+/// What a change of a tonfa or a mask gives off, unless the change is that it was taken off.
+fn burst(player: &mut Player, form: Form) {
+    let follow = |player: &Player, kind, at| Emit {
+        angle: if player.facing_left { -1. } else { 1. },
+        facing_left: player.facing_left,
+        net_id: player.net_id,
+        single: true,
+        ..Emit::new(kind, at)
+    };
+    match form {
+        // `GetRespawnParticles` 1401707b0, 1401706b0, 1401705b0, 1401704b0 and 1401708b0.
+        Form::Tonfa(kind) if player.looks()[HAND] == 10952 + 2 * kind as u16 => {
+            let kinds = [
+                [0x306, 0x307, 0x3ea],
+                [0x330, 0x331, 0x3f0],
+                [0x323, 0x324, 0x320],
+                [0x32a, 0x32b, 0x3f2],
+                [0x336, 0x3eb, 0x3f1],
+            ][kind as usize];
+            for (kind, delay) in kinds.into_iter().zip([0., 0.66, 0.66]) {
+                let emit = Emit { delay, ..follow(player, kind, player.center_point()) };
+                player.v2.emit(emit);
+            }
+        }
+        // `MaskOfDragonRenderObject::OnAvatarRenderDataUpdate` 1401799f0.
+        Form::Dragon(kind) if player.looks()[FACE] == 11506 + 2 * kind as u16 => {
+            let feet = crate::punch_effects::Body::of(player).at(0., 0.);
+            let offset = [0., -48. * crate::clothing::area_items::scale(player)[1]];
+            let variant = 11506 + 2 * kind as i32;
+            let emit = Emit { offset, variant, ..follow(player, 0x421, feet) };
+            player.v2.emit(emit);
+        }
+        _ => {}
     }
 }
 
@@ -628,6 +670,7 @@ impl State {
         if player.dead {
             self.masked = None;
         } else if masked != self.masked && !ghost(player) {
+            self.changed = masked.or(self.masked);
             self.masked = masked;
             self.glow = 0.;
             self.hidden = if masked.is_some() { HIDDEN_MS } else { 0. };

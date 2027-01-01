@@ -28,6 +28,7 @@ pub mod item_hits;
 pub mod item_emitters;
 /// Emitters at the hand, at the pet or after a wait.
 pub mod late_emitters;
+pub mod launchers;
 /// Looks that change by themselves.
 pub mod look_changes;
 /// Emitters that last as long as the punch.

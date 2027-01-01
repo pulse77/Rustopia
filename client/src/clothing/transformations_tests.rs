@@ -307,3 +307,22 @@ fn gliding_shoes_hold_the_feet_still() {
     arms(&mut p, [0.; 2], 0.01);
     assert_eq!(p.pose.bob, [-1., 0.5]);
 }
+
+#[test]
+fn a_hero_and_a_dragon_change_in_a_burst() {
+    for (slot, item, bit, kinds) in
+        [(HAND, 10960, TONFA_FORM, &[0x336, 0x3eb, 0x3f1][..]), (FACE, 11506, DRAGON_FORM, &[0x421][..])]
+    {
+        let mut p = wearing(&[(slot, item)]);
+        let sent = |p: &mut Player| {
+            update(p, [0.; 2], 0.02);
+            std::mem::take(&mut p.v2).once.iter().map(|e| e.kind).collect::<Vec<_>>()
+        };
+        assert!(sent(&mut p).is_empty());
+        p.body.may_2019 = bit;
+        assert_eq!(sent(&mut p), kinds);
+        assert!(sent(&mut p).is_empty());
+        p.body.may_2019 = 0;
+        assert_eq!(sent(&mut p), kinds, "and back");
+    }
+}

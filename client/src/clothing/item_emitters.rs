@@ -27,6 +27,7 @@ const SHIRT: usize = 1;
 const PANTS: usize = 2;
 const SHOES: usize = 3;
 const HAND: usize = 5;
+const FACE: usize = 4;
 const BACK: usize = 6;
 const HAIR: usize = 7;
 const CHEST: usize = 8;
@@ -139,6 +140,23 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
         let emit = Emit { angle, offset, ..Emit::new(0x150, body.at(24., 0.)) };
         held.push((slot(9420, player.facing_left.into()), emit, None));
     }
+    // The dragon masks smoulder between punches, the dragon only at rest, 1401a7480.
+    let mask = looks[FACE];
+    let dragon = player.body.may_2019 & crate::clothing::transformations::DRAGON_FORM != 0;
+    if matches!(mask, 11506 | 11508)
+        && !player.dead
+        && !seen.punching
+        && looks[SHIRT] != STEALTH_DEVICE
+        && player.state[1] & 1 << 10 == 0
+        && (if dragon { player.grounded && vx.abs() <= 0.1 } else { !crate::clothing::effects::Motion::of(player).hidden })
+    {
+        let recipe = dragon.then(|| Recipe {
+            emitter: Box::new(|vars, _| vars.particles_per_emission = 1),
+            ..Recipe::new(0x41e)
+        });
+        let offset = crate::clothing::shots::jaws(player);
+        held.push((slot(mask, 0), Emit { offset, angle: dir, variant: mask.into(), ..Emit::new(0x41e, feet) }, recipe));
+    }
     match looks[BACK] {
         // Cloak of Falling Waters, 5.43 `WaterfallCapeRenderObject`.
         5206 => {
@@ -174,6 +192,16 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
                 let angle = if player.facing_left { 180. } else { 0. };
                 held.push((slot(5712, n), Emit { angle, scale: sx, ..Emit::new(0x3b + n, feet) }, None));
             }
+        }
+    }
+    // Master Magic is worn in the tenth slot: a circle and sparkles at the feet, 5.43
+    // `MasterMagicRenderObject::AddClothingParticles`.
+    let magic = player.custom.other;
+    if matches!(magic, 12432 | 12434) && !seen.away && !fighter && full_type(player) != 167 {
+        let [x, y] = seen.base;
+        for (n, kind, low) in [(0, 0x544, 4.), (1, 0x545, 0.)] {
+            let emit = Emit { angle: dir, scale: sx, variant: magic.into(), ..Emit::new(kind, [x, y + low]) };
+            held.push((slot(magic, n), emit, None));
         }
     }
     let unseen = looks[SHIRT] == STEALTH_DEVICE;
@@ -425,6 +453,33 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
             if !swings && state.ended.is_some() && !seen.away && (!unseen || sits) {
                 put(0, follow(0x678, base, 0., 0.), None);
                 put(1, follow(0x677, base, 0., -16.), None);
+            }
+        }
+        // Microphone Madness: notes from the mouth, 5.43 `MicrophoneStaffMadnessRenderObject`.
+        13188 => {
+            if let Some(target) = seen.target.filter(|_| item_punch(player, OWN)) {
+                let low = if looks[SHOES] == 7384 && looks[PANTS] != 0xd88 { 6. } else { 0. };
+                let [x, y] = if sits { base } else { body.at(0., body.lift) };
+                let face = if sits { [0.; 2] } else { player.pose.head.map(|v| v * 0.5) };
+                let at = [x + face[0] + 6. * dir * sx, y + face[1] - low - 18. * sy];
+                put(0, Emit { target, ..Emit::new(0x62e, at) }, None);
+            }
+        }
+        // Soul Harvester's Scythe: shreds where it flies, 5.43 `EmitProjectileTrailParticle`.
+        13828 => {
+            if let Some(at) = crate::clothing::aimed::scythe(player) {
+                let mut recipe = steady(0x6a0, 3, 0.1);
+                recipe.particle = Box::new(move |p, _, rand| {
+                    p.life_time = 0.75;
+                    p.initial_velocity = [0., rand.float(-2., 2.) * -rand.float(20., 30.)];
+                    alpha(p, &[(0., 1.), (1., 0.)]);
+                    crate::clothing::emitter_callbacks::scale(p, &[(0., 0.5), (1., 1.)]);
+                    let turn = [(0., rand.float(-90., 90.)), (1., rand.float(-90., 90.))];
+                    p.curves.push(Curve { field: Field::Angle, keys: turn.map(|(t, v)| (t, [v, 0., 0., 0.])).to_vec() });
+                    p.world_pos[1] += rand.int(-16, 16) as f32 * sy;
+                    one(p, "game/particles9.rttex", 32., [rand.int(11, 13), 20]);
+                });
+                put(0, Emit { scale: sx, ..Emit::new(0x6a0, at) }, Some(recipe));
             }
         }
         // Sparkling Sticks, 140085ba0 and 14007cd80.

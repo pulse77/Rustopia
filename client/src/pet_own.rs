@@ -334,6 +334,10 @@ impl Pet {
     pub(crate) fn follower_left(&self) -> bool {
         self.own.steps.first().is_some_and(|step| step.left)
     }
+    /// Where the mech fires from.
+    pub(crate) fn muzzle(&self, dir: f32) -> [f32; 2] {
+        [self.pos[0] - 2. * dir, self.pos[1] - if self.own.flight > 0. { 12. } else { 19.5 }]
+    }
     /// The Enfield is off the ground.
     pub(crate) fn soars(&self) -> bool {
         self.item == ENFIELD && (self.own.flight > 0. || (self.pos[1] - self.steps[0].pos[1]).abs() > 1.)

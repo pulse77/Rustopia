@@ -193,3 +193,37 @@ fn a_shadow_soul_shoots_from_beyond_the_hand() {
     let out = begin(&mut p, 246, target, 1, &mut Rand::default()).0;
     assert!((out[0].1.at[0] - plain - 16.).abs() < 1.5, "{plain} {:?}", out[0].1.at);
 }
+
+#[test]
+fn the_astral_crest_sends_three_trails_in_turn() {
+    let mut p = wearing(8, 14148);
+    let all: Vec<_> = (1..4).map(|n| sent(&mut p, 248, n)).collect();
+    for one in &all {
+        let (recipe, emit) = (one[0].0.as_ref().unwrap(), &one[0].1);
+        assert_eq!((emit.kind, emit.at, recipe.secondary.is_some()), (0x6fd, [1000., 453.], true));
+        // Half the way in the first half of its life, and past the target at the end.
+        let shot = particle(recipe, emit);
+        let keys = &shot.curves[0].keys;
+        let end: Vec<f32> = [0, 1].iter().map(|&i| emit.at[i] + keys[0].1[i] * 0.175 + keys[1].1[i] * 0.2625).collect();
+        assert!((end[0] - 1078.3).abs() < 0.1 && (end[1] - 492.2).abs() < 0.1, "{end:?}");
+    }
+    let up = all.iter().map(|one| particle(one[0].0.as_ref().unwrap(), &one[0].1).initial_velocity[1]);
+    let up: Vec<_> = up.map(|v| v.signum()).collect();
+    assert_eq!(up, [-1., 1., 1.]);
+    p.state[0] |= 1 << 16;
+    assert!(sent(&mut p, 248, 1).is_empty());
+}
+
+#[test]
+fn a_cannon_a_staff_and_a_dinosaur_fire() {
+    let kinds = |p: &mut Player, kind| sent(p, kind, 1).iter().map(|s| s.1.kind).collect::<Vec<_>>();
+    assert_eq!(kinds(&mut wearing(5, 11622), 237), [0x460, 0x45f, 0x45e]);
+    assert_eq!(voice(237, &wearing(5, 11622).clothing), Some(Voice::File("audio/fireball.wav")));
+    let mut staff = wearing(5, 14092);
+    assert_eq!(kinds(&mut staff, 237), [0x6f9]);
+    assert_eq!(sent(&mut staff, 237, 1)[0].1.at, [1024., 466.]);
+    let mut dinosaur = wearing(3, 13826);
+    assert_eq!(kinds(&mut dinosaur, 244), [0x6a5]);
+    dinosaur.extra.seat.sitting = true;
+    assert!(kinds(&mut dinosaur, 244).is_empty());
+}

@@ -108,6 +108,43 @@ fn soul_shot(kind: u32) -> Arc<Recipe> {
     Arc::new(recipe)
 }
 
+/// Astral Crest 140353a40 and 14033f980: nothing but a trail, which swings out to one side, goes
+/// straight and swings out to the other in turn, and ends half a block past the target.
+fn star(from: [f32; 2], target: [f32; 2], turn: i32, royal: bool) -> Arc<Recipe> {
+    let way = [target[0] - from[0], target[1] - from[1]];
+    let length = way[0].hypot(way[1]);
+    let side = if way[0] < 0. { -1. } else { 1. };
+    let aim = way[1].atan2(way[0]) + (turn as f32 - 1.) * std::f32::consts::FRAC_PI_3 * side;
+    let half = [aim.cos(), aim.sin()].map(|v| v * length * 0.5);
+    let first = half.map(|v| v / 0.175);
+    let last: [f32; 2] = [0, 1].map(|i| (way[i] + way[i] / length.max(0.001) * 16. - half[i]) / 0.2625);
+    let angle = last[1].abs().atan2(last[0]).to_degrees();
+    let angle = if last[1] <= 0. { 180. - angle } else { angle };
+    let cell = [if royal { 7 } else { 6 }, 13];
+    let trail = Recipe {
+        emitter: Box::new(|vars, _| {
+            (vars.particles_per_emission, vars.life_time, vars.inf_particles) = (2, 0.35, true);
+        }),
+        particle: Box::new(move |p, _, _| {
+            (p.life_time, p.initial_scale, p.initial_alpha) = (0.35, [0.5, 1.5], 0.6);
+            (p.initial_angle, p.blending_mode) = (angle, 1);
+            picture(p, P11, &[cell]);
+        }),
+        ..Recipe::new(0x6fe)
+    };
+    Arc::new(Recipe {
+        particle: Box::new(move |p, _, _| {
+            (p.life_time, p.initial_scale, p.initial_velocity) = (0.35, [0.; 2], first);
+            (p.rotate_with_velocity, p.blending_mode) = (true, 1);
+            let keys = [(0., first), (1., last)].map(|(at, [x, y])| (at, [x, y, 0., 0.]));
+            p.curves.push(Curve { field: Field::Velocity, keys: keys.to_vec() });
+            picture(p, P11, &[cell]);
+        }),
+        secondary: Some(Arc::new(trail)),
+        ..Recipe::new(0x6fd)
+    })
+}
+
 /// What a punch sends out, in order. A recipe is there when the class shapes the particles.
 #[derive(Debug, Default)]
 pub struct Sent(pub Vec<(Option<Arc<Recipe>>, Emit)>);
@@ -165,6 +202,75 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
             let from = [centre[0] + x * cos - y * sin, centre[1] + x * sin + y * cos];
             for (kind, angle) in [(0x6ea, line), (0x6eb, 0.)] {
                 out.0.push((Some(soul_shot(kind)), Emit { target, angle, scale: sx, ..Emit::new(kind, from) }));
+            }
+        }
+        14146 | 14148 => {
+            let m = crate::clothing::effects::Motion::of(player);
+            if !m.hidden && !m.ghost {
+                let at = body.at(0., (body.lift - 15.) * sy - 32.);
+                out.0.push((Some(star(at, target, (count - 1).rem_euclid(3), item == 14148)), Emit { target, ..Emit::new(0x6fd, at) }));
+            }
+        }
+        // Snowglobe Staff, 5.43 `SnowglobeStaffRenderObject`: four shells of snow.
+        14092 => {
+            let at = body.at(24. * sx, body.lift - 34. * sx);
+            let snow = Recipe {
+                emitter: Box::new(|vars, _| (vars.particles_to_emit, vars.life_time) = (4, 0.3)),
+                particle: Box::new(move |p, _, rand| {
+                    let to = [target[0], target[1] + rand.float(-20., 20.)];
+                    fly(p, to, 0.3);
+                    p.rotate_with_velocity = true;
+                    (p.initial_scale, p.final_scale, p.interpolate_scale) = ([0.5; 2], [1.2; 2], true);
+                    crate::clothing::emitter_callbacks::alpha(p, &[(0., 1.), (0.75, 1.), (1., 0.)]);
+                    p.flip_x = target[0] < at[0];
+                    picture(p, P11, &[[rand.int(4, 6), 13]]);
+                }),
+                ..Recipe::new(0x6f9)
+            };
+            let angle = bearing(at, target);
+            out.0.push((Some(Arc::new(snow)), Emit { target, angle, ..Emit::new(0x6f9, at) }));
+        }
+        // Pet Mech Robot and its stealthy brother, 5.43 `SpawnMissile`.
+        14240 | 14960 => {
+            let cell = if item == 14240 { [27, 14] } else { [16, 26] };
+            let missile = Recipe {
+                particle: Box::new(move |p, _, _| {
+                    fly(p, target, 0.35);
+                    p.rotate_with_velocity = true;
+                    crate::clothing::emitter_callbacks::alpha(p, &[(0., 0.), (0.2, 1.), (0.8, 1.), (1., 0.)]);
+                    picture(p, P11, &[cell]);
+                }),
+                ..Recipe::new(0x70e)
+            };
+            let at = player.pet.muzzle(body.dir);
+            out.0.push((Some(Arc::new(missile)), Emit { target, variant: item.into(), ..Emit::new(0x70e, at) }));
+        }
+        // Aurorasaurus, 5.43 `UpdateHitFXParticle`: a flash where it bites.
+        13824 | 13826 => {
+            let m = crate::clothing::effects::Motion::of(player);
+            if !m.hidden && !m.ghost && !player.extra.seat.sitting && !crate::body_effects::fighter(player) {
+                let row = if item == 13826 { 2 } else { 1 };
+                let flash = Recipe {
+                    emitter: Box::new(|vars, _| {
+                        (vars.life_time, vars.emission_interval) = (0.2, 0.2);
+                        (vars.particles_per_emission, vars.particles_to_emit) = (1, 1);
+                    }),
+                    particle: Box::new(move |p, _, rand| {
+                        (p.life_time, p.anim_frame_interval, p.blending_mode) = (0.2, 0.05, PREMULTIPLIED);
+                        p.initial_angle = rand.float(0., 360.);
+                        picture(p, P11, &[8, 9, 10, 11].map(|x| [x, row]));
+                    }),
+                    ..Recipe::new(0x6a5)
+                };
+                let offset = [rand.float(-6., 6.), rand.float(-8., 8.)];
+                out.0.push((Some(Arc::new(flash)), Emit { offset, delay: 0.2, ..Emit::new(0x6a5, target) }));
+            }
+        }
+        // Draconic Soul Cannon 140055410: a fireball and sparks ahead, smoke behind.
+        11622 => {
+            let angle = f32::from(u8::from(player.facing_left));
+            for (kind, x) in [(0x460, 24.), (0x45f, 24.), (0x45e, -12.)] {
+                out.plain(Emit { target, angle, ..Emit::new(kind, body.at(x * sx, (body.lift - 20.) * sy)) });
             }
         }
         // Bayek 1409ca520: only the transformed avatar.
@@ -488,16 +594,19 @@ pub enum Voice {
 pub fn voice(kind: u8, worn: &[u16; 9]) -> Option<Voice> {
     let item = worn[slot(kind)?];
     match item {
-        LOCKSLEY | CANDY_BOW => Some(Voice::File("audio/arrow_thwip.wav")),
+        11438 | LOCKSLEY | CANDY_BOW => Some(Voice::File("audio/arrow_thwip.wav")),
         12886 => Some(Voice::File("audio/slashquick.wav")),
         13498 => Some(Voice::File("audio/mlaunch.wav")),
         11704 | 11706 => Some(Voice::File("audio/buster.wav")),
         14292 => Some(Voice::File("audio/punch_miss.wav")),
         12404 => Some(Voice::File("audio/slash.wav")),
+        11622 | 12402 => Some(Voice::File("audio/fireball.wav")),
+        11506 | 11508 | 13326 => Some(Voice::File("audio/flame_go.wav")),
+        11534 | 12416 => Some(Voice::File("audio/laser.wav")),
         13168 | 13402 => Some(Voice::File("audio/chorizobark.wav")),
         13060 => Some(Voice::File("audio/drumloop.wav")),
         11464 | 11630 | 11674 | 14046 | 11548 | 11552 | 11558 | 11720 | 12014 | 12016 | 12018 | 12020 | 12024 | 12230 | 12232 | 12240
-        | 12246 | 12248 | 12302 | 12350 | 12374 | 12866 | 12868 | 12992 | 13114 | 13136 | 13366 | 13412 | 13414
+        | 12242 | 12246 | 12248 | 12302 | 12350 | 12356 | 12374 | 13058 | 13962 | 12866 | 12868 | 12992 | 13114 | 13136 | 13366 | 13412 | 13414
         | 13638 | 13970 | 14082 | 14154 | 14158 => Some(Voice::Item(item)),
         _ => None,
     }

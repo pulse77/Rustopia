@@ -250,6 +250,9 @@ const GUEST: u32 = 1 << 23;
 const BUDDY: u32 = 1 << 20;
 /// Its emitter is given the tile as a target.
 const SAM_FISHER_STAMP: u32 = 0x453;
+const SPRING_HIT: u32 = 0x49d;
+/// The full crack of the colour that the yo-yo had.
+const YOYO_STAMP: u32 = 0x42b;
 const PICKAXE_STAMP: u32 = 0x4e6;
 
 const CARROT: &[Part] = &[
@@ -321,7 +324,7 @@ const TABLE: &[Hit] = &[
     // Hands.
     hit(&[11358], &[v2(0x3e3)], &[], HITS),
     hit(&[11464], &[v2(0x40c)], &[], NEITHER),
-    hit(&[11542, 12860], &[], &[v2(0x42c).of_item()], NEITHER),
+    hit(&[11542, 12860], &[], &[v2(0x42c).of_item(), v2(YOYO_STAMP).of_item()], NEITHER),
     hit(&[11716], &[v2(0x47d), v2(0x47e)], &[v2(0x47f)], HITS).when(When::Plain),
     hit(&[11718], &[v2(0x479), v2(0x47a)], &[], HITS),
     hit(&[11762], &[v2(0x4b0).blink()], &[], HITS),
@@ -341,6 +344,7 @@ const TABLE: &[Hit] = &[
     hit(&[12384], &[v2(0x556)], &[], HITS),
     hit(&[12402], &[v2(0x54f).delay(0.25)], &[v2(0x54f).number(1)], HITS),
     hit(&[12658], &[v2(0x586)], &[], HITS),
+    hit(&[11622], &[v2(0x461).delay(0.25)], &[v2(0x461).delay(0.25)], BREAKS),
     hit(&[12846], &[v2(0x593).number(8).frames(10, 4), v2(0x54b).variant(1)],
         &[v2(0x593).number(16).frames(10, 4), v2(0x54b).variant(1)], BOTH),
     hit(&[13578], &[v2(0x593).number(8).frames(9, 13), v2(0x54b).variant(1)],
@@ -410,6 +414,8 @@ const TABLE: &[Hit] = &[
     hit(&[11704], &[v2(0x486)], &[v2(0x488), v2(0x487)], HITS),
     hit(&[ALPHA_WOLF_ROYAL], &[v2(0x486).variant(1)], &[v2(0x488).variant(1), v2(0x487).variant(1)], HITS),
     hit(&[11720], &[v2(0x476)], &[], HITS),
+    // Spring; the other seasons follow five apart.
+    hit(&[11818], &[v2(SPRING_HIT)], &[v2(SPRING_HIT + 1)], HITS).when(When::Plain),
     hit(&[11814], &[], &[v2(0x493), v2(0x494)], BREAKS),
     hit(&[11876], &[v2(0x4b9), v2(0x2cb).loud()], &[], HITS),
     hit(&[12000], &[v2(0x4d7), v2(0x4d6)], &[v2(0x4d7), v2(0x4d6)], BOTH),
@@ -517,6 +523,9 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
         if part.kind == weapons::KATANA_FIRE {
             part.life = Some(items.records.get(usize::from(tile)).map_or(0., |i| i.reset_time as f32) + 0.5);
         }
+        if item == 11818 {
+            part.kind += 5 * Some(player.custom.scarf[1]).filter(|s| *s < 4).unwrap_or(0);
+        }
         let fruit = count.rem_euclid(5) + 24;
         part.look = match part.look {
             Look::FruitSplash(_) => Look::FruitSplash(fruit),
@@ -531,6 +540,12 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
         // `PoppinPopsiclePickaxeRenderObject` 140116040: two cracks in turn, towards the wearer.
         let pickaxe = part.kind == PICKAXE_STAMP;
         let frames = if pickaxe { Some([9 + count.rem_euclid(2), 25]) } else { part.frames };
+        let frames = if part.kind == YOYO_STAMP {
+            let cells = if item == 11542 { [[30, 7], [27, 8], [31, 8]] } else { [[11, 5], [15, 5], [19, 5]] };
+            Some(cells[usize::from(weapons::yoyo(player))])
+        } else {
+            frames
+        };
         let middle = player.position[0] + player.size[0] * 0.5;
         let angle = if pickaxe { struck.at[0] - middle } else { 0. };
         let number = part.number.map(|(low, high)| if high > low + 1 { rand.int(low, high) } else { low });
@@ -547,6 +562,20 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
         };
         let scale = clothing::area_items::scale(player)[0];
         out.emits.push((Arc::new(recipe(part, number, item, colours, scale)), emit));
+    }
+    // The scythe's wings carry the block away.
+    if let Some(block) = items.records.get(usize::from(tile)).filter(|_| broken && item == 13828 && tile != 0) {
+        let sheet: Arc<str> = format!("game/{}", String::from_utf8_lossy(&block.texture)).into();
+        let cell = crate::tile_visuals::icon_frame(block).map(|v| v as i32);
+        let rises = Recipe {
+            particle: Box::new(move |p, _, _| {
+                (p.life_time, p.initial_scale, p.initial_velocity) = (3., [0.5; 2], [0., -35.]);
+                curve(p, Field::Alpha, &[(0., 1.), (0.1, 0.85), (0.9, 0.4), (1., 0.)]);
+                (p.texture, p.cell, p.anim_frames) = (Some(sheet.clone()), [32.; 2], vec![cell]);
+            }),
+            ..Recipe::new(0x6a2)
+        };
+        out.emits.push((Arc::new(rises), Emit::new(0x6a2, struck.at)));
     }
     let older = |kind, value| Spawn { kind, at: struck.at, add: Add { value, ..Add::default() } };
     if broken {

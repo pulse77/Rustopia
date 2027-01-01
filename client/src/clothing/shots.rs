@@ -134,6 +134,17 @@ fn snout(player: &Player, stand: &Stand) -> [f32; 2] {
     let legs = if player.looks()[PANTS] == TALL_PANTS { 3. * stand.scale[1] } else { 0. };
     [x + ex, y + ey + legs]
 }
+/// The mouth of a dragon mask from the feet, or of the dragon (`UpdateParticles` 1401a7480).
+pub(super) fn jaws(player: &Player) -> [f32; 2] {
+    let stand = Stand::of(player);
+    if player.body.may_2019 & super::transformations::DRAGON_FORM != 0 {
+        return stand.sized([23.5 * stand.dir, -18.]);
+    }
+    let [ex, ey] = stand.edge(player);
+    let low = if player.looks()[SHOES] == GROWFORMER { 6. } else { 0. };
+    let [x, y] = stand.sized([3. * stand.dir, -15.]);
+    [x + ex, y + ey - low]
+}
 /// Where the guitar is struck (`CalculateGuitarFirePos` 14016a3a0).
 fn strings(player: &Player, stand: &Stand) -> [f32; 2] {
     let worn = player.looks();
@@ -327,10 +338,8 @@ pub(super) fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32,
     // Of a pet that turns to what its owner strikes.
     let turned = if target[0] < pet[0] { -1. } else { 1. };
     match item {
-        // The same spot as its flames (row 0x41e of `emitters`).
         _ if DRAGON_MASKS.contains(&item) => {
-            let offset = stand.sized([3. * dir, -15. + stand.body.lift]);
-            vec![(8, Emit { offset, ..at(0x41f, feet) })]
+            vec![(8, Emit { offset: jaws(player), variant: item.into(), ..at(0x41f, feet) })]
         }
         NIAN => {
             let [ex, ey] = if player.state[1] & SWIMS != 0 { [0.; 2] } else { stand.ridden(player) };

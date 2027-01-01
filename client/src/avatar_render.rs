@@ -343,7 +343,10 @@ pub(crate) fn figure_layers<'a>(
             || crate::clothing::transformations::replaces(player, slot)
             || matches!((slot, player.looks()[slot]), (3, 10666) | (1, 10810))
     };
+    let launcher = crate::clothing::launchers::hold(player, ms).filter(|_| whole);
     let angles = crate::clothing::hands::arm_angles(player, wardrobe.arms(player.pose.angles));
+    let angles = launcher.map_or(angles, |hold| hold.arms);
+    let held_moves = launcher.map_or([0.; 2], |hold| hold.shift);
     let steps = wardrobe.feet(player.pose.bob);
     // Shoes float along with their wearer (5.43 `RenderShoes`).
     let sole = ground + hover;
@@ -715,6 +718,7 @@ pub(crate) fn figure_layers<'a>(
         _ => (0., 0.),
     };
     let moved = wardrobe.moved(false);
+    let moved = [moved[0] + held_moves[0], moved[1] + held_moves[1]];
     arm.anchor = [arm.anchor[0] - inward + moved[0], arm.anchor[1] + raise + moved[1]];
     // 5.43 RenderBackArm AR:6708: shaking the head draws the back arm 1.5 times larger.
     if emote == Some(Emote::Smh) {
@@ -1164,6 +1168,7 @@ pub(crate) fn figure_layers<'a>(
         }
         // 5.43 RenderFrontArm AR:10619: the shoulder root, before shrug or fold moves the arm.
         let moved = wardrobe.moved(true);
+        let moved = [moved[0] + held_moves[0], moved[1] + held_moves[1]];
         let root = [center - 7. + 14. * f + shaken + moved[0], bottom - 14. + moved[1]];
         let mut arm = Layer::base(
             look.arm,
@@ -1184,10 +1189,16 @@ pub(crate) fn figure_layers<'a>(
         let hand_scale = arm.scale;
         let hand_angle = arm.angle;
         own(&mut result, "HandUnderFrontArm");
+        // A launcher is drawn level and before the arm.
+        if let Some(hold) = launcher.filter(|_| !fighter && wardrobe.plain_in_hand(false) && !effects::hand_away(player, db)) {
+            let root = [root[0] + hold.item[0], root[1] + hold.item[1]];
+            let held = HeldItem { root, scale: hand_scale, angle: 0., ms, shadow, tints };
+            held_item(&mut result, player, db, held, effects::held(player, db, figure, fx));
+        }
         push_arm(&mut result, arm, true);
         own(&mut result, "HandOverFrontArm");
         let held = HeldItem { root, scale: hand_scale, angle: hand_angle, ms, shadow, tints };
-        if fighter {
+        if fighter || launcher.is_some() {
         } else if wardrobe.plain_in_hand(false) {
             if !effects::hand_away(player, db) && !crate::clothing::hands::replaces(player) {
                 match crate::thrown_items::ball(player, db, figure, hand_scale) {
@@ -1367,7 +1378,7 @@ fn held_item<'a>(
     if item.extension_v9.is_some_and(|v| v[0] & 0x10000 != 0) {
         layer.size = [64, 32];
         layer.alignment = 1;
-        let a = ((1. - 2. * f) * player.pose.angles[1] + 90.).rem_euclid(360.).to_radians();
+        let a = (held.angle + 90.).rem_euclid(360.).to_radians();
         layer.anchor = [
             held.root[0] + a.cos() * held.scale[0] * 8.,
             held.root[1] + a.sin() * held.scale[1] * 8.,
@@ -1406,7 +1417,7 @@ fn held_item<'a>(
         0x89c if player.state[0] & 1 << 19 != 0 => frame = 2,
         0x12aa | 0x22f2 => frame = u32::from(punching),
         0x237a if !punching => frame = 0,
-        0x24b4 | 0x285e if punching => frame = 1,
+        0x24b4 | 0x285e | crate::clothing::launchers::SOUL if punching => frame = 1,
         _ => {}
     }
     layer.cell = [item.texture_x as u32 + frame, item.texture_y as u32];

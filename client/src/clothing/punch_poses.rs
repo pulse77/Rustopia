@@ -5,8 +5,7 @@
 //! them where they are.
 //!
 //! Every row of [`POSES`] was read in 5.43 and compared with the 5.63 method of the same class,
-//! found through its vtable (+0x1b0); the exceptions are marked. Left out: the Astral Crest
-//! (14146, 14148), whose arm is held between limits that were not read out in full, and when the
+//! found through its vtable (+0x1b0); the exceptions are marked. Left out: when the
 //! Microphone Staff (13188) changes its face. Nothing here was compared with the running game.
 use crate::{
     avatar::Player,
@@ -140,7 +139,7 @@ const POSES: &[Pose] = &[
         11506, 11508, 11594, 11818, 11882, 11884, 11994, 12024, 12232, 12240, 12246, 12248, 12302, 12374, 12432, 12434,
         12640, 12642, 12644, 12850, 12870, 12958, 13114, 13136, 13498, 13824, 13826, 13970, 14072, 14092,
     ], Keep, Keep),
-    blank(&[11768, 12180, 13630, 13632, 14146, 14148], Keep, Keep),
+    blank(&[11622, 11768, 12180, 13630, 13632], Keep, Keep),
 ];
 
 /// Classes that move the arms by a clock or by where the arms already are.
@@ -149,6 +148,8 @@ const WAND: u16 = 12412;
 const DRUM: u16 = 13060;
 const OSSORY: u16 = 13324;
 const BEAT_BOX: u16 = 11536;
+const ASTRAL: u16 = 14146;
+const ROYAL_ASTRAL: u16 = 14148;
 
 /// What such a class remembers from one frame to the next.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -186,7 +187,7 @@ fn find(player: &Player, item: u16) -> Option<Pose> {
     Some(if rests { Pose { arms: [Keep; 2], ..*pose } } else { *pose })
 }
 fn clocked(item: u16) -> bool {
-    matches!(item, HARP | WAND | DRUM | OSSORY | BEAT_BOX)
+    matches!(item, HARP | WAND | DRUM | OSSORY | BEAT_BOX | ASTRAL | ROYAL_ASTRAL)
 }
 
 /// The type `UpdatePunch` sees, or 0 where the fist stretches. `raw` is the type of the punch and
@@ -255,6 +256,24 @@ fn aim(player: &Player, from: Base, [x, y]: [f32; 2]) -> f32 {
     Body::of(player).arm(spot(player, from), [x, y + below])
 }
 
+/// The arm of the Astral Crest, which reads the angle upside down for who faces left.
+fn crest_arm(player: &Player, arm: f32, [x, y]: [f32; 2]) -> f32 {
+    let body = Body::of(player);
+    let [sx, sy] = body.scale;
+    let hand = body.hand(body.dir * arm, 6., 4.);
+    let ahead = 24.1 * sy - if sy > 1.01 { 1.4 * sy } else { 0. };
+    let below = 5.2 * sx + if sy < 0.99 { 4. * sx } else { 0. } - body.lift * sy;
+    let [dx, dy] = [x - hand[0] - ahead * body.dir, (y - hand[1] - below) * body.dir];
+    let angle = dy.atan2(dx).to_degrees() - 90. * body.dir;
+    match angle {
+        a if !player.facing_left => a.clamp(-175., -26.),
+        a if a > 0. && a < 45. => -15.,
+        a if a > 0. && a < 220. => a.clamp(190., 220.),
+        a if a < 0. && a > -20. => -75.,
+        a => a,
+    }
+}
+
 fn clock(player: &mut Player, item: u16, target: [f32; 2], dt: f32) {
     let mut swing = player.clothing_punches.swing;
     let mut arms = player.pose.angles;
@@ -293,6 +312,14 @@ fn clock(player: &mut Player, item: u16, target: [f32; 2], dt: f32) {
                 _ => {}
             }
             approach_angle(&mut arms[0], if swing.turned { 225. } else { 315. }, dt * 900.);
+        }
+        // 14037d660: the back arm points, but not at every angle. `CanRenderEffects` is not met by
+        // a ghost or somebody transformed.
+        ASTRAL | ROYAL_ASTRAL => {
+            let m = crate::clothing::effects::Motion::of(player);
+            if !m.hidden && !m.ghost {
+                arms[0] = crest_arm(player, arms[0], target).rem_euclid(360.);
+            }
         }
         // `UpdateArmsOnPunch`, 5.43 only, unverified in 5.63: another pair of angles every second.
         _ => {

@@ -159,3 +159,31 @@ fn the_healing_beam_lasts_as_long_as_the_punch() {
     p.pose.interaction = None;
     assert!(kinds(&mut p).is_empty());
 }
+
+#[test]
+fn a_dragon_mask_smoulders_between_punches() {
+    let mut p = wearing(&[(FACE, 11508)]);
+    let at = |p: &mut Player| run(p).iter().find(|e| e.kind == 0x41e).map(|e| (e.offset[0], e.variant));
+    assert_eq!(at(&mut p), Some((3., 11508)));
+    p.velocity[0] = 250.;
+    assert!(at(&mut p).is_some());
+    p.body.may_2019 = 1 << 19;
+    assert_eq!(at(&mut p), None, "the dragon runs without");
+    p.velocity[0] = 0.;
+    assert_eq!(at(&mut p), Some((23.5, 11508)));
+    punch(&mut p, 60., 245);
+    assert_eq!(at(&mut p), None);
+}
+
+#[test]
+fn notes_shreds_and_magic() {
+    let mut p = wearing(&[(HAND, 13188)]);
+    assert!(kinds(&mut p).is_empty());
+    punch(&mut p, 60., 237);
+    assert_eq!(kinds(&mut p), [0x62e]);
+    let mut p = wearing(&[]);
+    p.custom.other = 12434;
+    assert_eq!(kinds(&mut p), [0x544, 0x545]);
+    p.dead = true;
+    assert!(kinds(&mut p).is_empty());
+}

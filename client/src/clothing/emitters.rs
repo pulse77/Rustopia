@@ -938,7 +938,6 @@ static ROWS: &[Row] = &[
     row(FACE, &[9314], 0x144, Always, [0., 0.]).gap(200.),
     row(FACE, &[7396, 7402, 7404], 0x97, Moving, [0., 0.]),
     row(FACE, &[11536], 0x42a, Punching, [4., -17.]).frames(21, 7),
-    row(FACE, &[11506, 11508], 0x41e, Punching, [3., -15.]).variant(ITEM).count(2),
     row(FACE, &[13930], 0x6c0, Always, [0., 5.]).stream(1, 0.5).own(look::cosmic_aura),
     row(FACE, &[13930], 0x6bf, SidewaysOrAir, [0., -12.]).stream(1, 0.025).own(look::streak::<11, 8, 7>),
     // ---- Shirt ----
