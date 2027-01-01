@@ -16,7 +16,7 @@ fn at(ms: u64) -> Figure {
 fn the_table_is_sorted_and_points_at_real_entries() {
     assert!(TABLE.windows(2).all(|pair| pair[0].0 <= pair[1].0));
     for row in TABLE {
-        assert!(row.1 <= IN_FRONT && row.2 != 0 && row.2 < 1024, "{}", row.0);
+        assert!(row.1 <= IN_FRONT && row.2 != 0 && row.2 < 4096, "{}", row.0);
         // Nothing at all only in one of the poses added later, where `PUNCH` draws something.
         assert!(!row.3.is_empty() || row.2 & 31 == 0, "{}", row.0);
         for piece in row.3 {
@@ -269,4 +269,40 @@ fn a_whole_lion_has_legs() {
     p.grounded = false;
     p.velocity[1] = 90.;
     assert_eq!(cape(&p, 0), [5, 4]);
+}
+
+#[test]
+fn every_situation_finds_its_row() {
+    assert!(super::SITUATIONS.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    for &(id, list, situations, pose) in super::SITUATIONS {
+        let found = rows(id).iter().any(|row| row.1 == list && row.2 & pose != 0);
+        assert!(situations != 0 && (pose == NOTHING || found), "{id} {list} {pose}");
+    }
+}
+
+#[test]
+fn where_the_wearer_is_changes_some_items() {
+    let fx = Effects::default();
+    // The wings of Aquarius 9760 rest while their wearer swims, and wheels show no ride in a chair.
+    let back = |p: &Player| layers("RenderBackpack", p, FIG, &fx)[0].cell;
+    let mut p = wearing(6, 9760);
+    let rest = back(&p);
+    p.grounded = false;
+    assert_ne!(back(&p), rest);
+    p.pose.state = AnimationState::Swim;
+    assert_eq!(back(&p), rest);
+    let mut p = wearing(3, 13258);
+    assert!(!layers("RenderShoes", &p, FIG, &fx).is_empty());
+    p.extra.seat.sitting = true;
+    assert!(layers("RenderShoes", &p, FIG, &fx).is_empty());
+    // A riding dragon beats its wings sideways in the air as it does on the ground.
+    let mut p = wearing(3, 6298);
+    p.velocity = [90., 0.];
+    let pairs = |p: &Player| layers("RenderShoes", p, at(150), &fx).iter().map(|s| s.cell).collect::<Vec<_>>();
+    let walk = pairs(&p);
+    p.grounded = false;
+    p.velocity = [90., 80.];
+    assert_eq!(pairs(&p), walk);
+    p.velocity = [0., 80.];
+    assert_ne!(pairs(&p), walk);
 }

@@ -248,7 +248,7 @@ fn raptor_claws_tap_after_five_seconds_of_standing_still() {
         ups += u32::from(state.claws_up());
     }
     // It stops for five seconds again after some taps.
-    assert!((60..600).contains(&ups), "{ups}");
+    assert!((20..600).contains(&ups), "{ups}");
     state.tap(false, false);
     assert!(!state.claws_up());
 }

@@ -8,7 +8,7 @@
 //! that did not repeat within that time starts over at the end of it. Short pictures that only
 //! play once when the pose begins are in `timed`, like everything else that depends on what the
 //! wearer did before. Punching while walking, rising, falling or gliding was sampled later, as was
-//! rising after the event of a jump, which ten items wait for. The wishful wings 13106 and 13108
+//! rising after the event of a jump, which ten items wait for, and everything in `SITUATIONS`. The wishful wings 13106 and 13108
 //! show a flash of 0.8 s when a punch in the air begins, which is left out. Particles and
 //! the abilities of the classes are not in it.
 //!
@@ -17,6 +17,7 @@
 //! missed those. What circles the wearer is in `orbits`.
 use crate::{
     avatar::Player,
+    avatar_animation::AnimationState,
     emotes::Emote,
     clothing::{
         effects::{Effects, Figure, Motion, Sprite},
@@ -137,6 +138,37 @@ const FALL_PUNCH: u16 = 128;
 /// In the air while the back item is at work, and punching meanwhile, where that differs.
 const GLIDE: u16 = 256;
 const GLIDE_PUNCH: u16 = 512;
+/// Rows that only `SITUATIONS` points at.
+const S1: u16 = 1024;
+const S2: u16 = 2048;
+const NOTHING: u16 = 0;
+
+// Situations, for `SITUATIONS`.
+/// In the air with a speed to the side, and punching meanwhile.
+const SIDE: u32 = 1;
+const SIDE_RISE: u32 = 1 << 1;
+const SIDE_FALL: u32 = 1 << 2;
+const SIDE_PUNCH: u32 = 1 << 3;
+/// Placing a block, like the four moving poses.
+const BUILD: u32 = 1 << 4;
+const BUILD_WALK: u32 = 1 << 5;
+const BUILD_RISE: u32 = 1 << 6;
+const BUILD_FALL: u32 = 1 << 7;
+/// Afloat.
+const SWIM_RISE: u32 = 1 << 8;
+const SWIM_FALL: u32 = 1 << 9;
+const SWIM_SIDE: u32 = 1 << 10;
+const SIT: u32 = 1 << 11;
+const DEAD: u32 = 1 << 12;
+const HANG: u32 = 1 << 13;
+const OUCH: u32 = 1 << 14;
+const DANCE: u32 = 1 << 15;
+/// Dabbing, flossing and marching.
+const DANCES: u32 = 1 << 16;
+const SLEEP: u32 = 1 << 17;
+const FURIOUS: u32 = 1 << 18;
+/// The other emotes.
+const EMOTE: u32 = 1 << 19;
 
 // How a piece is placed.
 const MIRRORED: u8 = 1;
@@ -302,6 +334,52 @@ fn poses(m: Motion, gliding: bool) -> [u16; 3] {
     [if glide != 0 { GLIDE_PUNCH } else { 0 }, both, PUNCH]
 }
 
+fn situation(player: &Player, m: Motion) -> u32 {
+    let aside = m.velocity[0] != 0.;
+    let up = m.velocity[1] <= 0.;
+    if player.extra.seat.sitting {
+        return SIT;
+    }
+    match player.pose.state {
+        AnimationState::Dead => return DEAD,
+        _ if m.punching => return if aside && !m.on_ground { SIDE_PUNCH } else { 0 },
+        _ if player.pose.interaction.is_some() => {
+            return match (m.on_ground, aside, up) {
+                (true, false, _) => BUILD,
+                (true, true, _) => BUILD_WALK,
+                (_, _, true) => BUILD_RISE,
+                _ => BUILD_FALL,
+            };
+        }
+        AnimationState::Swim if aside => return SWIM_SIDE,
+        AnimationState::Swim => return if up { SWIM_RISE } else { SWIM_FALL },
+        AnimationState::Emote(emote) => {
+            return match emote {
+                Emote::Dance => DANCE,
+                Emote::Dab | Emote::Floss | Emote::March => DANCES,
+                Emote::Sleep => SLEEP,
+                Emote::Furious => FURIOUS,
+                Emote::WallHang => HANG,
+                Emote::Ouch => OUCH,
+                _ => EMOTE,
+            };
+        }
+        _ => (),
+    }
+    match (m.on_ground || !aside, up) {
+        (true, _) => 0,
+        (_, true) => SIDE | SIDE_RISE,
+        _ => SIDE | SIDE_FALL,
+    }
+}
+
+/// The poses of an item, `usual` unless `SITUATIONS` has another one for where its wearer is.
+fn elsewhere(id: u16, list: u8, situation: u32, usual: [u16; 3]) -> [u16; 3] {
+    let start = SITUATIONS.partition_point(|entry| entry.0 < id);
+    let mut own = SITUATIONS[start..].iter().take_while(|entry| entry.0 == id);
+    own.find(|entry| entry.1 == list && entry.2 & situation != 0).map_or(usual, |entry| [entry.3, 0, 0])
+}
+
 const LION_CAPES: [(u16, u32, [u16; 4]); 3] = [
     // The cape, its row, and the hair, shirt, trousers and shoes of its set.
     (13838, 0, [13870, 13868, 13866, 13864]),
@@ -347,7 +425,8 @@ pub fn layers(list: &str, player: &Player, fig: Figure, fx: &Effects) -> Vec<Spr
 
 fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'static>> {
     let motion = Motion::of(player);
-    let poses = poses(motion, fx.back_active());
+    let usual = poses(motion, fx.back_active());
+    let situation = situation(player, motion);
     // Face items move with the head, hair and hats half as far.
     let share = match list {
         FACE => 1.,
@@ -390,6 +469,7 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
             continue;
         }
         let mine = || rows(id).iter().filter(|row| id != 0 && row.1 == list);
+        let poses = elsewhere(id, list, situation, usual);
         let pose = poses.into_iter().find(|pose| mine().any(|row| row.2 & pose != 0)).unwrap_or(0);
         let start = out.len();
         for row in mine().filter(|row| row.2 & pose != 0) {
@@ -667,6 +747,200 @@ static CURVES: &[Curve] = &[
     (2425, &[(0, 1.35), (325, 1.361), (825, 1.427), (1175, 1.45), (1500, 1.439), (2425, 1.35)]),
 ];
 
+/// What to draw in situations the poses above leave out, where the recording differs from the
+/// pose that `poses` gives: item, step, situations, pose. Sorted by item.
+#[rustfmt::skip]
+static SITUATIONS: &[(u16, u8, u32, u16)] = &[
+    (6298, SHOES, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (6300, HAT, DANCE, S1),
+    (6758, BACKPACK, HANG, IDLE),
+    (6758, BACKPACK, SIDE_RISE, S1),
+    (6758, BACKPACK, SIDE_FALL, S2),
+    (6758, FRONTPACK, HANG, IDLE),
+    (6966, SHOES, BUILD_FALL | BUILD_RISE | BUILD_WALK | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (7084, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (7100, SHOES, BUILD_FALL | BUILD_RISE | BUILD_WALK | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (7106, FACE, SLEEP, S1),
+    (7196, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, WALK),
+    (7216, HAT, BUILD | BUILD_FALL | BUILD_RISE | BUILD_WALK | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, PUNCH),
+    (7836, CHEST_BACK, HANG, IDLE),
+    (7836, CHEST_BACK, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (7836, FACE, HANG, IDLE),
+    (7836, FACE, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (7838, CHEST_BACK, HANG, IDLE),
+    (7838, CHEST_BACK, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (7838, FACE, HANG, IDLE),
+    (7838, FACE, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (7840, CHEST_BACK, HANG, IDLE),
+    (7840, CHEST_BACK, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (7840, FACE, HANG, IDLE),
+    (7840, FACE, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (7842, CHEST_BACK, HANG, IDLE),
+    (7842, CHEST_BACK, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (7842, FACE, HANG, IDLE),
+    (7842, FACE, BUILD_FALL | OUCH | SWIM_FALL | SWIM_SIDE, RISE),
+    (8372, HAT, SLEEP, S1),
+    (8576, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, PUNCH),
+    (8578, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, PUNCH),
+    (8580, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, PUNCH),
+    (8582, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, PUNCH),
+    (8954, IN_FRONT, SLEEP, NOTHING),
+    (9006, IN_FRONT, HANG, IDLE),
+    (9006, IN_FRONT, SIT | SLEEP, NOTHING),
+    (9132, HAT, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (9444, HAT, FURIOUS, S1),
+    (9446, BACKPACK, HANG, IDLE),
+    (9652, SHIRT, BUILD_FALL | BUILD_RISE | BUILD_WALK | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (9730, BEHIND, HANG, IDLE),
+    (9730, BEHIND, SIT, NOTHING),
+    (9736, HAT, BUILD | DANCE | DANCES | DEAD | EMOTE | FURIOUS | SLEEP, WALK),
+    (9760, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (10054, BACKPACK, BUILD | DANCE | DANCES | DEAD | EMOTE | FURIOUS | SLEEP, WALK),
+    (10166, HAT, SLEEP, S1),
+    (10166, HAT, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (10168, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (10170, BACKPACK, HANG, IDLE),
+    (10182, BACKPACK, HANG, IDLE),
+    (10182, BACKPACK, DANCE, WALK),
+    (10212, HAIR, HANG, IDLE),
+    (10236, SHOES, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (10332, AURA, DEAD, NOTHING),
+    (10338, BACKPACK, HANG, IDLE),
+    (10426, BACKPACK, HANG, IDLE),
+    (10500, BACKPACK, HANG, IDLE),
+    (10632, CHEST_BACK, HANG, NOTHING),
+    (10632, CHEST, HANG, NOTHING),
+    (10634, CHEST_BACK, HANG, NOTHING),
+    (10634, CHEST, HANG, NOTHING),
+    (10684, BACKPACK, HANG, IDLE),
+    (10684, BACKPACK, BUILD_FALL | BUILD_RISE | SWIM_FALL | SWIM_RISE | SWIM_SIDE, RISE_PUNCH),
+    (10688, SHOES, SIT, NOTHING),
+    (10718, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (10806, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | BUILD_WALK | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, PUNCH),
+    (10890, SHOES, SIDE | SWIM_SIDE, WALK),
+    (11012, SHOES, HANG, NOTHING),
+    (11012, IN_FRONT, SIT, NOTHING),
+    (11048, CHEST_BACK, HANG, IDLE),
+    (11048, CHEST, HANG, IDLE),
+    (11132, HAT, HANG, IDLE),
+    (11134, IN_FRONT, SIT | SLEEP, NOTHING),
+    (11140, BEHIND, SIT, NOTHING),
+    (11166, BEHIND, HANG, IDLE),
+    (11232, AURA, DEAD, NOTHING),
+    (11242, HAT, HANG, IDLE),
+    (11300, BACKPACK, HANG, IDLE),
+    (11302, CHEST_BACK, HANG, FALL),
+    (11302, CHEST, HANG, FALL),
+    (11318, CHEST_BACK, HANG, IDLE),
+    (11318, CHEST, HANG, IDLE),
+    (11352, AURA, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (11386, AURA, DEAD, NOTHING),
+    (11504, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (11536, FACE, DANCE, S1),
+    (11546, FACE, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (11594, BACKPACK, HANG, IDLE),
+    (11670, SHOES, SIT, NOTHING),
+    (11766, BACKPACK, HANG, IDLE),
+    (11906, HAT, HANG, IDLE),
+    (11908, HAT, HANG, IDLE),
+    (11992, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE, IDLE),
+    (11992, BACKPACK, SIDE_PUNCH | SWIM_SIDE, WALK),
+    (11992, FRONTPACK, HANG, IDLE),
+    (11992, FRONTPACK, BUILD_FALL | BUILD_RISE | SWIM_FALL | SWIM_RISE, RISE_PUNCH),
+    (11992, FRONTPACK, SIDE_PUNCH, WALK),
+    (12042, SHOES, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (12174, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (12238, SHOES, HANG, IDLE),
+    (12238, SHOES, SIT, NOTHING),
+    (12298, HAT, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (12306, FRONTPACK, SLEEP, NOTHING),
+    (12378, SHIRT, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (12380, AURA, DEAD, NOTHING),
+    (12380, IN_FRONT, DEAD, NOTHING),
+    (12388, AURA, DEAD, NOTHING),
+    (12388, IN_FRONT, DEAD, NOTHING),
+    (12390, AURA, DEAD, NOTHING),
+    (12390, IN_FRONT, DEAD, NOTHING),
+    (12392, BACKPACK, SIT, NOTHING),
+    (12392, IN_FRONT, SIT, NOTHING),
+    (12406, BACKPACK, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (12630, CHEST_BACK, HANG, IDLE),
+    (12630, CHEST, HANG, IDLE),
+    (12636, BEHIND, SIT, NOTHING),
+    (12636, BEHIND, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (12636, PANTS, SIT, NOTHING),
+    (12636, PANTS, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (12834, BEHIND, HANG, IDLE),
+    (12834, SHIRT, HANG, IDLE),
+    (12836, BEHIND, HANG, IDLE),
+    (12836, SHIRT, HANG, IDLE),
+    (12842, BACKPACK, HANG, IDLE),
+    (12848, BACKPACK, HANG, IDLE),
+    (12864, BACKPACK, HANG, IDLE),
+    (12892, BACKPACK, HANG, IDLE),
+    (13002, FRONTPACK, SLEEP, NOTHING),
+    (13022, BEHIND, HANG, IDLE),
+    (13022, IN_FRONT, HANG, IDLE),
+    (13024, BEHIND, HANG, IDLE),
+    (13024, IN_FRONT, HANG, IDLE),
+    (13058, SHOES, BUILD_WALK, IDLE),
+    (13120, SHOES, HANG, IDLE),
+    (13120, SHOES, DANCE, S1),
+    (13120, SHOES, SIDE | SIDE_PUNCH | SWIM_SIDE, WALK),
+    (13140, BACKPACK, HANG, IDLE),
+    (13162, BEHIND, BUILD_WALK, IDLE),
+    (13162, BEHIND, SIT, NOTHING),
+    (13162, PANTS, BUILD_WALK, IDLE),
+    (13162, PANTS, SIT, NOTHING),
+    (13258, SHOES, HANG, IDLE),
+    (13258, SHOES, SIT, NOTHING),
+    (13260, SHOES, HANG, IDLE),
+    (13260, SHOES, SIT, NOTHING),
+    (13264, SHOES, HANG, IDLE),
+    (13268, IN_FRONT, SIDE | SWIM_SIDE, WALK),
+    (13320, BEHIND, DEAD, NOTHING),
+    (13320, BEHIND, SIDE | SWIM_SIDE, WALK),
+    (13320, HAIR, SIDE | SWIM_SIDE, WALK),
+    (13322, SHOES, HANG, IDLE),
+    (13322, IN_FRONT, HANG, IDLE),
+    (13322, IN_FRONT, SIT, NOTHING),
+    (13334, IN_FRONT, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, NOTHING),
+    (13372, BACKPACK, HANG, IDLE),
+    (13406, SHOES, HANG, IDLE),
+    (13418, BACKPACK, BUILD_FALL | BUILD_RISE | SWIM_FALL | SWIM_RISE | SWIM_SIDE, RISE_PUNCH),
+    (13422, BEHIND, SIT, NOTHING),
+    (13432, BACKPACK, BUILD | BUILD_FALL | BUILD_RISE | BUILD_WALK | DANCE | DANCES | DEAD | EMOTE | FURIOUS | HANG | OUCH | SLEEP | SWIM_FALL | SWIM_RISE | SWIM_SIDE, PUNCH),
+    (13498, SHOES, HANG, IDLE),
+    (13500, HAT, HANG, IDLE),
+    (13604, BEHIND, SIT, NOTHING),
+    (13604, SHOES, SIT, NOTHING),
+    (13642, SHOES, BUILD_WALK, IDLE),
+    (13642, IN_FRONT, BUILD_WALK, IDLE),
+    (13642, IN_FRONT, SIT, NOTHING),
+    (13644, BEHIND, SIT, NOTHING),
+    (13644, PANTS, SIT, NOTHING),
+    (13684, BEHIND, SIT, NOTHING),
+    (13714, BACKPACK, DANCE|DANCES, S1),
+    (13716, AURA, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (13716, AURA, DEAD, NOTHING),
+    (13716, AURA, DANCE|DANCES, S1),
+    (13718, AURA, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, IDLE),
+    (13718, AURA, DEAD, NOTHING),
+    (13718, AURA, DANCE|DANCES, S1),
+    (13824, PANTS, SIT, NOTHING),
+    (13826, PANTS, SIT, NOTHING),
+    (13940, BEHIND, DEAD, NOTHING),
+    (14024, IN_FRONT, BUILD_FALL | BUILD_RISE | HANG | OUCH | SWIM_FALL | SWIM_RISE | SWIM_SIDE, NOTHING),
+    (14052, CHEST_BACK, HANG, IDLE),
+    (14052, CHEST, HANG, IDLE),
+    (14230, BEHIND, HANG, IDLE),
+    (14230, BEHIND, DEAD | SIT, NOTHING),
+    (14288, BACKPACK, HANG, IDLE),
+    (14288, BACKPACK, DEAD, NOTHING),
+    (14290, BACKPACK, HANG, IDLE),
+    (14290, BACKPACK, DEAD, NOTHING),
+];
+
 /// Item, step, poses, pictures. Sorted by item.
 type Row = (u16, u8, u16, &'static [Piece]);
 #[rustfmt::skip]
@@ -683,6 +957,7 @@ static TABLE: &[Row] = &[
     (6298, PANTS, 4, &[p(2, 32, 0, &[(3, 6, 1)], 0., 4.).alpha(0).moves(&[(4, 4)]), p(2, 32, 0, &[(2, 6, 1)], 0., 4.).alpha(0).moves(&[(4, 1)]), p(2, 32, 0, &[(2, 7, 1)], 0., 4.).alpha(0).moves(&[(4, 2)])]),
     (6298, PANTS, 24, &[p(2, 32, 180, &[(2, 6, 1), (3, 6, 1), (2, 7, 1), (3, 6, 1)], 0., 4.)]),
     (6300, HAT, 31, &[p(4, 32, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1)], 0., -16.).flags(2)]),
+    (6300, HAT, 1024, &[p(4, 32, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1), (4, 0, 1), (5, 0, 1), (6, 0, 1), (7, 0, 1)], 0., -16.).flags(2)]),
     (6338, SHOES, 1, &[p(5, 32, 0, &[(0, 0, 1)], -16., 0.).flags(6), p(5, 32, 0, &[(0, 1, 1)], 16., 0.).flags(6)]),
     (6338, SHOES, 2, &[p(5, 32, 200, &[(0, 0, 1), (1, 0, 1)], -16., 0.).flags(6), p(5, 32, 200, &[(0, 1, 1), (1, 1, 1)], 16., 0.).flags(6)]),
     (6338, SHOES, 4, &[p(5, 32, 0, &[(2, 0, 1)], -16., 0.).flags(6), p(5, 32, 0, &[(2, 1, 1)], 16., 0.).flags(6)]),
@@ -692,6 +967,8 @@ static TABLE: &[Row] = &[
     (6758, BACKPACK, 34, &[p(7, 32, 200, &[(0, 7, 1), (1, 7, 1), (2, 7, 1), (3, 7, 1)], -31., 0.).flags(2)]),
     (6758, BACKPACK, 72, &[p(7, 32, 200, &[(0, 7, 1), (1, 7, 1), (2, 7, 1), (3, 7, 1)], 0., 36.).flags(2)]),
     (6758, BACKPACK, 144, &[p(7, 32, 200, &[(0, 7, 1), (1, 7, 1), (2, 7, 1), (3, 7, 1)], 0., -36.).flags(2)]),
+    (6758, BACKPACK, 1024, &[p(7, 32, 200, &[(0, 7, 1), (1, 7, 1), (2, 7, 1), (3, 7, 1)], -31., 36.).flags(2)]),
+    (6758, BACKPACK, 2048, &[p(7, 32, 200, &[(0, 7, 1), (1, 7, 1), (2, 7, 1), (3, 7, 1)], -31., -36.).flags(2)]),
     (6758, FRONTPACK, 5, &[p(7, 32, 0, &[(4, 7, 1)], 0., 0.).flags(2)]),
     (6758, FRONTPACK, 224, &[]),
     (6966, SHOES, 1, &[p(5, 32, 0, &[(5, 0, 1)], -16., 4.).flags(6), p(5, 32, 0, &[(5, 1, 1)], 16., 4.).flags(6)]),
@@ -707,6 +984,7 @@ static TABLE: &[Row] = &[
     (7102, HAT, 3, &[p(4, 32, 40, &[(6, 5, 1), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 2), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 2), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 2), (7, 5, 6), (6, 5, 2), (5, 5, 2), (4, 5, 6), (5, 5, 2), (6, 5, 2), (7, 5, 6), (6, 5, 2), (5, 5, 2), (4, 5, 6), (5, 5, 2), (6, 5, 2), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 2), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 2), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 2), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 2), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 1)], 0., -16.).flags(2)]),
     (7102, HAT, 28, &[p(4, 32, 40, &[(6, 5, 1), (7, 5, 7), (6, 5, 1), (5, 5, 2), (4, 5, 7), (5, 5, 1), (6, 5, 1)], 0., -16.).flags(2)]),
     (7106, FACE, 31, &[p(6, 32, 300, &[(0, 3, 1), (1, 3, 1), (2, 3, 1), (0, 3, 1)], 0., 0.).flags(2)]),
+    (7106, FACE, 1024, &[p(6, 32, 0, &[(2, 3, 1)], 0., 0.).flags(2)]),
     (7192, CHEST_BACK, 31, &[p(10, 32, 200, &[(6, 5, 1), (7, 5, 1)], 0., 0.).flags(2)]),
     (7192, CHEST, 31, &[p(10, 32, 200, &[(6, 5, 1), (7, 5, 1)], 0., 0.).flags(2)]),
     (7192, IN_FRONT, 31, &[p(10, 32, 0, &[(5, 5, 1)], 0., -14.).flags(2)]),
@@ -780,6 +1058,7 @@ static TABLE: &[Row] = &[
     (8372, HAT, 3, &[p(13, 32, 100, &[(27, 6, 1), (26, 6, 3), (27, 6, 1), (28, 6, 1), (27, 6, 1), (26, 6, 13), (27, 6, 1), (28, 6, 1), (27, 6, 1), (26, 6, 1), (27, 6, 1), (28, 6, 1)], 0., -16.).flags(2)]),
     (8372, HAT, 4, &[p(13, 32, 0, &[(29, 6, 1)], 0., -16.).flags(2)]),
     (8372, HAT, 24, &[p(13, 32, 100, &[(26, 6, 4), (27, 6, 1), (28, 6, 1), (27, 6, 1), (26, 6, 1), (27, 6, 1), (28, 6, 1), (27, 6, 1), (26, 6, 3), (27, 6, 1), (28, 6, 1), (27, 6, 1), (26, 6, 1)], 0., -16.).flags(2)]),
+    (8372, HAT, 1024, &[p(13, 32, 0, &[(28, 6, 1)], 0., -16.).flags(2)]),
     (8420, FACE, 31, &[p(13, 32, 0, &[(10, 7, 1)], 0., 0.).flags(2)]),
     (8420, IN_FRONT, 31, &[p(13, 32, 0, &[(10, 7, 1)], 0., 0.).flags(2)]),
     (8422, FACE, 31, &[p(13, 32, 0, &[(11, 7, 1)], 0., -16.).flags(2)]),
@@ -837,6 +1116,7 @@ static TABLE: &[Row] = &[
     (9444, HAT, 1, &[p(13, 32, 0, &[(28, 18, 1)], 0., -16.).flags(2)]),
     (9444, HAT, 34, &[p(13, 32, 25, &[(31, 18, 2), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 2), (28, 18, 41), (29, 18, 7), (28, 18, 8), (29, 18, 8), (28, 18, 8), (29, 18, 8), (28, 18, 8), (29, 18, 8), (28, 18, 8), (29, 18, 8), (28, 18, 8), (29, 18, 1), (31, 18, 7), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 8), (30, 18, 8), (31, 18, 6)], 0., -16.).flags(2)]),
     (9444, HAT, 220, &[p(13, 32, 200, &[(30, 18, 1), (31, 18, 1)], 0., -16.).flags(2)]),
+    (9444, HAT, 1024, &[p(13, 32, 200, &[(30, 18, 1), (31, 18, 1)], 0., -16.).flags(2)]),
     (9446, BACKPACK, 5, &[p(23, 64, 0, &[(0, 0, 1)], 0., 0.).flags(2)]),
     (9446, BACKPACK, 34, &[p(23, 64, 200, &[(0, 0, 1), (1, 0, 1)], 0., 0.).flags(2)]),
     (9446, BACKPACK, 72, &[p(23, 64, 0, &[(2, 1, 1)], 0., 0.).flags(2)]),
@@ -870,6 +1150,7 @@ static TABLE: &[Row] = &[
     (10054, BACKPACK, 24, &[p(27, 64, 0, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1)], -39., 13.).flags(16)]),
     (10166, HAT, 1, &[p(29, 32, 0, &[(0, 15, 1)], 0., 16.).flags(2).moves(&[(1, 23)]), p(29, 32, 0, &[(1, 15, 1)], 0., 16.).alpha(0).flags(2).moves(&[(1, 23), (4, 24)])]),
     (10166, HAT, 34, &[p(29, 32, 0, &[(0, 15, 1)], -16., -32.).turned(-30., 0., 0.).flags(34), p(29, 32, 0, &[(1, 15, 1)], -16., -32.).alpha(0).turned(-30., 0., 0.).flags(34).moves(&[(4, 24)])]),
+    (10166, HAT, 1024, &[p(34, 32, 0, &[(12, 1, 1)], 0., 16.).flags(2).moves(&[(1, 23)])]),
     (10168, BACKPACK, 7, &[p(30, 64, 100, &[(0, 1, 1), (1, 1, 1), (2, 1, 1), (3, 1, 1), (2, 1, 1), (1, 1, 1), (0, 1, 6)], -40., 17.).flags(16)]),
     (10168, BACKPACK, 24, &[p(30, 64, 0, &[(3, 0, 1), (2, 0, 1), (1, 0, 1), (0, 0, 1)], -40., 17.).flags(16)]),
     (10170, BACKPACK, 1, &[p(29, 32, 150, &[(10, 15, 1), (11, 15, 1)], 0., -20.).scale(0., 0.).flags(39).moves(&[(0, 25), (2, 26), (3, 26)]), p(29, 32, 150, &[(12, 15, 1), (13, 15, 1)], 0., -20.).scale(0., 0.).flags(38).moves(&[(0, 27), (2, 26), (3, 26)]), p(31, 64, 150, &[(0, 1, 1), (1, 1, 1), (2, 1, 1), (3, 1, 1), (0, 2, 1), (1, 2, 1)], -38., 14.).flags(16)]),
@@ -1094,6 +1375,7 @@ static TABLE: &[Row] = &[
     (11532, SHOES, 31, &[p(54, 64, 0, &[(14, 7, 1)], 0., 10.).flags(2)]),
     (11536, FACE, 27, &[p(47, 32, 0, &[(19, 9, 1)], 0., 0.).flags(2)]),
     (11536, FACE, 4, &[p(47, 32, 200, &[(19, 9, 2), (20, 9, 1)], 0., 0.).flags(2)]),
+    (11536, FACE, 1024, &[p(47, 32, 0, &[(19, 9, 1)], 0., 0.).flags(2), p(55, 32, 150, &[(26, 7, 1), (24, 7, 1), (25, 7, 1)], 3., -4.).flags(6)]),
     (11544, BACKPACK, 7, &[p(54, 64, 200, &[(0, 13, 1), (0, 14, 1), (1, 14, 1), (2, 14, 1), (0, 14, 1)], 32., 14.).flags(17)]),
     (11544, BACKPACK, 216, &[p(54, 64, 0, &[(0, 13, 1), (1, 13, 1), (2, 13, 1), (3, 13, 1)], 32., 14.).flags(17)]),
     (11546, FACE, 3, &[p(47, 32, 0, &[(24, 9, 1)], 0., -16.).flags(2)]),
@@ -1424,6 +1706,7 @@ static TABLE: &[Row] = &[
     (13120, SHOES, 34, &[p(56, 32, 200, &[(17, 4, 1), (18, 4, 1)], -16., 5.5).flags(6), p(56, 32, 200, &[(17, 5, 1), (18, 5, 1)], 16., 5.5).flags(6)]),
     (13120, SHOES, 72, &[p(56, 32, 0, &[(17, 4, 1)], -16., 7.).flags(6), p(56, 32, 0, &[(17, 5, 1)], 16., 7.).flags(6)]),
     (13120, SHOES, 144, &[p(56, 32, 0, &[(18, 4, 1)], -16., 7.).flags(6), p(56, 32, 0, &[(18, 5, 1)], 16., 7.).flags(6)]),
+    (13120, SHOES, 1024, &[p(56, 32, 200, &[(19, 4, 1), (20, 4, 1), (21, 4, 1), (22, 4, 1)], -16., 7.).flags(6), p(56, 32, 200, &[(19, 5, 1), (20, 5, 1), (21, 5, 1), (22, 5, 1)], 16., 7.).flags(6)]),
     (13140, BACKPACK, 5, &[p(47, 32, 0, &[(28, 28, 1)], 0., 0.).flags(2), p(63, 64, 150, &[(0, 15, 1), (1, 15, 1), (2, 15, 1), (3, 15, 1), (4, 15, 1), (5, 15, 1), (6, 15, 1), (7, 15, 1)], 0., 16.).flags(2)]),
     (13140, BACKPACK, 34, &[p(47, 32, 0, &[(28, 28, 1)], 0., 0.).flags(2), p(63, 64, 100, &[(8, 15, 1), (9, 15, 1), (10, 15, 1), (11, 15, 1), (12, 15, 1), (13, 15, 1), (14, 15, 1), (15, 15, 1)], 0., 16.).flags(2)]),
     (13140, BACKPACK, 72, &[p(47, 32, 0, &[(28, 28, 1)], 0., 0.).flags(2), p(63, 64, 100, &[(0, 14, 1), (1, 14, 1)], 0., 16.).flags(2)]),
@@ -1566,16 +1849,19 @@ static TABLE: &[Row] = &[
     (13708, HAT, 3, &[p(66, 32, 0, &[(16, 4, 1)], 0., 16.).flags(2).moves(&[(1, 109)]), p(66, 32, 0, &[(17, 4, 1)], 0., 16.).alpha(0).flags(2).moves(&[(1, 109), (4, 110)])]),
     (13708, HAT, 28, &[p(66, 32, 0, &[(16, 4, 1)], 0., 16.).flags(2).moves(&[(1, 109)]), p(66, 32, 0, &[(17, 4, 1)], 0., 16.).alpha(0).flags(2).moves(&[(1, 109), (4, 111)])]),
     (13714, BACKPACK, 31, &[p(62, 32, 0, &[(29, 30, 1)], 0., 0.).flags(2), p(62, 32, 0, &[(30, 30, 1)], 26., -15.).turned(-20., 0., 0.).flags(33), p(62, 32, 0, &[(30, 30, 1)], -26., -15.).turned(20., 0., 0.).flags(32)]),
+    (13714, BACKPACK, 1024, &[p(62, 32, 0, &[(29, 30, 1)], 0., 0.).flags(2), p(62, 32, 200, &[(31, 30, 1), (30, 30, 1)], 26., -15.).turned(-20., 0., 0.).flags(33), p(62, 32, 200, &[(31, 30, 1), (30, 30, 1)], -26., -15.).turned(20., 0., 0.).flags(32)]),
     (13716, HAT, 27, &[p(66, 32, 0, &[(18, 4, 1)], 0., -16.).flags(2)]),
     (13716, HAT, 4, &[p(66, 32, 0, &[(18, 4, 1)], 0., -16.).flags(2), p(66, 32, 0, &[(19, 4, 1)], 0., -16.).flags(2)]),
     (13716, AURA, 3, &[p(67, 64, 100, &[(0, 12, 1), (1, 12, 1), (2, 12, 1), (3, 12, 1), (4, 12, 1), (5, 12, 1), (6, 12, 1), (7, 12, 1)], 0., 14.).flags(2)]),
     (13716, AURA, 4, &[p(67, 64, 50, &[(0, 14, 1), (1, 14, 1), (2, 14, 1), (3, 14, 1), (4, 14, 1), (5, 14, 1), (6, 14, 1), (7, 14, 1)], 0., -18.).scale(1., 0.).flags(34)]),
     (13716, AURA, 24, &[p(67, 64, 50, &[(0, 13, 1), (1, 13, 1), (2, 13, 1), (3, 13, 1), (4, 13, 1), (5, 13, 1), (6, 13, 1), (7, 13, 1)], 0., 14.).flags(2)]),
+    (13716, AURA, 1024, &[p(67, 64, 50, &[(0, 14, 1), (1, 14, 1), (2, 14, 1), (3, 14, 1), (4, 14, 1), (5, 14, 1), (6, 14, 1), (7, 14, 1)], 0., 14.).flags(2)]),
     (13718, HAT, 27, &[p(66, 32, 0, &[(20, 4, 1)], 0., -16.).flags(2)]),
     (13718, HAT, 4, &[p(66, 32, 0, &[(20, 4, 1)], 0., -16.).flags(2), p(66, 32, 0, &[(21, 4, 1)], 0., -16.).flags(2)]),
     (13718, AURA, 3, &[p(67, 64, 100, &[(0, 12, 1), (1, 12, 1), (2, 12, 1), (3, 12, 1), (4, 12, 1), (5, 12, 1), (6, 12, 1), (7, 12, 1)], 0., 14.).flags(2)]),
     (13718, AURA, 4, &[p(67, 64, 50, &[(0, 14, 1), (1, 14, 1), (2, 14, 1), (3, 14, 1), (4, 14, 1), (5, 14, 1), (6, 14, 1), (7, 14, 1)], 0., -18.).scale(1., 0.).flags(34)]),
     (13718, AURA, 24, &[p(67, 64, 50, &[(0, 13, 1), (1, 13, 1), (2, 13, 1), (3, 13, 1), (4, 13, 1), (5, 13, 1), (6, 13, 1), (7, 13, 1)], 0., 14.).flags(2)]),
+    (13718, AURA, 1024, &[p(67, 64, 50, &[(0, 14, 1), (1, 14, 1), (2, 14, 1), (3, 14, 1), (4, 14, 1), (5, 14, 1), (6, 14, 1), (7, 14, 1)], 0., 14.).flags(2)]),
     (13824, SHOES, 31, &[p(56, 32, 0, &[(5, 13, 1)], 0., 0.).flags(2)]),
     (13824, PANTS, 1, &[p(69, 64, 200, &[(0, 1, 1), (1, 1, 1), (2, 1, 1), (3, 1, 1), (4, 1, 1), (5, 1, 1), (6, 1, 1), (7, 1, 1)], 32., 24.).flags(6), p(69, 64, 200, &[(0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1), (4, 0, 1), (5, 0, 1), (6, 0, 1), (7, 0, 1)], -32., 24.).flags(6), p(56, 32, 0, &[(5, 12, 1)], 0., 0.).flags(2)]),
     (13824, PANTS, 2, &[p(69, 64, 200, &[(8, 1, 1), (9, 1, 1), (10, 1, 1), (11, 1, 1), (12, 1, 1), (13, 1, 1)], 32., 24.).flags(6), p(69, 64, 200, &[(8, 0, 1), (9, 0, 1), (10, 0, 1), (11, 0, 1), (12, 0, 1), (13, 0, 1)], -32., 24.).flags(6), p(56, 32, 0, &[(5, 12, 1)], 0., 0.).flags(2)]),
