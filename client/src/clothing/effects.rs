@@ -710,7 +710,7 @@ pub fn back<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, fx: &Effects
 fn orbs<'a>(sheet: &'a str, cell: [u32; 2], fig: Figure, left: bool) -> Vec<Sprite<'a>> {
     let x = fig.center - (20. + 2. * pulse(fig.ms, 1800));
     let y = fig.bottom - (26. + 4. * pulse(fig.ms, 1000));
-    let first = Sprite { flipped: left, ..Sprite::new(sheet, cell, [x, y], 1, fig.tint) };
+    let first = Sprite { flipped: left, ..Sprite::new(sheet, cell, [x, y], 2, fig.tint) };
     vec![first, Sprite { anchor: [x + 35., y], ..first }]
 }
 fn rings<'a>(sheet: &'a str, cell: [u32; 2], fig: Figure, left: bool) -> Vec<Sprite<'a>> {

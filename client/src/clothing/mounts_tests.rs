@@ -129,5 +129,5 @@ fn what_flies_is_lifted() {
     // The lamp has its own five as well.
     assert_eq!(up(8288), -8.);
     // These are lifted by `hover` or their class.
-    assert_eq!([1496, 9134, 10404].map(up), [0.; 3]);
+    assert_eq!([1496, 9134, 9648].map(up), [0.; 3]);
 }

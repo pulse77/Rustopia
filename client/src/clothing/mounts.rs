@@ -62,7 +62,7 @@ fn is_genie(id: u16) -> bool {
 }
 /// The ones whose halves lie a whole cell apart and four pixels deeper.
 fn is_fish(id: u16) -> bool {
-    matches!(id, 4960 | 5208 | 5544 | 5558 | 5562 | 5576 | 5582 | 7118 | 7144 | 7994 | 9056)
+    matches!(id, 4960 | 5208 | 5544 | 5558 | 5562 | 5576 | 5582 | 7118 | 7144 | 7762 | 7994 | 9056)
 }
 /// `IsAVehicle`.
 fn is_vehicle(id: u16) -> bool {
@@ -123,7 +123,7 @@ fn aloft(player: &Player) -> f32 {
     match player.looks()[SHOES] {
         _ if ghost(player) => 0.,
         // `hover` and the `lift` of their classes have all of it.
-        1496 | 3230 | 6298 | 7762 | 9134 | 9648 | 10404 | 10668 | 10688 | 10878 | 10890 | 11140 | 11904 => 0.,
+        1496 | 3230 | 6298 | 7762 | 9134 | 9648 | 10668 | 10688 | 10878 | 10890 | 11140 | 11904 => 0.,
         1740 | 6966 => -4.,
         7100 => -7.,
         id if matches!(id, 2216 | 6996) || is_comet(id) || is_bird(id) || is_board(id) => -3.,
@@ -191,7 +191,11 @@ fn halves(player: &Player, id: u16, feet: [f32; 2], low: f32, effect_ms: u64, ms
     } else if id == 7144 {
         y = [0.; 2];
     } else if is_comet(id) || is_bird(id) || is_lock(id) {
-        column = if id == 9056 { strides } else { 0 };
+        column = match id {
+            9056 => strides,
+            7762 => (ms / 1000 & 1) as u32,
+            _ => 0,
+        };
         y = [3.; 2];
     } else if matches!(id, 8370 | 8512) {
         y = [first + 1., second + 1.];
