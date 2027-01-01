@@ -161,4 +161,13 @@ fn moving_machines_stretch_and_pump() {
     let cold = frames(&w.tiles[55], engine, [5, 5], true, true, NOW, 1);
     assert_eq!(cold, Some(vec![[3., 9., 32., 32.], [9., 9., 32., 32.]]));
     assert_eq!(get(&w, 4, false), None);
+    // A quarter of the two seconds in, these two are all the way out; back in they barely move.
+    for (id, out, back) in [(SIDE_SLIDER, [10., 0.], [-1., 0.]), (UP_SLIDER, [0., -10.], [0., 1.])] {
+        w.tiles[55].foreground = id;
+        for (ms, at, flip) in [(500, out, 1.), (1500, back, 1.), (500, [-out[0], out[1]], -1.)] {
+            let drawn = frames(&w.tiles[55], engine, [0, 0], true, flip < 0., Duration::from_millis(ms), 0).unwrap()[0];
+            assert!((drawn[0] - at[0]).abs() < 0.001 && (drawn[1] - at[1]).abs() < 0.001, "{id} {ms}: {drawn:?}");
+        }
+        assert_eq!(frames(&w.tiles[55], engine, [0, 0], false, false, NOW, 0), None);
+    }
 }

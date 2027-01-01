@@ -28,6 +28,8 @@ const CROSSOVER: u16 = 3766;
 const CRANK: u16 = 3768;
 const LAMP: u16 = 3770;
 const SPIKES: u16 = 3772;
+const SIDE_SLIDER: u16 = 3262;
+const UP_SLIDER: u16 = 3264;
 
 /// Tile flags: a puff that has nowhere to go, flipped, and switched on.
 const KILL: u16 = 4;
@@ -446,6 +448,14 @@ pub fn frames(
             };
             let side = if flipped { 1. } else { -1. };
             Some(vec![[side * 3., 9. + pump, 32., 32.], [side * 9., 9. - pump, 32., 32.]])
+        }
+        // These two slide out of their block and back: sideways, and up.
+        SIDE_SLIDER | UP_SLIDER if front => {
+            let ms = (now.as_millis() as u64 + (at[0] + at[1]) as u64 * 100) % 2000;
+            let out = (ms as f32 / 2000. * std::f32::consts::TAU).sin() * 10.;
+            let out = if out < 0. { out / 10. } else { out };
+            let side = if flipped { -out } else { out };
+            Some(vec![if tile.foreground == UP_SLIDER { [0., -out, 32., 32.] } else { [side, 0., 32., 32.] }])
         }
         _ => None,
     }

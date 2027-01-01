@@ -90,6 +90,7 @@ mod store_details;
 mod store_motion;
 mod store_records;
 mod server_messages;
+mod find_arrow;
 mod small_details;
 mod small_gaps;
 mod access_zoom;

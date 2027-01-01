@@ -358,7 +358,7 @@ pub struct ServerState {
     /// owns stored login data; this flag is not consumed yet.
     pub clear_login_data: bool,
     /// Packet 37 (0x1405502b0): world +0x41e8 (byte +1) and +0x41e4 (int +4).
-    pub item_arrow: Option<(u8, i32)>,
+    pub item_arrow: crate::find_arrow::Arrow,
     /// Packet 38 (0x140550d90): selected tile value +4 until now + 30000 ms.
     pub selected_tile: Option<crate::world_details::SelectedTile>,
     /// The server's time of day.
@@ -709,12 +709,8 @@ impl Session {
                     self.callback_for(-1, slots)?;
                 }
             }
-            // 0x1405502b0: an arrow to an item; with +4 == 0 nothing is stored.
-            37 => {
-                if update.net_id != 0 {
-                    self.server.item_arrow = Some((p[1], update.net_id));
-                }
-            }
+            // 0x1405502b0: an arrow to an item; with +4 == 0 it goes.
+            37 => self.server.item_arrow.find(p[1], update.net_id as u32, now),
             // 0x140550d90: select tile +4 for 30 s.
             38 => {
                 self.server.selected_tile =

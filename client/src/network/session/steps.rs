@@ -36,6 +36,23 @@ fn start_position(world: &World, items: &ItemDatabase) -> [f32; 2] {
 const ECTOPLASM_SAMPLE: u32 = 3728;
 
 impl Session {
+    /// The arrow to the item the server looks for, or a ping where it is.
+    fn point_at_item(&mut self, now: Duration) {
+        self.avatars.item_arrow = None;
+        let (Some(world), Some(items), Some(player)) = (&self.world, &self.items, self.avatars.local()) else { return };
+        let (me, id) = (player.center_point(), player.net_id);
+        let view = self.view.unwrap_or([me[0] - 512., me[1] - 384., me[0] + 512., me[1] + 384.]);
+        let shown = self.server.item_arrow.update(world, items, me, view, now);
+        self.avatars.item_arrow = shown.arrow;
+        if let Some(at) = shown.ping {
+            let green = crate::particles::Add { value: 2., ..Default::default() };
+            self.avatars.effects.native.add(crate::find_arrow::PING, at, green);
+        }
+        if shown.gone {
+            self.push_bubble(id, crate::find_arrow::GONE.into(), [0, 0]);
+        }
+    }
+
     pub fn step_players(&mut self, input: Input, dt: f32, now: Duration) -> Result<(), String> {
         if self.state != State::WorldLoaded {
             return Ok(());
@@ -61,6 +78,7 @@ impl Session {
                 player.pose.angles = [270., 280.];
             }
         }
+        self.point_at_item(now);
         self.tick_npcs_and_particles(dt);
         // In a dungeon the server's steps move everyone; see `dungeon_session.rs`.
         let dungeon = self.step_dungeon(input, now);

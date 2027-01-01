@@ -77,6 +77,7 @@ impl Session {
         }
         world.respawn_timeout = self.respawn_timeout;
         self.world = Some(world);
+        self.server.item_arrow.stop();
         bump(&mut self.scene_revision);
         self.pending_destination = None;
         self.state = State::WorldLoaded;

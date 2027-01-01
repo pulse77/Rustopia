@@ -2048,10 +2048,14 @@ impl WorldRenderer {
         world: &World,
         db: &ItemDatabase,
         players: &crate::avatar::Players,
-        swear: &crate::swear_filter::SwearFilter,
+        (swear, emoticons): (&crate::swear_filter::SwearFilter, &crate::emoticons::Emoticons),
         hidden: tile_prompt::Hidden,
     ) {
-        let underfoot = tile_prompt::current(world, db, players, swear, hidden);
+        let mut underfoot = tile_prompt::current(world, db, players, swear, hidden);
+        // TextManager::AddTextByTile (5.43 140ab15b0) converts them after everything else.
+        if let Some((_, prompt)) = &mut underfoot {
+            prompt.text = emoticons.convert(&prompt.text);
+        }
         self.captions.advance(players.visual_time, underfoot);
     }
     /// Drops what belongs to the world just left.
@@ -3145,6 +3149,9 @@ impl WorldRenderer {
                 let at = crate::server_messages::npc_anchor(at, size[1], fg, camera.zoom);
                 tile_prompt::Prompt { text: text.into(), colors: crate::server_messages::npc_colors(fg) }
                     .draw(c, res, camera.project(at), alpha, hud.bubble_opacity);
+            }
+            if let Some(arrow) = players.item_arrow {
+                crate::find_arrow::draw_arrow(c, &self.textures, &camera, arrow);
             }
             if let Some(player) = players.local() {
                 let icons = crate::small_gaps::wrenches(c);

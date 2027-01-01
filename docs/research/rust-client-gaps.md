@@ -88,8 +88,8 @@ you find one, and delete it when it is fixed.
   guess. Server note: our server sends none of it and ignores `AccountSecurity`. Missing: tabs and
   special buttons on the hub's world lists, closing fades, scrolling long descriptions, and the other `FTUESet` calls.
 - **Darkness** (`darkness.rs`): dark backgrounds, light tiles, torches and night vision were read in
-  5.63 and seen in the Rust client only. Missing: light of the respawn phoenix and fire trails;
-  clothes with a render file are never told that they stand on a dark tile. Only read in 5.43: which
+  5.63 and seen in the Rust client only. In 5.43 only blocks, players, pets and the Phoenix Crown's fire
+  light tiles; fire trails do not. Missing: clothes with a render file are never told that they stand on a dark tile. Only read in 5.43: which
   pets glow, the reset when a block changes and the drawing order.
 - **Checkout counter** (`checkout.rs`): its area and picture were read in 5.63. Server note: our server
   does not know item 9270, so only the Extractor Dynamo's outline was seen. No price or icon drawing
@@ -138,7 +138,7 @@ you find one, and delete it when it is fixed.
   1403c3840). Bats, flames, bubbles and sparks keep coming for the first second, the Phoenix Crown's
   fire flies to the respawn point and lights dark tiles (`OnUpdate` 1403da160), and a bought return
   starts at the respawn tile 410 or the world's start (1403d9500). These have unit tests only.
-  Missing: hiding the find-item arrow. Not checked yet: items whose own classes override `OnKilled`,
+  Not checked yet: items whose own classes override `OnKilled`,
   `OnDeath` or `OnRespawned`.
   Seen in the Rust client: the angel, phoenix, bats, gauntlet 6874, doomstaff, hoverboard 8834, spirit 9008.
 - **Thrown and held items, after-images** (`thrown_items.rs`): the shots of punch types 82, 83 and 100,
@@ -226,8 +226,8 @@ you find one, and delete it when it is fixed.
   list or timer of active effects was found in the 5.63 strings or interface files. Since 2027-01-01
   the 5.63 dispatcher was followed branch by branch: locked and unnamed doors, mannequin texts, base
   names in vending captions, another player's billboard over a sign, and the two options that hide
-  player texts and fade bubbles. These have unit tests only. Missing: the 400 px wrapping. Read in
-  5.43 only: the box's position and how a caption stays while you stand there.
+  player texts and fade bubbles. Emoticon codes become
+  pictures. These have unit tests only. Read in 5.43 only: the box's position and how a caption stays while you stand there.
 - **Jammers** (`jammers.rs`): the hit sound, Antigravity Generator and Guardian Pineapple aura have
   unit tests only. Missing: with two jammers of
   one kind, removing either switches the original's off, ours keeps the other. Unknown: whether the
@@ -307,13 +307,17 @@ you find one, and delete it when it is fixed.
   - `PowerParticleV2` is passed on; 5.63 itself never uses `HitParticleV2`;
   - the original keeps avatar pointers, here a battle ends when its player leaves;
   - not compared with the running original.
-- **Adventure items:** game update 35 is handled, but has only offline tests. Missing: the lit
-  brazier as a light source in dark worlds. Not compared with the running original.
+- **Looking for an item** (`find_arrow.rs`): game packet 37 points an arrow at the nearest tile or dropped
+  item for 30 s, and pings it with the Geiger Counter's particle (0x72) once it is on the screen. Read in
+  5.63 (`140458e70`, `1408424af`), the ping's drawing in 5.43 only; unit tests only. Missing: the
+  tutorial's use of the same arrow (`HudIndicatorObject`), and disguised tiles as a target.
+- **Adventure items:** game update 35 is handled, but has only offline tests. Not compared with the running original.
 - **Carnival:** `OnCountdownStart`/`OnCountdownEnd` are stored on the avatar
   (`network/session/avatar_calls.rs`) and the clock and score are drawn; not compared with the running original.
 - **Steam machines:** the moving frames of spikes 3772, revolver 3496, launcher 3498 and engine
   3558 are drawn (`steam.rs` `frames`; 5.63 `14046363d`, `140463770`, `140463934`, `140463d03`).
-  Missing: those of items 3262 and 3264. Not compared with the running original.
+  Items 3262 and 3264 slide out of their block (numbers 5.43, item checks seen in 5.63). Not compared
+  with the running original.
 - **Entrances** (`access_zoom.rs`): Friends, Guild (with its role settings) and Team Entrances follow
   5.63 for the local player, with unit tests. Other players are tested by user ID only. Where the team
   sits in the Team Entrance's record is 5.43 only. Server note: our server has no guilds and never sends

@@ -96,6 +96,7 @@ impl Session {
                     && let Some(world) = &mut self.world
                 {
                     world.adventure.died();
+                    self.server.item_arrow.stop();
                 }
                 player.killed()
             }

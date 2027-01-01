@@ -295,11 +295,13 @@ fn packet_28_starts_a_battle_with_the_state_behind_its_fields() {
 fn packets_37_38_40_and_unmodelled_subtypes_keep_their_state() {
     let mut s = session();
     let mut arrow = game(37, 42, 0, [0., 0.], &[]);
-    arrow[5] = 3;
+    arrow[5] = 1;
     s.receive(&arrow, Duration::ZERO).unwrap();
-    assert_eq!(s.server.item_arrow, Some((3, 42)));
+    let mut wanted = crate::find_arrow::Arrow::default();
+    wanted.find(1, 42, Duration::ZERO);
+    assert_eq!(s.server.item_arrow, wanted);
     s.receive(&game(37, 0, 0, [0., 0.], &[]), Duration::ZERO).unwrap();
-    assert_eq!(s.server.item_arrow, Some((3, 42)));
+    assert_eq!(s.server.item_arrow, Default::default());
     s.receive(&game(38, 5, 0, [0., 0.], &[]), Duration::from_secs(1)).unwrap();
     let selected = s.server.selected_tile.as_ref().unwrap();
     assert_eq!((selected.index, selected.until), (5, Duration::from_secs(31)));

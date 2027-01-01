@@ -3681,6 +3681,8 @@ pub struct Players {
     pub visual_time: Duration,
     pub server_clock: crate::world_details::ServerClock,
     pub selected_tile: Option<crate::world_details::SelectedTile>,
+    /// Where the arrow to a looked for item points from, and its angle.
+    pub item_arrow: Option<([f32; 2], f32)>,
     /// Timers, arrows and NPC lines the server asked for.
     pub messages: crate::server_messages::ServerMessages,
     pub titles: crate::title_icons::TitleIcons,
@@ -3710,6 +3712,7 @@ impl Default for Players {
             visual_time: Duration::ZERO,
             server_clock: Default::default(),
             selected_tile: None,
+            item_arrow: None,
             messages: Default::default(),
             titles: Default::default(),
             effects: Default::default(),

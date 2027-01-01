@@ -413,7 +413,8 @@ impl Particles {
                 || crate::punch_particles::known(kind)
                 || crate::thrown_items::known(kind)
                 || crate::small_details::known(kind)
-                || crate::lightning_punch::known(kind) =>
+                || crate::lightning_punch::known(kind)
+                || crate::find_arrow::known(kind) =>
             {
                 self.single(kind, at, arg)
             }
@@ -472,6 +473,7 @@ impl Particles {
             || crate::thrown_items::init(&mut p, arg, &mut self.rand)
             || crate::small_details::init(&mut p, &mut self.rand)
             || crate::lightning_punch::init(&mut p, arg, &mut self.rand)
+            || crate::find_arrow::init(&mut p, arg, &mut self.rand, &mut self.sounds)
         {
             return p;
         }
@@ -1260,6 +1262,9 @@ impl Particles {
             return alive;
         }
         if let Some(alive) = crate::thrown_items::update(p, dt, &mut self.rand) {
+            return alive;
+        }
+        if let Some(alive) = crate::find_arrow::update(p, dt, &mut self.rand) {
             return alive;
         }
         if let Some(alive) = crate::small_details::update(p, dt, &mut self.rand) {
@@ -2304,6 +2309,7 @@ impl Particles {
             if crate::punch_particles::draw(p, canvas, textures, camera)
                 || crate::thrown_items::draw(p, canvas, textures, camera)
                 || crate::lightning_punch::draw(p, canvas, textures, camera)
+                || crate::find_arrow::draw(p, canvas, textures, camera)
             {
                 continue;
             }

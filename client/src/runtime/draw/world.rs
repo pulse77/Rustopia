@@ -4,6 +4,7 @@ use crate::inventory::Inventory;
 use crate::items::ItemDatabase;
 use crate::render::{Canvas, WHITE};
 use crate::runtime::client::Client;
+use crate::emoticons::Emoticons;
 use crate::swear_filter::SwearFilter;
 use crate::world::World;
 use crate::world_hud::Hud;
@@ -19,6 +20,7 @@ struct Step<'a> {
     items: &'a ItemDatabase,
     inventory: &'a Inventory,
     swear: &'a SwearFilter,
+    emoticons: &'a Emoticons,
     camera: Camera,
     size: [f32; 2],
     dt: f32,
@@ -64,12 +66,12 @@ impl Client {
         let size = [canvas.width as f32, canvas.height as f32];
         let camera = WorldRenderer::camera_with_hud(world, items, &session.avatars, size, &self.hud);
         let detail = self.settings.graphic_detail;
-        let (inventory, swear) = (&session.inventory, &session.swear);
+        let (inventory, swear, emoticons) = (&session.inventory, &session.swear, &session.emoticons);
         let hidden = HiddenCaptions {
             player_text: self.hud.hide_player_text,
             billboards: self.hud.hide_billboards,
         };
-        let step = Step { world, items, inventory, swear, camera, size, dt, detail, hidden };
+        let step = Step { world, items, inventory, swear, emoticons, camera, size, dt, detail, hidden };
         animate(&mut self.world_renderer, &mut session.avatars, &step);
 
         let (assets, cache) = (&self.media_config.assets, &self.media_config.cache);
@@ -127,10 +129,10 @@ impl Client {
 
 /// Moves everything that the renderer animates by itself, and starts the effects it asks for.
 fn animate(renderer: &mut WorldRenderer, players: &mut Players, step: &Step) {
-    let &Step { world, items, inventory, swear, camera, size, dt, detail, hidden } = step;
+    let &Step { world, items, inventory, swear, emoticons, camera, size, dt, detail, hidden } = step;
     renderer.advance_sky(dt, detail, world, &camera, size);
     renderer.fish.advance(dt, world, items);
-    renderer.advance_captions(world, items, players, swear, hidden);
+    renderer.advance_captions(world, items, players, (swear, emoticons), hidden);
     renderer.darkness.advance(&darkness::Input {
         dt,
         detail,
