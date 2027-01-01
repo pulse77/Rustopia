@@ -38,7 +38,7 @@ const AURORASAURUS_ROYAL: u16 = 0x3602;
 
 /// The item flags of `charFlagsMay2019` that stand for a transformed avatar
 /// (GetTransformedCharFlag2019 of every class that has one).
-const FORMS: u32 = 1 << 10 | 1 << 11 | 1 << 18 | 1 << 19 | 1 << 20 | 1 << 21 | 1 << 23 | 0xf << 25;
+pub(super) const FORMS: u32 = 1 << 10 | 1 << 11 | 1 << 18 | 1 << 19 | 1 << 20 | 1 << 21 | 1 << 23 | 0xf << 25;
 
 const P10: &str = "game/particles10.rttex";
 const P11: &str = "game/particles11.rttex";

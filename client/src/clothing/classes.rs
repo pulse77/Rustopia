@@ -424,9 +424,10 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
 
 /// Auras made of particles alone; their items.dat picture is an icon.
 const HIDDEN: &[u16] = &[9428, 9712, 10644, 10726, 11050];
-/// The class only adds to the ordinary picture.
+/// The class only adds to the ordinary picture. 9648 never learns which item it is for (5.63
+/// `1401c8ed0` leaves +0x24 alone), so nothing replaces its shoes.
 #[rustfmt::skip]
-const WITH_ORDINARY: &[u16] = &[9618, 10748, 10810, 11140, 11770, 12000, 12224, 12344, 12346, 12380, 12388, 12390, 12642, 12644, 12878, 13220, 13268, 13334, 13940, 14024];
+const WITH_ORDINARY: &[u16] = &[9618, 9648, 10748, 10810, 11140, 11770, 12000, 12224, 12344, 12346, 12380, 12388, 12390, 12642, 12644, 12878, 13220, 13268, 13334, 13940, 14024];
 const BARE_FEET: &[u16] = &[11468, 11532, 11722];
 
 #[rustfmt::skip]
@@ -746,8 +747,6 @@ static TABLE: &[Row] = &[
     (9462, HAIR, 30, &[p(24, 64, 0, &[(0, 0, 1)], 0., 0.).flags(2)]),
     (9464, HAIR, 1, &[p(24, 64, 500, &[(4, 1, 1), (5, 1, 1)], 0., 0.).flags(2)]),
     (9464, HAIR, 30, &[p(24, 64, 0, &[(2, 1, 1)], 0., 0.).flags(2)]),
-    (9610, BACKPACK, 31, &[p(13, 32, 0, &[(17, 18, 1)], 0., 0.).flags(2)]),
-    (9610, FRONTPACK, 31, &[p(13, 32, 0, &[(17, 19, 1)], 0., 0.).flags(2)]),
     (9618, IN_FRONT, 1, &[p(3, 32, 0, &[(3, 9, 1)], 12., -8.).scale(0.5, 0.5).flags(38).moves(&[(4, 130)])]),
     (9648, BEHIND, 1, &[p(44, 64, 0, &[(2, 1, 1)], 0., 0.).flags(128).moves(&[(4, 131)]), p(44, 64, 0, &[(3, 1, 1)], 0., 0.).flags(128).moves(&[(4, 132)]), p(44, 64, 0, &[(0, 1, 1)], 0., 0.).flags(128).moves(&[(4, 133)]), p(44, 64, 0, &[(1, 1, 1)], 0., 0.).flags(128).moves(&[(4, 134)])]),
     (9648, BEHIND, 6, &[p(44, 64, 75, &[(0, 1, 1), (1, 1, 2), (2, 1, 2), (3, 1, 1)], 0., 0.).flags(128)]),

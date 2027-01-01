@@ -228,6 +228,23 @@ fn superstar_shades_flash_and_fade() {
 }
 
 #[test]
+fn a_worn_file_recolours_its_wearer_while_it_says_so() {
+    let (mut shades, p) = (Shades::default(), wearing(&[]));
+    // The Just Dance Filter sets these every frame; one step of the fade is seen.
+    for _ in 0..3 {
+        shades.set([Some(0.5), Some(4.), Some(-0.75)]);
+        shades.update(&p, 10, 1. / 60.);
+        let tone = shades.tone().expect("a filter");
+        assert!((tone.brightness - 3.7).abs() < 0.01 && (tone.saturation - 0.55).abs() < 0.01);
+    }
+    for _ in 0..90 {
+        shades.set([None; 3]);
+        shades.update(&p, 20, 1. / 60.);
+    }
+    assert_eq!(shades.tone(), None);
+}
+
+#[test]
 fn a_flash_burns_out_bright_colours_and_keeps_black() {
     assert_eq!(Tone::PLAIN.apply([0.2, 0.4, 0.6]).map(|v| (v * 10.).round()), [2., 4., 6.]);
     assert_eq!(Tone::FLASH.apply([0.; 3]), [0.; 3]);

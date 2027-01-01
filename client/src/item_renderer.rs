@@ -1005,7 +1005,6 @@ impl Reader {
                 text => Pose::Scale(numbers(text)?),
             },
             "RenderData" => {
-                self.note("colour effects");
                 let mut out = [None; 3];
                 for (slot, name) in out.iter_mut().zip(["saturation", "brightness", "contrast"]) {
                     *slot = match get(name) {
@@ -1433,6 +1432,8 @@ pub struct Input {
     pub surfing: bool,
     pub invisible: bool,
     pub zombie: bool,
+    /// In the ship of a star fighter's shoes.
+    pub fighter: bool,
     pub transformed: bool,
     pub item_transformed: bool,
     /// Item sat on, or 0 while sitting on nothing known.

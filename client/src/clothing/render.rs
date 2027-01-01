@@ -78,10 +78,8 @@ pub struct Scene {
     pub dt: f32,
     /// Extra render mods, such as `item_renderer::MANNEQUIN`.
     pub mods: u16,
-    pub zombie: bool,
     pub dark_tile: bool,
     pub jump_key: bool,
-    pub surfing: bool,
     /// Centre of the tile the avatar respawns on.
     pub respawn: [f32; 2],
     pub respawned: bool,
@@ -321,11 +319,12 @@ impl Wardrobe {
             owner_left: player.facing_left,
             leash: player.extra.leash_pet != 0,
             battling: player.extra.pet_battle,
-            surfing: scene.surfing,
+            surfing: player.surfing(),
             invisible: player.invisible,
-            zombie: scene.zombie,
-            // As `furniture::pose` reads it.
-            transformed: player.state[0] & 0x10000 != 0,
+            zombie: player.state[0] & 0x10000 != 0,
+            fighter: crate::body_effects::fighter(player),
+            // `AvatarRenderData::IsTransformed`: a file's or a class's item has changed the avatar.
+            transformed: player.extra.item_transform != 0 || player.body.may_2019 & super::item_hits::FORMS != 0,
             sitting: seat.sitting.then_some(seat.item),
             in_bed: seat.sitting && seat.bed,
             dark_tile: scene.dark_tile,
@@ -552,6 +551,10 @@ impl Wardrobe {
     pub fn any(&self, option: &str) -> bool {
         self.worn.iter().any(|w| w.play.allows(self.action, option))
     }
+    /// Whether the file worn in this slot is for something that floats.
+    pub fn surfboard(&self, slot: usize, id: u16) -> bool {
+        self.worn.iter().any(|w| (w.slot, w.id) == (slot, id) && w.play.allows(self.action, "IsSurfboard"))
+    }
     /// The first worn file's text for this option.
     pub fn text(&self, name: &str) -> Option<&'static str> {
         self.worn.iter().find_map(|w| w.play.option(self.action, name))
@@ -691,9 +694,10 @@ fn tile_colours(db: &ItemDatabase, id: u16) -> Option<[[f32; 3]; 2]> {
 fn hides(play: &Play, input: &Input) -> bool {
     const STEALTH_SHIRT: u16 = 0x2740;
     let dead = input.action == item_renderer::action("DIE");
-    let hide = dead || input.in_bed || input.transformed || input.worn[SHIRT] == STEALTH_SHIRT;
+    let changed = input.zombie || input.fighter || input.transformed;
+    let hide = dead || input.in_bed || changed || input.worn[SHIRT] == STEALTH_SHIRT;
     hide && !(dead && play.allows(input.action, "HasDeathParticles"))
-        && (input.transformed || play.allows(input.action, "HideParticlesOnTransform"))
+        && (input.zombie || play.allows(input.action, "HideParticlesOnTransform"))
 }
 /// What every particle system of a worn file sees this frame.
 fn context(w: &Worn, input: &Input, offset: f32, tile: Option<[[f32; 3]; 2]>) -> Context {

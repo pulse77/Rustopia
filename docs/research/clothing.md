@@ -178,8 +178,8 @@ Tentacles 8586 (0xdd), Rayman's Hair 5482 (0x38), Rayman's charge (0x37), Dracon
   copies or outlines of the avatar, 10 music and 9 colour effects. They are drawn as far as they are
   understood while sitting or lying in a bed, and not at all in the robot and kangaroo poses.
   `RenderTransform`, `ShouldHover`, `DisableWalkAnimation`, `Head.Sprite`, the arm-in-front options,
-  face and emotion values and the punch sound are read but not used. `onIce`, `onMud`, surfing and
-  zombie conditions are always false.
+  face and emotion values and the punch sound are read but not used. `onIce` and
+  `onMud` are always false; no installed file asks for them.
 - The classes in `clothing-classes.tsv` with source `code`, other than the items named above. That
   is the work list. Three weapons there (10442, 10800, 11622) have no followed constructor.
 - Special cases seen but not ported: Cape of Shadows 2642 (jump shadow), sparkles of hats 2486 and
@@ -255,3 +255,19 @@ the leftovers: 5088, 5200, 5206, 10044, 11306, 14048, 14068 and 14070.
 - Leftovers that also need ParticleV2 (parked):
   5088, 5200, 5206, 6144, 7104, 7582, 7762, 7950, 9420, 9470, 9612, 10044, 10248, 10504, 10686,
   10720, 10878, 10914, 10990, 11904, 12186, 14048, 14076.
+
+## Surfing and trails (2027-01-01)
+
+`clothing/surfing.rs` and `clothing/trails.rs`. What floats was read in 5.63 (`14051c465` and the
+classes' +0x290); poses, heights, pictures and trails are from 5.43 only. Nothing was compared with the
+running game yet.
+
+- A class replaces the ordinary picture of an item only when its object knows the item's number
+  (`m_id`, 5.63 +0x24). The constructors of 752 registered objects were searched for that write. 9648
+  and 9610 never get it, so their ordinary pictures stay and 9610's front half is never drawn.
+- Trails: water behind surfers, mud, figure skates on ice, jet skis, star fighters, and the punches of
+  the narwhal staffs 7470 and 9738. Ice blocks take their colour from their seed; the five colours that
+  tile 5398 cycles through are not followed.
+- Inferred: a board held on land shows nothing at the feet, because that cell lies outside its sheet.
+- Missing: about twenty other classes set the arms in `Update` (5.43), among them the
+  Mine Laser Drill, Rink Racket, Rose Rifle and the two Rider bikes. Not checked one by one.

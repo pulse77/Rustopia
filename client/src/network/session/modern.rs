@@ -539,6 +539,12 @@ impl Session {
                     _ => false,
                 };
                 self.gem_counter.balance_set(self.gems, jump);
+                // 5.63 14055eaa0: a game supporter, whose inventory recycles instead of trashing.
+                self.inventory.supporter = match slots[3] {
+                    Some(Variant::Int(v)) => v != 0,
+                    Some(Variant::UInt(v)) => v != 0,
+                    _ => false,
+                };
                 // Seconds since midnight on the server; a missing value counts as 0.
                 let seconds = match slots[4] {
                     Some(Variant::Vec3([seconds, ..])) => seconds,

@@ -141,15 +141,7 @@ pub fn panel(members: &[Member], expanded: bool) -> Panel {
     }
 }
 pub fn thousands(value: i32) -> String {
-    let digits = value.unsigned_abs().to_string();
-    let mut out = String::from(if value < 0 { "-" } else { "" });
-    for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
+    crate::store::thousands(value)
 }
 /// A name without its colour codes.
 pub fn plain(name: &str) -> String {

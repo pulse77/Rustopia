@@ -90,6 +90,7 @@ pub struct Player {
     // Subtype 20 is authoritative. Clothing slots are cosmetic inputs here.
     air_jump: bool,
     footing: swimming::Footing,
+    trails: crate::clothing::trails::State,
     in_water: bool,
     splash_quiet: f32,
     /// Water surface point and spray direction, taken by the effect owner.
@@ -558,6 +559,7 @@ impl Player {
             air_jump_run: 0,
             air_jump_record: 0,
             footing: Default::default(),
+            trails: Default::default(),
             movement: None,
             clothing: [0; 9],
             clothing_received: false,
@@ -679,6 +681,7 @@ impl Player {
         // 5.43 OnSetPos 140b7e130 clears m_bOnIce and m_bOnMud.
         self.footing.slick = false;
         self.footing.sticky = false;
+        self.trails.floor = Default::default();
         // Native OnSetPos does not visibly clear fractional remainder or held/pending jump.
         Ok(())
     }
@@ -732,11 +735,26 @@ impl Player {
     fn feet(&self) -> [f32; 2] {
         [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1]]
     }
+    fn tile_below<'a>(&self, world: &'a World) -> Option<&'a crate::world::Tile> {
+        let at = [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1] + 1.];
+        world.tiles.get(crate::interaction::index(world, at.map(|v| (v / 32.).floor() as i32)).ok()?)
+    }
+    /// `m_IsSurfing`: a board carries the avatar on the water.
+    pub fn surfing(&self) -> bool {
+        self.footing.surfing()
+    }
+    /// Other clothes were put on.
+    pub fn dressed(&mut self) {
+        // The wardrobe is that of the last frame: a file's board counts when it stays in the hand.
+        self.footing.dressed(&self.clothing, self.wardrobe.surfboard(5, self.clothing[5]));
+    }
     /// Windows 14024b4bc / 1400b7ca4. Measured cases: swim-animation/native-splash.json.
     fn over_water(&self, world: &World) -> bool {
         swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0)
     }
     fn cross_water(&mut self, wet: bool, dt: f32) {
+        let file = [3, 5].into_iter().any(|slot| self.wardrobe.surfboard(slot, self.clothing[slot]));
+        self.footing.enter_water(wet, self.grounded, &self.clothing, file, dt);
         self.splash_quiet -= dt;
         if std::mem::replace(&mut self.in_water, wet) == wet {
             return;
@@ -1106,6 +1124,7 @@ impl Player {
             }
         }
         self.footing.land(tile, items, &self.clothing);
+        self.trails.floor = crate::clothing::trails::Floor::of(tile, items);
         let surfaces = self.controls.surfaces;
         self.footing.slick &= !surfaces.ignore_slippery;
         self.footing.sticky &= !surfaces.ignore_sticky;
@@ -1241,6 +1260,7 @@ impl Player {
         }
         self.bumped = false;
         self.update_punch_power(dt);
+        self.trails.shod(self.looks()[3], items);
         let wet;
         if !self.local {
             if let Some((start, end, at)) = self.remote {
@@ -1282,6 +1302,11 @@ impl Player {
                     self.position[1] += offset[1];
                 }
                 self.grounded = end.flags & 0x20 != 0;
+                if self.grounded
+                    && let Some(tile) = self.tile_below(world)
+                {
+                    self.trails.floor = crate::clothing::trails::Floor::of(tile, items);
+                }
                 self.footing.slick = end.flags & 0x20000 != 0;
                 // Dances turn the avatar between packets.
                 if self.pose.facing.is_none() {
@@ -1383,11 +1408,9 @@ impl Player {
                     && !controls.surfaces.ignore_water;
                 let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
                 let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
-                let previous_ground = self.grounded;
                 let foreground = center.map_or(0, |t| t.foreground);
                 crate::clothing::area_items::fall_over(self, foreground, wet);
                 self.cross_water(wet, dt);
-                self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
                 // ProcessFloor (5.63 1405176f0, 5.43 140b83960).
                 let mut ledge = false;
                 let mut skip_floor = false;
@@ -1852,6 +1875,9 @@ impl Player {
         }
         self.pose.hand_open = self.effects.hand_active();
         self.pose.sliding = self.footing.slick;
+        self.pose.surf = crate::clothing::surfing::Stance::of(self);
+        self.pose.mount = crate::clothing::surfing::mounted_arms(self, self.pose.bob[0]);
+        self.pose.trots = crate::clothing::mounts::is_horse(self.clothing[3]) && self.clothing[3] != 1012;
         let before = (self.pose.body_frame, self.pose.angles);
         let dance = crate::clothing::area_items::before(self, dt);
         self.pose.update(grounded, vx, vy, dt);
@@ -1878,6 +1904,7 @@ impl Player {
             self.pose.bob = [0.; 2];
         }
         crate::clothing::transformations::update(self, before.1, dt);
+        crate::clothing::surfing::sway(self);
         let looks = self.looks();
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
         let wearer = crate::clothing::particles::Wearer::of(self);
@@ -1886,6 +1913,10 @@ impl Player {
         self.emitters.update(&body, dt, &mut self.v2);
         crate::clothing::punches::update(self);
         let mut gear = std::mem::take(&mut self.gear);
+        let (mut trails, mut out) = (self.trails, std::mem::take(&mut self.v2));
+        let put = |kind, at, angle| gear.put(kind, at, angle, 1., 1., 0);
+        crate::clothing::trails::update(self, &mut trails, dt, &mut out, put);
+        (self.trails, self.v2) = (trails, out);
         crate::small_gaps::haze(self, dt, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
         let mut launch = std::mem::take(&mut self.launch);
         let launched =
@@ -1899,6 +1930,7 @@ impl Player {
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
         crate::clothing::custom::update(self, self.pose.clock, dt);
         let mut shades = std::mem::take(&mut self.shades);
+        shades.set(self.wardrobe.changes().colours);
         if shades.update(self, self.pose.clock, dt) && !self.invisible {
             for emit in crate::clothing::hand_emitters::flash(self, shades.rand()) {
                 self.v2.emit(emit);

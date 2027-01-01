@@ -468,6 +468,15 @@ impl Shades {
         tone.contrast -= tone.contrast * share;
         flashes
     }
+    /// What the files of worn items set while the avatar was drawn (`RenderData`: Just Dance
+    /// Filter, Selfie Stick). Like the flash it fades from the next frame on; what a file leaves
+    /// out stays.
+    pub fn set(&mut self, [saturation, brightness, contrast]: [Option<f32>; 3]) {
+        let tone = &mut self.tone;
+        tone.saturation = saturation.unwrap_or(tone.saturation);
+        tone.brightness = brightness.unwrap_or(tone.brightness);
+        tone.contrast = contrast.unwrap_or(tone.contrast);
+    }
     pub fn rand(&mut self) -> &mut Rand {
         &mut self.rand
     }

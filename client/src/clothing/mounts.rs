@@ -13,6 +13,7 @@ use crate::{
         look_changes::is_motorcycle,
     },
     items::{ItemDatabase, ItemInfo},
+    avatar::swimming::floats,
 };
 
 const SHIRT: usize = 1;
@@ -36,13 +37,9 @@ pub fn is_horse(id: u16) -> bool {
         | 10236 | 10248 | 10504 | 11310)
 }
 /// `IsSkateboard`.
-fn is_board(id: u16) -> bool {
+pub fn is_board(id: u16) -> bool {
     matches!(id, 1496 | 1740 | 1758 | 2574 | 3230 | 4990 | 6372 | 7918 | 8834 | 8948 | 9648 | 10390 | 10404 | 10878
         | 11140 | 11904)
-}
-/// `IsSurfboard`.
-fn is_surfboard(id: u16) -> bool {
-    matches!(id, 4822 | 4824 | 4826 | 4828 | 6996 | 9648 | 10390 | 10688 | 11670 | 12888 | 13322 | 13604)
 }
 /// `IsAComet`.
 fn is_comet(id: u16) -> bool {
@@ -115,7 +112,15 @@ fn seat(player: &Player) -> (f32, f32) {
     (down, low)
 }
 pub fn lift(player: &Player) -> f32 {
-    seat(player).0 + aloft(player)
+    seat(player).0 + aloft(player) + crate::clothing::surfing::lift(player)
+}
+/// Cars, comets, birds and locks: the rider holds on with both arms.
+pub fn drives(id: u16) -> bool {
+    is_car(id) || is_comet(id) || is_bird(id) || is_lock(id)
+}
+/// What is drawn three pixels up anyway, see `aloft`.
+pub fn raised(id: u16) -> bool {
+    matches!(id, 2216 | 6996) || is_comet(id) || is_bird(id) && id != 10688 || is_board(id)
 }
 /// What flies or glides is three pixels up (5.43 `GetClotingAvatarOffset` 140a2ac40), and two
 /// classes of horses have a height of their own (`GetAvatarOffset`).
@@ -172,14 +177,14 @@ fn halves(player: &Player, id: u16, feet: [f32; 2], low: f32, effect_ms: u64, ms
             8952 => [4., 0.],
             _ => [0.; 2],
         };
-    } else if is_board(id) || is_surfboard(id) || matches!(id, 2216 | 3074) {
+    } else if is_board(id) || floats(id) || matches!(id, 2216 | 3074) {
         column = match id {
             2216 => u32::from(pulse(ms, 300) > 0.),
             4990 => u32::from(player.pose.state == AnimationState::Air),
             _ => 0,
         };
         y = [match id {
-            _ if is_surfboard(id) || id == 1740 => 3.,
+            _ if floats(id) || id == 1740 => 3.,
             3230 | 7918 => 0.,
             2216 => 12.,
             2574 => 8.,
@@ -526,7 +531,10 @@ pub fn legless(player: &Player) -> bool {
         || is_lock(id)
         || matches!(id, 3074 | 4168 | 4628 | 5022 | 5212 | 5554 | 5566 | 6996 | 7518 | 7530 | 7756 | 7762 | 8494 | 9442
             | 9650 | 10668);
-    is_vehicle(id) && !standing || matches!(looks[PANTS], TAIL | 6294 | 6384 | 9950) || matches!(id, 8018 | 9034 | 10666)
+    let surfing = player.surfing();
+    (is_vehicle(id) && !standing || id == 10666) && !surfing
+        || matches!(looks[PANTS], TAIL | 6294 | 6384 | 9950)
+        || matches!(id, 8018 | 9034)
 }
 /// Riders whose legs never stretch.
 pub fn no_legs(player: &Player) -> bool {
@@ -541,7 +549,8 @@ pub fn no_legs(player: &Player) -> bool {
 /// How much longer the legs are drawn on boards, which are lower than the feet.
 pub fn leg_stretch(player: &Player) -> f32 {
     let id = player.looks()[SHOES];
-    if (is_board(id) || id == 3074) && !ghost(player) { 1. } else { 0. }
+    let low = is_board(id) || id == 3074 || crate::clothing::surfing::board_in_hand(player);
+    if low && !ghost(player) { 1. } else { 0. }
 }
 /// Sandals leave the foot visible.
 pub fn open(id: u16) -> bool {

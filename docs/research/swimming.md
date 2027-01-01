@@ -71,7 +71,7 @@ Recorded from the running 2.994 client on the private server (`docs/evidence/swi
 * Native draws no bubbles around an unequipped swimmer. The earlier Rust bubbles and its 65 degree side-to-side arm wave were invented and are gone.
 * The avatar shadow is one even tone: the silhouette is blended once, not limb by limb.
 
-Not covered: mounts, skateboards and other equipment branches of 1400bec2c, and the +1267 floating pose (faces 0 and 8). Remote avatars use the same code with the default caps.
+Not covered: mounts, skateboards and other equipment branches of 1400bec2c, and nothing of the floating pose: see `clothing.md`, Surfing. Remote avatars use the same code with the default caps.
 
 ## Low gravity
 

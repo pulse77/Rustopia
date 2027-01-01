@@ -31,6 +31,8 @@ pub struct Inventory {
     /// OnSendFavItemsList's second argument (5.63 GameLogic+0x520). `Some` once the
     /// server has sent the list, which only servers with the feature do.
     pub favourite_limit: Option<u32>,
+    /// The player has supported the game: items are recycled, not trashed.
+    pub supporter: bool,
     /// `action|itemfavourite` requests in flight (entry +0x15) and when they were sent
     /// (+0x18, app tick). A request older than 1000 ms no longer blocks another.
     pub favourite_pending: BTreeMap<u16, std::time::Duration>,
@@ -74,6 +76,7 @@ impl Default for Inventory {
             ready: false,
             favourites: Default::default(),
             favourite_limit: None,
+            supporter: false,
             favourite_pending: BTreeMap::new(),
             quick_events: Vec::new(),
             planter: [0; 3],

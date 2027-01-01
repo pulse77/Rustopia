@@ -249,6 +249,7 @@ impl Session {
         if player.clothing != clothing {
             player.clothing = clothing;
             player.styles.clothing_changed();
+            player.dressed();
             bump(&mut self.scene_revision);
         }
         Ok(())

@@ -5,6 +5,8 @@
 //! milliseconds / 1000; dt here is seconds supplied by the caller. This module
 //! introduces no timestep cap. The caller's physics timing policy is separate.
 
+use crate::clothing::surfing::Stance;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AnimationState {
     #[default]
@@ -94,6 +96,10 @@ pub struct PlayerAnimation {
     pub(crate) instrument: Option<crate::clothing::area_items::Instrument>,
     /// How tall the avatar is drawn; notes come from that height.
     pub(crate) height: f32,
+    /// Riding the water, and the mount's own arms and slower feet while swimming.
+    pub(crate) surf: crate::clothing::surfing::Stance,
+    pub(crate) mount: Option<([f32; 2], f32)>,
+    pub(crate) trots: bool,
 }
 
 /// 5.43 NetAvatar::OnSetCharacterState (Net/NetAvatar.c:18053): packet 20 `x` (+0x2c) is the
@@ -168,7 +174,7 @@ impl PlayerAnimation {
         }
         // 1400aada0: standing and walking under water keep the swimming face.
         if self.medium.wet && self.body_frame == 0 {
-            self.body_frame = SWIM_FACE;
+            self.body_frame = self.wet_face();
         }
         self.face_particles(dt);
     }
@@ -399,13 +405,46 @@ impl PlayerAnimation {
             self.air(grounded, vx, vy, dt);
             return;
         }
-        let kick = dt * 20.0 * vx.hypot(vy) / self.medium.limit;
+        self.body_frame = self.wet_face();
+        if self.surf != Stance::None {
+            self.surf(vx, dt);
+            return;
+        }
+        let kick = dt * 20.0 * vx.hypot(vy) / self.medium.limit * if self.trots { 0.5 } else { 1. };
         self.approach_bob(kick);
-        self.body_frame = SWIM_FACE;
         self.alternate();
+        if let Some((targets, rate)) = self.mount {
+            for (angle, target) in self.angles.iter_mut().zip(targets) {
+                approach_angle(angle, target.rem_euclid(360.), dt * rate);
+            }
+            return;
+        }
         let wrap = |v: f32| if v >= 360.0 { v - 360.0 } else { v };
         self.angles[0] = wrap(self.angles[0] + kick * 30.0);
         self.angles[1] = wrap(self.angles[0] + 180.0);
+    }
+
+    /// 5.43 `UpdateSwim` 140a62190 while `m_IsSurfing`: only the Boots of Deepest Winter step.
+    fn surf(&mut self, vx: f32, dt: f32) {
+        let walking = self.surf == Stance::Walking;
+        self.approach_bob(if walking { vx.abs() * dt * 20. / self.medium.limit } else { 0. });
+        self.alternate();
+        let (targets, rate) = match self.surf {
+            Stance::Walking => (self.bob.map(|bob| ((bob + 1.) * 20.).rem_euclid(360.)), 900.),
+            Stance::Seated => ([0.; 2], 900.),
+            _ => ([315., 45.], 300.),
+        };
+        for (angle, target) in self.angles.iter_mut().zip(targets) {
+            approach_angle(angle, target, dt * rate);
+        }
+    }
+    /// The face under water, or on it.
+    pub(crate) fn wet_face(&self) -> u8 {
+        match self.surf {
+            Stance::None => SWIM_FACE,
+            Stance::Standing => 8,
+            Stance::Seated | Stance::Walking => 0,
+        }
     }
 
     fn alternate(&mut self) {

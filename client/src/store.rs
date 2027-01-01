@@ -339,7 +339,9 @@ pub fn result_title(text: &str) -> &'static str {
     }
 }
 
-fn thousands(n: i64) -> String {
+/// `float_to_money`: a comma before every three digits.
+pub(crate) fn thousands(n: impl Into<i128>) -> String {
+    let n = n.into();
     let digits = n.unsigned_abs().to_string();
     let mut out = String::from(if n < 0 { "-" } else { "" });
     for (i, c) in digits.chars().enumerate() {

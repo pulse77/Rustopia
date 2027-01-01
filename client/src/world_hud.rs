@@ -773,7 +773,7 @@ fn slot(
 /// The gems, the level and the way to the shop.
 fn draw_purse(c: &mut Canvas, res: &Resources, hud: &Hud, v: [f32; 2]) {
     let [sx, sy] = [v[0] / 1536., v[1] / 1152.];
-    let balance = hud.gems.to_string();
+    let balance = crate::store::thousands(hud.gems);
     let (font, scale) = res.font(56. * sy);
     let right = 1460. * sx;
     let scale = scale.min((right - 16. * sx) / font.text_width(&balance, 1.).max(1.));
@@ -1063,7 +1063,7 @@ pub fn draw(
             "FAV"
         };
         let mut buttons = vec![
-            ("TRASH", Action::InventoryTrash),
+            (if inventory.supporter { "RECYCLE" } else { "TRASH" }, Action::InventoryTrash),
             ("STORE", Action::InventoryStore),
             ("DROP", Action::InventoryDrop),
             ("INFO", Action::InventoryInfo),

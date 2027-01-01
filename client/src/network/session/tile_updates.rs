@@ -342,6 +342,7 @@ impl Session {
         // against PlayerItems::Serialize).
         inventory.favourites = std::mem::take(&mut self.inventory.favourites);
         inventory.favourite_limit = self.inventory.favourite_limit;
+        inventory.supporter = self.inventory.supporter;
         inventory.favourite_pending = std::mem::take(&mut self.inventory.favourite_pending);
         self.inventory = inventory;
         self.sync_worn_items(&items);

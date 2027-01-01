@@ -92,7 +92,7 @@ you find one, and delete it when it is fixed.
   special buttons on the hub's world lists, closing fades, scrolling long descriptions, and the other `FTUESet` calls.
 - **Darkness** (`darkness.rs`): dark backgrounds, light tiles, torches and night vision were read in
   5.63 and seen in the Rust client only. In 5.43 only blocks, players, pets and the Phoenix Crown's fire
-  light tiles; fire trails do not. Missing: clothes with a render file are never told that they stand on a dark tile. Only read in 5.43: which
+  light tiles; fire trails do not. Only read in 5.43: which
   pets glow, the reset when a block changes and the drawing order.
 - **Checkout counter** (`checkout.rs`): its area and picture were read in 5.63. Server note: our server
   does not know item 9270, so only the Extractor Dynamo's outline was seen. No price or icon drawing
@@ -419,7 +419,7 @@ you find one, and delete it when it is fixed.
 - **Gem counter and slow connection** (`net_health.rs`): read in 5.63. The client counts gems it picks up
   itself and the number runs up with a sound; a later `OnSetBux` sets it. After 500 ms without an answer
   to a punch or a respawn the network icon blinks, after 30 s the client reconnects. Missing: the pearl
-  panel, the number's separators, the captcha that the timeout closes, and the 15 s wait with the store
+  panel, the captcha that the timeout closes, and the 15 s wait with the store
   open. The icon and the timeout have unit tests only.
 - **Dialog groups and settings** (`dialog_choices.rs`): checkbox groups that keep one box, and the two
   texts sent after OK in Personal Settings (`setFilter`, `setOnlyFriendsChat`), read in 5.63. Missing:
@@ -451,6 +451,7 @@ you find one, and delete it when it is fixed.
   (`network/session/avatar_updates.rs` `remote_punch`), not for thrown items. 5.63 ignores update 23 from the
   server too (its switch at 0x1405683f0 has no case for it). Whether biting and the mod fights now start is untested.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
-  and `OnDisableRemoveIAPScreen` are only stored. `OnSetBux` does not read the supporter values.
+  and `OnDisableRemoveIAPScreen` are only stored. The supporter value of `OnSetBux` renames
+  TRASH to RECYCLE (5.63 `14055eaa0`); the super supporter's is not read.
 - **Instruments:** the note particles of `OnParticleEffect` (0x4a-0x4c, 0xe0) are drawn. Their
   fourth value shifts the pitch (`14046f8c0`). Not compared with the running original.

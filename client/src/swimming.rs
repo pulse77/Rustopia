@@ -54,7 +54,8 @@ impl Footing {
     /// boards hold the player at the surface for three seconds (5.63 constant 0x141b14790)
     /// after entering water; dinghies and jet skis on the feet have no time limit.
     /// Touching ground ends it.
-    pub fn enter_water(&mut self, wet: bool, grounded: bool, worn: &[u16; 9], dt: f32) {
+    /// `file` is for a board whose render file says so, in the same slots.
+    pub fn enter_water(&mut self, wet: bool, grounded: bool, worn: &[u16; 9], file: bool, dt: f32) {
         if grounded {
             self.board = false;
         }
@@ -62,9 +63,9 @@ impl Footing {
             self.water_time = None;
             return;
         }
-        let board = |id| floats(id);
+        let board = |id| floats(id) || floating_class(id);
         if self.water_time.is_none() {
-            self.board |= board(worn[HAND]) || board(worn[FEET]) || matches!(worn[FEET], 7518 | 7530);
+            self.board |= file || board(worn[HAND]) || board(worn[FEET]) || matches!(worn[FEET], 7518 | 7530);
         }
         let elapsed = self.water_time.map_or(0., |t| t + dt);
         self.water_time = Some(elapsed);
@@ -77,16 +78,30 @@ impl Footing {
     pub fn floating(&self) -> bool {
         self.board && self.water_time.is_some()
     }
+    /// `m_IsSurfing`, which also lasts through a jump out of the water.
+    pub fn surfing(&self) -> bool {
+        self.board
+    }
+    /// 5.43 `NetAvatar::OnSetClothing` (Net/NetAvatar.c:10096): other clothes end the ride unless
+    /// a board is among them. A file counts in the hand only.
+    pub fn dressed(&mut self, worn: &[u16; 9], file: bool) {
+        self.board &= file || floats(worn[HAND]) || floats(worn[FEET]) || floating_class(worn[HAND]);
+    }
 }
 
 /// Items that float on water from the hand or feet slot: 5.63 FUN_140669d60. 2.994
-/// 14024b4bc knew only the four Surfboards and the Fishing Dinghy. 5.63 also asks the
-/// item's render object (vtable +0x290), which is not modelled.
+/// 14024b4bc knew only the four Surfboards and the Fishing Dinghy.
 pub fn floats(id: u16) -> bool {
     matches!(
         id,
         4822 | 4824 | 4826 | 4828 | 6996 | 9648 | 10390 | 10688 | 11670 | 12888 | 13322 | 13604
     )
+}
+
+/// The classes that say yes when 5.63 asks the item's render object (vtable +0x290) and are not in
+/// that list: Cruisin' Crab and Snowboard. Render files have the option `IsSurfboard`.
+pub fn floating_class(id: u16) -> bool {
+    matches!(id, 12238 | 12878)
 }
 
 /// Windows 140240ecc speed cap: sticky ground 60%, glue without a background 50%, ghosts 330.
@@ -265,23 +280,23 @@ mod tests {
         for id in [9648, 13604] {
             worn[FEET] = id;
             let mut footing = Footing::default();
-            footing.enter_water(true, false, &worn, 0.017);
+            footing.enter_water(true, false, &worn, false, 0.017);
             assert!(footing.floating(), "{id}");
             // Ordinary boards sink after three seconds.
-            footing.enter_water(true, false, &worn, 3.1);
+            footing.enter_water(true, false, &worn, false, 3.1);
             assert!(!footing.floating(), "{id}");
         }
         // A Jet Ski on the feet lasts.
         worn[FEET] = 7518;
         let mut footing = Footing::default();
-        footing.enter_water(true, false, &worn, 0.017);
-        footing.enter_water(true, false, &worn, 10.);
+        footing.enter_water(true, false, &worn, false, 0.017);
+        footing.enter_water(true, false, &worn, false, 10.);
         assert!(footing.floating());
         // Only the hand and feet slots float.
         worn = [0; 9];
         worn[BACK] = 9648;
         let mut footing = Footing::default();
-        footing.enter_water(true, false, &worn, 0.017);
+        footing.enter_water(true, false, &worn, false, 0.017);
         assert!(!footing.floating());
     }
 

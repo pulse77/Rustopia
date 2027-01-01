@@ -44,7 +44,7 @@ Priority is the priority for aligning the client with 5.43/5.63.
 | 12 | `glides` `swimming.rs:179-193`, Leaf Propeller `swimming.rs:196` | gravity lists :23578-23662 | Match | Same IDs: hand 1020,1876,7034,7696,9424,10186,10714,11292,13694,14238; feet 3074,6372,7144,10666; hat 5278,5322,9132,13370,13610,14022; back 1762,1784,4880,5206,6758,8286,8552,9088,10718,10754; pants 4946; face `IsElepant` 7836–7842; hair 5482; neck 5200,10632,10634,11318; `m_flags2&0x40000`. Leaf Propeller (13610) skips the `m_flags&0x10000` gate in both | – |
 | 13 | Glide/double-jump packet flags (none; `avatar.rs:849` only scales gravity) | gravity :23590-23656 (`|0x40000` hand item, `|0x80000` back item); OnJump :8175-8195 (`|0x80000` B-capes/7582, `|0x4000000` double-jump wings list) | Missing in Rust | Rust never sets `0x40000`, `0x80000` or `0x4000000`, so other clients will not animate parasols, wings or double-jump effects for the local player | Med |
 | 14 | `buoyant` + water branch `avatar.rs:888-891`, `swimming.rs:197` | gravity :23697-23712 | Match | neck 1666/7516, hand 1668/6320: g = −400×0.03 = −12; when sinking g = −400×0.8 = −320 and vy capped to 400×0.1 = 40 | – |
-| 15 | `Footing::enter_water`/`floats` `swimming.rs:66-99` | `ProcessTileWeAreOverLocalOrNot` 140b882a0 :16753-16796 | Partial | 5.43: surf if `IsSurfboard(hand|feet)`, feet 7518/7530, or the render-object vfunc +0x278. It ends after `c_WATER_LEVITATION_TIME 3000` ms unless feet 6996/7518/7530, and ends on ground. Rust timing and lasting feet ✓. Its ID list is the 5.63 one (no `IsSurfboard` function) | Low |
+| 15 | `Footing::enter_water`/`floats` `swimming.rs:66-99` | `ProcessTileWeAreOverLocalOrNot` 140b882a0 :16753-16796 | Partial | 5.43: surf if `IsSurfboard(hand|feet)`, feet 7518/7530, or the render-object vfunc +0x278. It ends after `c_WATER_LEVITATION_TIME 3000` ms unless feet 6996/7518/7530, and ends on ground. Rust timing and lasting feet ✓. Its ID list is the 5.63 one. Since 2027-01-01 the classes 12238 and 12878 and the files' `IsSurfboard` count too, for every avatar | Low |
 | 16 | Horizontal input/accel `avatar.rs:903-937` | `NetControllerLocal::OnUpdate` 140b9a800 `Net/NetControllerLocal.c:167-280`, `ProcessAcceleration` 140b82e80 `Net/NetAvatar.c:13219-13300` | Match | ±`m_baseAccel`; `m_flags2` bit 11 reverses (Rust `state[1]&(1<<11)`); facing set per key, right wins. Ice ×0.15 when vy ≤ 0, hurt ×0.15. Integrate and clamp to ±limit, else accel=0. Input blocked when `freezeState!=NO` or `m_flags` bit 11 | – |
 | 17 | `speed_limit` `swimming.rs:102-109` | `ProcessAcceleration` :13262-13290 | Match | water limit when underwater and not ghost; mud ×0.6; tile-over `TILE_FLAG_GLUED 0x800` with bg 0 ×0.5; ghost 330 overrides | – |
 | 18 | Drag `avatar.rs:940-942` | `ProcessAcceleration` :13408-13414 | Match | `SetFloatWithTarget(vx,0,1200*dt)` only when accel==0 and not hurt and not ice | – |
@@ -147,7 +147,7 @@ Priority is the priority for aligning the client with 5.43/5.63.
 - **Gravity Well** item 6772 behaviour and constants (60, ×3, ×7, 16 px).
 - **Crush death** (§3.1) in 5.63 `ProcessTileWeAreDirectlyOver`.
 - **16 s held-key release** and the auto-run items 4260/9420.
-- **Surf item list** (row 15). Check 5.63 `IsSurfboard` against Rust `floats()`.
+- **Surf item list** (row 15). Checked: the list is that of 5.63 `14051c465`.
 
 ## 5. Caveats
 

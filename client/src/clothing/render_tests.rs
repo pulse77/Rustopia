@@ -182,8 +182,18 @@ fn hidden_and_dead_wearers_have_no_particles() {
     let hide = r#"<RenderOptions><Default><Set name="HideParticlesOnTransform">true</Set></Default></RenderOptions>"#;
     let dead = Input { action: item_renderer::action("DIE"), ..input() };
     let unseen = Input { invisible: true, ..input() };
+    let ghost = Input { zombie: true, ..input() };
     let changed = Input { transformed: true, ..input() };
-    let cases = [("", unseen, true), ("", changed, true), ("", dead.clone(), false), (hide, dead.clone(), true)];
+    let fighter = Input { fighter: true, ..input() };
+    let cases = [
+        ("", unseen, true),
+        ("", ghost, true),
+        ("", changed.clone(), false),
+        (hide, changed, true),
+        (hide, fighter, true),
+        ("", dead.clone(), false),
+        (hide, dead.clone(), true),
+    ];
     for (options, state, hides) in cases {
         let mut wardrobe = wear(HAT, 10, file(&format!("{GLITTER}{options}"), ""), &input());
         let slot = effects(&mut wardrobe).0[0].0;
@@ -208,7 +218,7 @@ fn a_death_effect_outlives_the_particles_it_replaces() {
     );
     let mut wardrobe = wear(HAT, 10, file(&data, ""), &input());
     let glitter = effects(&mut wardrobe).0[0].0;
-    let dead = Input { action: item_renderer::action("DIE"), transformed: true, ..input() };
+    let dead = Input { action: item_renderer::action("DIE"), zombie: true, ..input() };
     wardrobe.advance(dead.clone(), WHITE, [0.; 2], &[], false);
     let (held, stopped) = effects(&mut wardrobe);
     assert_eq!((held.len(), stopped), (1, vec![glitter]));

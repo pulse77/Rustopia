@@ -481,7 +481,7 @@ fn lead(player: &mut Player, before: &Before, dt: f32) {
         approach_angle(&mut pose.angles[1], -45., 384. * dt);
     }
     if pose.medium.wet {
-        pose.body_frame = 28;
+        pose.body_frame = pose.wet_face();
     }
 }
 

@@ -417,6 +417,7 @@ impl Step<'_> {
             respawn: respawn.map(|v| v as f32 * 32. + 16.),
             respawned,
             aimed: aimed.unwrap_or_default(),
+            dark_tile: crate::avatar::swimming::center_tile(self.world, player).is_some_and(|tile| tile.darkened(self.items)),
             ..Default::default()
         };
         let mut wardrobe = std::mem::take(&mut player.wardrobe);

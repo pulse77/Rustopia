@@ -1,7 +1,7 @@
 //! Layered Windows avatar. See docs/research/avatar-rendering-research/.
 use crate::clothing::{
     effects::{self as effects, Sprite},
-    mounts,
+    mounts, surfing,
 };
 use crate::{
     assets::TextureData,
@@ -337,6 +337,8 @@ pub(crate) fn figure_layers<'a>(
         1 | 6 | 8 => part::BODY,
         _ => 0,
     };
+    // A surfer's ordinary shoes and bare feet give way to the board.
+    let afloat = whole && surfing::hides_shoes(player);
     let own = |result: &mut Vec<Layer<'a>>, list: &str| {
         let on = match list {
             "RenderHat" | "RenderBackHat" | "RenderHair" | "RenderBackHair" => part::HEAD,
@@ -347,7 +349,7 @@ pub(crate) fn figure_layers<'a>(
             "RenderBackHandItem" | "HandUnderBackArm" | "HandOverBackArm" => part::BACK_ARM,
             _ => 0,
         };
-        if hidden(on) || fighter && list.contains("Hand") {
+        if hidden(on) || fighter && list.contains("Hand") || afloat && list == "RenderShoes" {
             return;
         }
         let shown = ["RenderHat", "RenderBackHat", "RenderHair", "RenderBackHair", "RenderFaceItem"];
@@ -842,12 +844,13 @@ pub(crate) fn figure_layers<'a>(
         };
         let Some((asset, [column, pair])) = look.feet.or_else(plain).filter(|_| feet) else { return };
         for i in 0..2 {
-            let mut foot = Layer::base(asset, [32, 32], [center, sole + steps[i]], 2, skin);
+            let down = if whole && surfing::board_in_hand(player) { 1. } else { 0. };
+            let mut foot = Layer::base(asset, [32, 32], [center, sole + steps[i] + down], 2, skin);
             foot.cell = [column, pair * 2 + 1 - i as u32];
             result.push(foot);
         }
     };
-    let push_shoes = |result: &mut Vec<Layer<'a>>| if !feet {
+    let push_shoes = |result: &mut Vec<Layer<'a>>| if !feet || afloat {
     } else if fighter {
         let figure = effects::Figure { bottom: bottom + raised, ..figure };
         result.extend(crate::body_effects::fighter_layers(player, db, figure).into_iter().map(Layer::from));
@@ -888,6 +891,9 @@ pub(crate) fn figure_layers<'a>(
                 let at = [center + side * half.at[0], sole + half.at[1]];
                 let mut foot = Layer::base(sheet.asset, [32, 32], at, 2, sheet.tint);
                 foot.cell = [sheet.cell[0] + half.column, sheet.cell[1] * 2 + 1 - i as u32];
+                if whole && item == 9648 && player.surfing() {
+                    foot.cell = surfing::cells(item)[i];
+                }
                 result.push(foot);
                 if let Some(seed) = seed {
                     foot.cell[0] += 1;
@@ -895,7 +901,7 @@ pub(crate) fn figure_layers<'a>(
                     foot.tint = if own { skin } else { color(combine(seed.seed_overlay_color, other)) };
                     result.push(foot);
                 }
-                if whole && item == id {
+                if whole && item == id && !player.surfing() {
                     let figure = effects::Figure { bottom: sole + steps[i], ..figure };
                     result.extend(crate::body_effects::shoe_wings(player, db, figure, i == 1).map(Layer::from));
                 }
@@ -1002,6 +1008,16 @@ pub(crate) fn figure_layers<'a>(
     if mounted.is_none() && !between {
         push_shoes(&mut result);
         own(&mut result, "RenderShoes");
+    }
+    // The board from the hand is under the feet of somebody who rides it.
+    if let Some(board) = surfing::carried_board(player).filter(|_| whole && legs && player.surfing())
+        && let Some(asset) = worn(db, board).and_then(|item| std::str::from_utf8(&item.texture).ok())
+    {
+        for cell in surfing::cells(board) {
+            let mut half = Layer::base(asset, [32, 32], [center, sole + 3.], 2, tint);
+            half.cell = cell;
+            result.push(half);
+        }
     }
     put(&mut result, 1, wearable(1));
     own(&mut result, "RenderShirt");
@@ -1270,6 +1286,10 @@ fn held_item<'a>(
     // 5.63 `140410ece`: hand item 3300 (0xce4) is never drawn in the hand.
     if id == 0xce4 {
         id = 0;
+    }
+    let board = surfing::carried_board(player).is_some();
+    if board && player.surfing() {
+        return;
     }
     let Some(item) = worn(db, id) else { return };
     let Ok(asset) = std::str::from_utf8(&item.texture) else { return };

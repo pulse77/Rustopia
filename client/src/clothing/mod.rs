@@ -38,7 +38,11 @@ pub mod punch_poses;
 pub mod punch_types;
 pub mod punches;
 pub mod render;
+/// Riding the water on a board.
+pub mod surfing;
 /// Items whose pictures depend on what their wearer did before.
 pub mod timed;
+/// What skates, jet skis, star fighters and mud throw up.
+pub mod trails;
 /// Items that turn the wearer into another figure, or carry the wearer.
 pub mod transformations;
