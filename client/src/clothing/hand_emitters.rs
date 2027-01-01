@@ -91,7 +91,7 @@ fn worn(player: &Player) -> Vec<(u32, Emit)> {
         }
         SCORPION_STAFF if walks && player.velocity[0] != 0. => {
             let angle = if player.facing_left { 180. } else { 10. };
-            vec![(slot(hand, 0), Emit { angle, scale: sx, ..Emit::new(0x1c4, body.at(32., -16.)) })]
+            vec![(slot(hand, 0), Emit { angle, scale: sx, ..Emit::new(0x1c4, crate::clothing::emitters::slot_place(player)) })]
         }
         TORCH if looks[SHIRT] != 0x2740 && !crate::furniture::sleeping_on_bed(player) => {
             let seat = &player.extra.seat;
@@ -101,7 +101,7 @@ fn worn(player: &Player) -> Vec<(u32, Emit)> {
                 None => body.at(-7. * sx, -40. * sy),
             };
             let angle = if punching(player).is_some() { 1.5 } else { 1. };
-            vec![(slot(hand, 0), Emit { angle, target: at, ..Emit::new(0x21c, at) })]
+            vec![(slot(hand, 0), Emit { angle, target: at, ..Emit::new(0x21c, crate::clothing::emitters::slot_place(player)) })]
         }
         _ => Vec::new(),
     }

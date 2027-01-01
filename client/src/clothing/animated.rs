@@ -78,6 +78,8 @@ const GLORY: u16 = 13106;
 const GLORY_2: u16 = 13108;
 const PUMPKIN: u16 = 10166;
 const ZOMBIE_HORSE: u16 = 10236;
+const SURFBOARD: u16 = 9648;
+const SURF: &str = "game/io_gosb.rttex";
 const WIND_SURFER: u16 = 13604;
 const STAR_AURA: u16 = 11352;
 const COVERED_CAPES: [u16; 4] = [8576, 8578, 8580, 8582];
@@ -107,6 +109,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         PETALS | PETALS_2 => &[PARTICLES11],
         GLORY | GLORY_2 => &[LARGE9],
         PUMPKIN => &[PARTICLES5],
+        SURFBOARD => &[SURF],
         ZOMBIE_HORSE => &["game/player_feet14.rttex"],
         WIND_SURFER => &["game/particles_large10.rttex"],
         STAR_AURA => &[LARGE4],
@@ -412,6 +415,8 @@ pub struct State {
     since: f32,
     punching: bool,
     air: f32,
+    /// Milliseconds since the last landing.
+    ground: f32,
     walk: f32,
     second: f32,
     /// The clock of the cape's glow; a punch leaves it at the end of the bright part.
@@ -444,6 +449,8 @@ pub struct State {
     blade: f32,
     blade_angle: f32,
     target: [f32; 2],
+    /// Milliseconds since the star aura lit up, while it is lit.
+    star: Option<f32>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -452,6 +459,7 @@ impl Default for State {
             since: 60_000.,
             punching: false,
             air: 0.,
+            ground: 60_000.,
             walk: 0.,
             second: 0.,
             cape: 0.,
@@ -479,6 +487,7 @@ impl Default for State {
             blade: 0.,
             blade_angle: 0.,
             target: [0.; 2],
+            star: None,
         }
     }
 }
@@ -500,6 +509,12 @@ pub fn update(player: &mut Player, dt: f32) {
     let state = &mut player.clothing_punches.animated;
     let calm = state.calm;
     state.calm = if idle { calm + dt } else { 0. };
+    // `EnableGlowAura`: with a punch or a second jump, and again while the punch goes on.
+    state.star = if m.punching && !state.punching || twice && state.second == 0. {
+        Some(0.)
+    } else {
+        state.star.map(|ms| ms + dt * 1000.).and_then(|ms| if ms < 800. { Some(ms) } else { m.punching.then_some(0.) })
+    };
     state.second = if twice { state.second + dt * 1000. } else { 0. };
     state.target = target.unwrap_or(state.target);
     if let Some(id) = signs {
@@ -521,6 +536,7 @@ impl State {
         self.cape = if self.punching && !m.punching { 2000. } else { self.cape + ms };
         self.punching = m.punching;
         self.air = if m.on_ground { 0. } else { self.air + ms };
+        self.ground = if m.on_ground { self.ground + ms } else { 0. };
         self.walk = if m.on_ground && m.velocity[0] != 0. { self.walk + ms } else { 0. };
         let fade = |value: &mut f32, on: bool, up: f32, down: f32| {
             *value = (*value + if on { up * dt } else { -down * dt }).clamp(0., 1.);
@@ -592,6 +608,15 @@ impl State {
     }
 }
 
+/// `BlinkEffectLogics`: the whole wearer is white for the first 0.3 s of lit wings of glory.
+pub fn blinks(player: &Player) -> bool {
+    matches!(player.looks()[6], GLORY | GLORY_2)
+        && !player.dead
+        && player.state[0] & 1 << 16 == 0
+        && !matches!(player.pose.emote(), Some(crate::emotes::Emote::Sleep))
+        && matches!(player.clothing_punches.animated.glory, Glory::Lit(t) if t <= 300.)
+}
+
 /// Changes what the table has for item `id`; `out` holds only those pictures.
 pub fn adjust(id: u16, list: &str, player: &Player, m: Motion, ms: u64, out: &mut Vec<Sprite<'static>>) {
     let state = &player.clothing_punches.animated;
@@ -615,17 +640,7 @@ pub fn adjust(id: u16, list: &str, player: &Player, m: Motion, ms: u64, out: &mu
         // `HeadlessHorsemanRenderObject::RenderHat`: the head lags behind who walks and swings out
         // when they stop. The table has its bobbing, which a walk ends.
         (PUMPKIN, "RenderHat") => {
-            let wave = |period: f32, t: f32| (t / period * std::f32::consts::TAU).sin();
-            let side = if m.left { 1. } else { -1. };
-            let most = player.pace()[0].max(1.);
-            let (share, lift) = if state.slow > 0. {
-                let (top, t) = (state.top.abs() / most, state.slow);
-                let fades = 1. - t / (top * 800.).max(1.);
-                (if fades > 0. { wave(533., t) * fades * -side * top } else { 0. }, 0.)
-            } else {
-                let slow = 1. - (m.velocity[0].abs() / most).min(1.);
-                ((1. - slow * slow) * side, 1. - wave(1000., (ms % 1000) as f32))
-            };
+            let (share, lift) = pumpkin_swing(player, m, ms);
             for one in out {
                 one.alignment = 1;
                 one.anchor = [one.anchor[0] + 16. * share, one.anchor[1] - 16. + lift];
@@ -633,10 +648,19 @@ pub fn adjust(id: u16, list: &str, player: &Player, m: Motion, ms: u64, out: &mu
             }
         }
         // `AnimateHorseIdle`: after two seconds it shakes its head now and then.
-        (ZOMBIE_HORSE, "RenderShoes") if state.slow > 2000. => {
-            let n = ((state.slow - 2000.) / 100.) as usize % 14;
-            let column = [2, 3, 4, 5].get(n).copied().unwrap_or(0);
-            out.iter_mut().for_each(|one| one.cell[0] = column);
+        // Each half follows its foot.
+        (ZOMBIE_HORSE, "RenderShoes") => {
+            let feet = player.wardrobe.feet(player.pose.bob);
+            let column = if state.slow > 2000. {
+                let n = ((state.slow - 2000.) / 100.) as usize % 14;
+                [2, 3, 4, 5].get(n).copied().unwrap_or(0)
+            } else {
+                u32::from(m.velocity[0] != 0. && feet[0] < -0.5)
+            };
+            for (one, foot) in out.iter_mut().zip([feet[1], feet[0]]) {
+                one.cell[0] = column;
+                one.anchor[1] += foot * 0.5;
+            }
         }
         (WIND_SURFER, "RenderBehind") => {
             for one in out {
@@ -645,10 +669,23 @@ pub fn adjust(id: u16, list: &str, player: &Player, m: Motion, ms: u64, out: &mu
             }
         }
         // The flames start with two cells of their own.
-        (STAR_AURA, "RenderAura") if !m.on_ground => {
+        // `GoAnywhereSurfboardRenderObject::RenderBehind`: after landing the wave rises first.
+        (SURFBOARD, "RenderBehind") if state.ground < 225. => {
+            out.iter_mut().for_each(|one| one.cell = [(state.ground / 225.).round() as u32, 0]);
+        }
+        (STAR_AURA, "RenderAura") => {
             let n = (state.air / 80.) as u32;
             let column = if n < 2 { 10 + n } else { 12 + (n - 2) % 3 };
             out.iter_mut().filter(|one| one.cell[0] >= 10).for_each(|one| one.cell[0] = column);
+            // While it is lit it stands still under its white picture.
+            if let (Some(ms), Some(star)) = (state.star, out.iter().position(|one| one.cell[0] < 8)) {
+                out[star].cell[0] = 0;
+                let mut white = out[star].clone();
+                white.cell[0] = 8;
+                let alpha = f32::from(white.tint[3]) * ((ms / 1000. * std::f32::consts::TAU).sin() * 0.5 + 0.5);
+                white.tint[3] = alpha as u8;
+                out.insert(star + 1, white);
+            }
         }
         // The blade is thrown, and its chain is gone until it is back.
         (CHAIN_SCARF | CHAIN_SCARF_2, "RenderBehind" | "RenderInFront") if state.blade > 0. => out.clear(),
@@ -758,7 +795,12 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
                 Bloom::Punch => 1.,
                 _ => 1. - (state.petals.glow / 1000. - 1.).abs(),
             };
+            // `PetalsOfPurityRenderObject::RenderAura`: higher on the bumble bot.
+            let looks = player.looks();
+            let bot = looks[3] == 7384 && looks[2] != 3464 && looks[1] != 10048 && !player.extra.seat.sitting;
+            let lift = if bot { -6. } else { 0. };
             for ([x, y], angle, low) in state.petals.places() {
+                let y = y + lift;
                 let row = u32::from(id == PETALS_2) + if low { 3 } else { 1 };
                 for (column, light) in [(15, 1.), (16, light)] {
                     let before = pen.out.len();
@@ -867,6 +909,10 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
                 }
             }
         }
+        // And a jump leaves it behind.
+        (SURFBOARD, "RenderBehind") if !m.on_ground && state.air < 225. && !fig.shadow && visible(player, m) => {
+            pen.put(SURF, 64, [1 - (state.air / 225.).round() as u32, 0], [0.; 2], 1.);
+        }
         (JETPACK, "RenderBackpack") if !m.on_ground => {
             pen.left = false;
             pen.put(LARGE8, 64, [((state.air / 50.) as u32).min(6), 7], [0., 16.], 1.);
@@ -954,6 +1000,31 @@ fn zodiac(id: u16) -> usize {
     [RABBIT, DRAGON, LION].iter().position(|one| *one == id).unwrap_or(0)
 }
 /// Some classes draw nothing around the hidden, ghosts and who wears the Stealth Device.
+fn pumpkin_swing(player: &Player, m: Motion, ms: u64) -> (f32, f32) {
+    let state = &player.clothing_punches.animated;
+    let wave = |period: f32, t: f32| (t / period * std::f32::consts::TAU).sin();
+    let side = if m.left { 1. } else { -1. };
+    let most = player.pace()[0].max(1.);
+    if state.slow > 0. {
+        let (top, t) = (state.top.abs() / most, state.slow);
+        let fades = 1. - t / (top * 800.).max(1.);
+        (if fades > 0. { wave(533., t) * fades * -side * top } else { 0. }, 0.)
+    } else {
+        let slow = 1. - (m.velocity[0].abs() / most).min(1.);
+        ((1. - slow * slow) * side, 1. - wave(1000., (ms % 1000) as f32))
+    }
+}
+/// The middle of the floating head of 10166, from the feet, and its turn.
+pub fn pumpkin(player: &Player) -> ([f32; 2], f32) {
+    if player.looks()[0] != PUMPKIN {
+        return Default::default();
+    }
+    let ms = player.pose.clock;
+    let (m, idle) = (Motion::of(player), player.clothing_punches.animated.slow > 0.);
+    let bob = if idle { ((ms % 1000) as f32 / 1000. * std::f32::consts::TAU).sin() - 1. } else { 0. };
+    let share = pumpkin_swing(player, m, ms).0;
+    ([16. * share, -32. + bob + crate::avatar_render::body_lift_at(player, ms)], 30. * share)
+}
 fn visible(player: &Player, m: Motion) -> bool {
     !m.hidden && !m.ghost && player.pose.state != AnimationState::Dead && player.looks()[1] != crate::clothing::shots::STEALTH_DEVICE
 }

@@ -14,6 +14,7 @@ use crate::{
     },
     items::{ItemDatabase, ItemInfo},
     avatar::swimming::floats,
+    world::World,
 };
 
 const SHIRT: usize = 1;
@@ -22,6 +23,7 @@ const SHOES: usize = 3;
 /// Mermaid Tail, which has no legs.
 const TAIL: u16 = 3464;
 const GROWFORMER: u16 = 7384;
+const RAPTOR_LEGS: u16 = 6294;
 
 /// `GetCarItemTypes`.
 pub fn is_car(id: u16) -> bool {
@@ -68,8 +70,20 @@ pub fn skates(player: &Player) -> bool {
     is_board(id)
         || crate::avatar::swimming::floats(id)
         || crate::avatar::swimming::floating_class(id)
-        || matches!(id, 11468 | 11532 | 12050 | 13334 | 14024)
+        || matches!(id, 11468 | 11532 | 12050)
+        || skateboards(id)
         || player.surfing()
+}
+/// Blingin' Board and Black Blingin' Board.
+pub fn skateboards(id: u16) -> bool {
+    matches!(id, 13334 | 14024)
+}
+/// Whether a skateboard is in the hand of its wearer, who jumps.
+pub fn holds_board(player: &Player) -> bool {
+    skateboards(player.looks()[SHOES])
+        && player.pose.state == AnimationState::Air
+        && player.pose.interaction.is_none()
+        && !player.dead
 }
 /// `IsRiding`, 5.63 `1403bc4a0`, with the classes that are cars (+0x240).
 pub fn rides(player: &Player) -> bool {
@@ -232,6 +246,11 @@ fn halves(player: &Player, id: u16, feet: [f32; 2], low: f32, effect_ms: u64, ms
     } else if matches!(id, 8370 | 8512) {
         y = [first + 1., second + 1.];
     }
+    if skateboards(id) {
+        // `GenericSkateboardRenderObject::RenderFeet`: in a jump the board is in the hand.
+        column = u32::from(holds_board(player));
+        y = [if player.looks()[PANTS] == RAPTOR_LEGS { 9. } else { 6. }; 2];
+    }
     if matches!(id, 7146 | 7976 | 9360 | 10066 | 11310) && m.punching {
         column += (ms / effect_ms.max(1) & 1) as u32 * 2;
     }
@@ -291,7 +310,7 @@ pub fn steeds(player: &Player, feet: [f32; 2], ms: u64) -> Vec<Steed> {
         return Vec::new();
     }
     let plough = matches!(shoes, 5022 | 5212);
-    let drop = player.velocity[1] / 50. - 0.5;
+    let drop = player.clothing_punches.harness;
     (if plough { 1 } else { 0 }..2u64)
         .map(|n| {
             let mut at = [24. + 8. * n as f32, drop];
@@ -351,8 +370,82 @@ pub fn carriage_lift(player: &Player) -> f32 {
     let looks = player.looks();
     if looks[SHOES] == 7908 && looks[PANTS] != TAIL { -9. } else { 0. }
 }
+/// Jet Ski Chariot, 5.43 `JetSkiChariotRenderObject`: a jet ski pulls its wearer.
+const TOWED_SKI: u16 = 10390;
+const SKI_SHEET: &str = "game/particles6.rttex";
+const ROPE_SHEET: &str = "game/particles4.rttex";
+
+pub fn tows(player: &Player) -> bool {
+    player.looks()[SHOES] == TOWED_SKI && !ghost(player)
+}
+/// Where the jet ski is from the sole, before a block lifts it.
+fn ski_place(player: &Player) -> [f32; 2] {
+    let m = Motion::of(player);
+    let level = m.velocity[1] == 0. && m.on_ground;
+    let drop = if level { 0. } else { player.clothing_punches.harness * 3. };
+    [48., -16. + drop + if player.looks()[PANTS] == RAPTOR_LEGS { 3. } else { 0. }]
+}
+/// What `AvatarRenderData::Update` (5.43 140a3f3c0) keeps of whatever is pulled.
+pub fn pull(player: &mut Player, world: &World, db: &ItemDatabase, dt: f32) {
+    if !dt.is_finite() {
+        return;
+    }
+    let goal = player.velocity[1] / 50. - 0.5;
+    let harness = &mut player.clothing_punches.harness;
+    *harness += (goal - *harness) * (1. - 0.9_f32.powf(dt * 60.));
+    player.clothing_punches.ski = 0.;
+    if !tows(player) || player.velocity[1] <= 0. {
+        return;
+    }
+    // In a fall it stays on top of a block, and climbs up to three.
+    let [x, y] = ski_place(player);
+    let side = if player.facing_left { -1. } else { 1. };
+    let sole = player.position[1] + player.size[1];
+    let at = [player.position[0] + player.size[0] * 0.5 + side * x, sole + y];
+    let mut foot = at[1] + 17.;
+    for _ in 0..3 {
+        let tile = [at[0], foot].map(|v| (v / 32.).floor() as i32);
+        let Ok(index) = crate::interaction::index(world, tile) else { break };
+        if !crate::darkness::blocks_light(world, db, index) {
+            break;
+        }
+        foot = tile[1] as f32 * 32. + 16. - 17.;
+    }
+    player.clothing_punches.ski = foot - 17. - at[1];
+}
+/// The jet ski and its rope, over the shoes.
+pub fn towed(player: &Player, fig: Figure) -> Option<[Sprite<'static>; 2]> {
+    if !tows(player) {
+        return None;
+    }
+    let side = if player.facing_left { -1. } else { 1. };
+    let [x, y] = ski_place(player);
+    let at = [fig.center + side * x, fig.bottom + y + player.clothing_punches.ski];
+    let ski = Sprite { flipped: player.facing_left, ..Sprite::new(SKI_SHEET, [12, 5], at, 1, fig.tint) };
+    let m = Motion::of(player);
+    let mut angle = 3.;
+    if m.velocity[1] != 0. || !m.on_ground {
+        let drop = player.clothing_punches.harness * 3.;
+        angle += drop.atan2(x).to_degrees();
+    }
+    // It turns about the end in the hand.
+    let (sin, cos) = (side * angle).to_radians().sin_cos();
+    let half = side * 32. * 1.4 * 0.5;
+    let hand = [fig.center + side * 12., fig.bottom - 14. + if player.looks()[PANTS] == RAPTOR_LEGS { 3. } else { 0. }];
+    let middle = [hand[0] + cos * half, hand[1] + sin * half];
+    let rope = Sprite {
+        flipped: player.facing_left,
+        angle: side * angle,
+        scale: [1.4, 0.125],
+        ..Sprite::new(ROPE_SHEET, [11, 2], middle, 1, fig.tint)
+    };
+    Some([ski, rope])
+}
 /// The sheets of the animals in front of shoes `id`.
 pub fn sheets(db: &ItemDatabase, id: u16) -> Vec<String> {
+    if id == TOWED_SKI {
+        return vec![SKI_SHEET.into(), ROPE_SHEET.into()];
+    }
     let animals: &[u16] = match id {
         4168 => &[1178],
         4628 => &[4412],
@@ -411,7 +504,7 @@ pub fn carriage_parts<'a>(
     let mut parts = Vec::new();
     if fig.tint[3] > 0xe0 {
         // Every other animal is half a step ahead, and in the air they trail behind.
-        let drop = if m.on_ground && m.velocity[1] == 0. { 0. } else { m.velocity[1] / 50. - 0.5 };
+        let drop = if m.on_ground && m.velocity[1] == 0. { 0. } else { player.clothing_punches.harness };
         let places: Vec<[f32; 2]> = (0..c.count)
             .map(|n| {
                 let first = if c.shoes == CHARIOT { 1 - n % 2 } else { n % 2 };

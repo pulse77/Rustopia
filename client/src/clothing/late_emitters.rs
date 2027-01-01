@@ -349,7 +349,7 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
             player.sound("audio/flame_go.wav");
         }
         if state.alight {
-            let emit = Emit { angle: 0., scale: sx, ..Emit::new(0xc9, feet) };
+            let emit = Emit { angle: 0., scale: sx, ..Emit::new(0xc9, crate::clothing::emitters::slot_place(player)) };
             held.push((slot(looks[BACK], 0), emit, None));
         }
     } else {
@@ -445,7 +445,7 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
             if let Some(target) = seen.target {
                 let angle = bearing(body.at(0., -16. * sy), target);
                 let kind = 0x116 + u32::from(id - 9116) / 2;
-                held.push((slot(id, 0), Emit { angle, ..Emit::new(kind, middle) }, None));
+                held.push((slot(id, 0), Emit { angle, ..Emit::new(kind, crate::clothing::emitters::slot_place(player)) }, None));
             } else if player.pose.state == AnimationState::Idle && state.rand.int(0, 50) == 0 {
                 let at = body.hand(arms[1], 6., 14.);
                 sent.push(Emit { angle: arms[1], ..Emit::new(0x11d, at) });
@@ -506,7 +506,7 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         // `WalkmanRenderObject`.
         10494 if moves && !unseen && !crate::furniture::sleeping_on_bed(player) => {
             let offset = [-24. * dir * sx, -4. * sy];
-            held.push((slot(id, 0), Emit { angle: 0., offset, ..Emit::new(0x203, middle) }, None));
+            held.push((slot(id, 0), Emit { angle: 0., offset, ..Emit::new(0x203, crate::clothing::emitters::slot_place(player)) }, None));
         }
         // `HeartBalloonRenderObject`.
         11668 if moves && !unseen => {
@@ -644,15 +644,14 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
     }
     // `MexicanPointyBootsRenderObject`, 5.43 `AddClothingParticles`: beans hop beside the wearer.
     if looks[SHOES] == 9612 && ground && vx == 0. && !player.dead {
-        let at = body.at(32., if player.extra.seat.sitting { -10. } else { -16. });
         let angle = if player.facing_left { 180. } else { 10. };
-        held.push((slot(9612, 0), Emit { angle, ..Emit::new(0x15b, at) }, None));
+        held.push((slot(9612, 0), Emit { angle, ..Emit::new(0x15b, crate::clothing::emitters::slot_place(player)) }, None));
     }
     // `SnowLeopardShawlRenderObject`: 0x24f trails the wearer, at most 30 pixels.
     if looks[BACK] == 10438 && player.velocity != [0.; 2] && !player.dead {
         let offset = [(vx * -8.).clamp(-30., 30.), 0.];
         let angle = f32::from(u8::from(player.facing_left));
-        held.push((slot(10438, 0), Emit { offset, angle, ..Emit::new(0x24f, middle) }, None));
+        held.push((slot(10438, 0), Emit { offset, angle, ..Emit::new(0x24f, crate::clothing::emitters::slot_place(player)) }, None));
     }
     // `CrownOfSmoresRenderObject`: the marshmallows burn in a punch.
     if looks[HAT] == 14078 && seen.punching && !seen.away && full_type(player) != 167 {

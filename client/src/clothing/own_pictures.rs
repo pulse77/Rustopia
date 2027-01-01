@@ -69,6 +69,9 @@ const AURORA: &str = "game/gd_wn.rttex";
 const DARK_AURORA: &str = "game/ev_aw.rttex";
 const ROBOTIC: &str = "game/gd_tic.rttex";
 const TAIL: &str = "game/gd_tl.rttex";
+const GOLD_BOARD: u16 = 13334;
+const BLACK_BOARD: u16 = 14024;
+const PARTICLES_BOARD: &str = "game/player_feet16_icon.rttex";
 const PUNCHING_HAIR: &str = "game/io_phari.rttex";
 
 /// The sheets item `id` needs; empty for items this file does not draw.
@@ -93,13 +96,14 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         VOLCANIC | VOLCANIC_BLUE | MANTLE | SMORES => &[COSMETICS3],
         FEDORA => &[COSMETICS3, PARTICLES11],
         ASTRAL | ROYAL_ASTRAL => &[COSMETICS3, PARTICLES11, LARGE12],
+        GOLD_BOARD | BLACK_BOARD => &[PARTICLES_BOARD],
         _ => &[],
     }
 }
 /// Whether the ordinary picture is left out. Two of them only add to it, and the Northern Lights
 /// are particles and nothing else.
 pub fn replaces(id: u16) -> bool {
-    id == NORTHERN_LIGHTS || !matches!(id, FINGER_GUN | PANDA_ONESIE | ROLLERS | BLACK_ROLLERS | BOOSTED_BOOTS) && !sheets(id).is_empty()
+    id == NORTHERN_LIGHTS || !matches!(id, FINGER_GUN | PANDA_ONESIE | ROLLERS | BLACK_ROLLERS | BOOSTED_BOOTS | GOLD_BOARD | BLACK_BOARD) && !sheets(id).is_empty()
 }
 /// Shoes whose class keeps to one cell although items.dat says they have two.
 pub fn one_cell(id: u16) -> bool {
@@ -545,6 +549,19 @@ pub(super) fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure,
         }
         (SMORES, "RenderHat") if player.looks()[1] != STEALTH_DEVICE => {
             pen.put(COSMETICS3, 32, [29, 8], [0., -30.], 1.);
+        }
+        // `GenericSkateboardRenderObject`: the board turns with the arm, and spins in a second jump.
+        (GOLD_BOARD | BLACK_BOARD, "RenderInFront")
+            if super::mounts::holds_board(player) && player.looks()[2] != 3464 =>
+        {
+            let side = if m.left { -1. } else { 1. };
+            let arm = player.pose.angles[1];
+            let body = Body { middle: fig.center, bottom: fig.bottom, dir: side, scale: [1.; 2], lift: 0. };
+            let at = body.hand(arm, 6., 4.);
+            let turn = if player.jumps() > 1 { (ms % 720) as f32 * 0.5 } else { 0. };
+            let cell = if id == GOLD_BOARD { [26, 6] } else { [20, 12] };
+            let board = Sprite::new(PARTICLES_BOARD, cell, at, 1, fig.tint);
+            pen.out.push(Sprite { angle: side * (arm + turn), flipped: m.left, ..board });
         }
         // The panda that dances along, whichever way its wearer looks.
         (PANDA_ONESIE, "RenderBehind") if !fig.shadow && player.looks()[0] == PANDA_MASK => {

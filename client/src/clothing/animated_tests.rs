@@ -78,6 +78,18 @@ fn wings_of_glory_stay_lit_for_five_seconds() {
 }
 
 #[test]
+fn lit_wings_of_glory_make_their_wearer_white_for_a_moment() {
+    let mut p = crate::avatar::tests::scene().2;
+    p.clothing = [0; 9];
+    p.clothing[6] = GLORY;
+    assert!(!blinks(&p));
+    p.clothing_punches.animated.glory = Glory::Lit(250.);
+    assert!(blinks(&p) && crate::thrown_items::own_tone(&p).is_some());
+    p.clothing_punches.animated.glory = Glory::Lit(301.);
+    assert!(!blinks(&p));
+}
+
+#[test]
 fn a_hover_cloak_is_left_behind_and_flares_when_its_wearer_stops() {
     let mut s = State::default();
     run(&mut s, walking(), 5);

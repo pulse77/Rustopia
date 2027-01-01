@@ -111,11 +111,11 @@ fn the_bobber_flies_from_the_hand_and_floats_beside_the_avatar() {
 }
 
 #[test]
-fn a_line_is_two_pixels_wide() {
+fn a_line_is_one_pixel_wide() {
     let mut c = Canvas::new(32, 32);
-    draw_line(&mut c, [4., 10.], [20., 10.], WHITE);
+    c.line([4., 10.5], [20., 10.5], WHITE);
     let rows: Vec<_> = (0..32).filter(|&y| painted(&c, 12, y)).collect();
-    assert_eq!(rows, [9, 10]);
+    assert_eq!(rows, [10]);
     assert!(painted(&c, 4, 10) && painted(&c, 19, 10) && !painted(&c, 20, 10));
 }
 

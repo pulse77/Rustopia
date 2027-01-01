@@ -31,7 +31,7 @@ fn a_parked_van_smokes_after_three_seconds() {
     let frames: Vec<_> = sent.iter().map(|(frame, _)| *frame).collect();
     assert!((178..182).contains(&frames[0]) && frames.len() > 15 && *frames.last().unwrap() < 200, "{frames:?}");
     p.velocity = [50., 0.];
-    assert!(run(&mut p, 300).0.is_empty());
+    assert_eq!(run(&mut p, 300).0.len(), 300);
 }
 
 #[test]

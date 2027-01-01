@@ -394,6 +394,7 @@ impl Step<'_> {
         shots.extend(weapon_punch::update(player, rand, self.dt));
         clothing::timed::update(player, self.dt);
         clothing::animated::update(player, self.dt);
+        clothing::mounts::pull(player, self.world, self.items, self.dt);
         clothing::own_pictures::update(player, self.world, self.dt, now_ms);
         let hurt = |at: [f32; 2]| {
             let tile = &self.world.tiles[interaction::index(self.world, tile_at(at)).ok()?];

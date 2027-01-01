@@ -290,8 +290,21 @@ still, and the clock of an item starts when it is put on, so a constant shift in
   numbers were read in 5.43 and checked against the 5.63 timeline.
 - A season crown has no outline around its jewels. Cloak of Hoveration flares after its wearer stands
   still. Both were seen in the original.
-- Not ported: the short blink of lit Wings of Glory, petals six pixels higher with Grow Bumble Bot
-  shoes and while sitting or lying, and the second walking picture of the zombie horse.
+- Not ported: the other heights of the petals while sitting or lying.
 - Known differences: ground mist of 11750 and 11752 is too low and bright, 9730 is too bright, and
   13458 and 13460 have too much ground smoke. The films were made before the last fixes and have to be
   repeated. Only facing right was compared.
+
+## Found by filming both clients side by side
+
+- **Slot emitters.** Whatever place a class gives one of the `clothingParticleEmitters`, `AvatarRenderData`
+  (5.43 `140a24cd0`) moves it each update to the wearer's feet plus the lift, or to 8 below the middle of the
+  tile while sitting or in bed. Only `m_offset` survives. Classes that override
+  `NeedParticleEmitterPositionOverride` (5.63 slot `+0x200`) keep their own place: 7950, 7696, 10186, 9606,
+  8954, 7196, 6866-6878, 8486, 9344, 9326, 7098, 7762, 7256, 9210, 9410, 6756, 7142, 8360, 8374, and 9654 and
+  7748 through `m_ignoreClothingPos`. Emitters made with `AddEmitter` are not affected.
+- **Background particles** (`isBackgroundParticle`) lie behind the foreground tiles and need detail above 0.5.
+- **Lines** are always one smoothed device pixel: `DrawLine` (5.43 `140b488f0`) ignores its width.
+- **Cars that smoke** also come from classes (5.63 slots `+0x230` and `+0x2b8`): 11306, 11308, 11700, 13258, 13260.
+- **Jet Ski Chariot 10390** has a jet ski on a rope ahead and holds its back arm at 270 degrees.
+- **Skateboards 13334 and 14024** sit 6 lower than the sole, and are in the hand during a jump.

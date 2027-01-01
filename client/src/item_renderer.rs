@@ -2646,17 +2646,7 @@ impl Layer {
     pub fn draw(&self, c: &mut Canvas, textures: &HashMap<String, TextureData>, camera: &Camera, tint: [u8; 4]) {
         let tint = dyed(self.tint, tint);
         if let Some(end) = self.line {
-            let (a, b) = (camera.project(self.at), camera.project(end));
-            let length = (b[0] - a[0]).abs().max((b[1] - a[1]).abs());
-            if !length.is_finite() || length > 4096. {
-                return;
-            }
-            let steps = (length / 2.).ceil().max(1.) as u32;
-            for i in 0..=steps {
-                let share = i as f32 / steps as f32;
-                let [x, y] = [0, 1].map(|i| a[i] + (b[i] - a[i]) * share);
-                c.rect(Rect { x: x - 1., y: y - 1., w: 2., h: 2. }, tint);
-            }
+            c.line(camera.project(self.at), camera.project(end), tint);
             return;
         }
         let Some(texture) = textures.get(self.file) else { return };

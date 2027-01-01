@@ -45,6 +45,9 @@ pub struct Emit {
     pub toggle: bool,
     /// Sends out one emission at once, whatever the kind's number and timing, and is over.
     pub single: bool,
+    /// It was sent once, but what is fixed to it moves with its avatar. `at` is then the middle of
+    /// the avatar's feet.
+    pub rides: bool,
 }
 impl Emit {
     pub fn new(kind: u32, at: [f32; 2]) -> Self {
@@ -65,6 +68,7 @@ impl Emit {
             frames: None,
             toggle: false,
             single: false,
+            rides: false,
         }
     }
 }
@@ -87,6 +91,8 @@ pub struct Outbox {
     pub once: Vec<Emit>,
     pub held: Vec<(u32, Emit)>,
     orders: Vec<Order>,
+    /// The middle of the avatar's feet now, for what rides with it.
+    pub feet: Option<[f32; 2]>,
 }
 impl Outbox {
     pub fn emit(&mut self, emit: Emit) {
@@ -124,6 +130,9 @@ impl Outbox {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
+    /// `isBackgroundParticle`: over the background tiles and under every shadow and block
+    /// (`ParticleSystem::RenderBackground`, 5.43 140fea160).
+    Under,
     Behind,
     Front,
 }

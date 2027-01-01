@@ -310,7 +310,11 @@ fn hover(player: &Player, ms: u64) -> f32 {
 }
 /// The height of `m_offset`, which hands and shoulders add, without the swaying.
 pub(crate) fn body_lift(player: &Player) -> f32 {
-    player.pose.lift + hover(player, 0) - crate::body_effects::fighter_raises(player) + player.wardrobe.offset()
+    body_lift_at(player, 0)
+}
+/// `m_offset` at this moment.
+pub(crate) fn body_lift_at(player: &Player, ms: u64) -> f32 {
+    player.pose.lift + hover(player, ms) - crate::body_effects::fighter_raises(player) + player.wardrobe.offset()
 }
 
 pub(crate) fn figure_layers<'a>(
@@ -346,7 +350,11 @@ pub(crate) fn figure_layers<'a>(
     };
     let launcher = crate::clothing::launchers::hold(player, ms).filter(|_| whole);
     let angles = crate::clothing::hands::arm_angles(player, wardrobe.arms(player.pose.angles));
-    let angles = launcher.map_or(angles, |hold| hold.arms);
+    let mut angles = launcher.map_or(angles, |hold| hold.arms);
+    // 5.43 `RenderBackArm`: it holds the tow rope.
+    if mounts::tows(player) && player.pose.interaction.is_none() && !player.extra.seat.sitting {
+        angles[0] = 270.;
+    }
     let held_moves = launcher.map_or([0.; 2], |hold| hold.shift);
     let steps = wardrobe.feet(player.pose.bob);
     // Shoes float along with their wearer (5.43 `RenderShoes`).
@@ -781,8 +789,10 @@ pub(crate) fn figure_layers<'a>(
             body = Layer { cell, ..Layer::base(sheet, [32, 32], [center, bottom - 16.], 2, skin) };
         }
     }
+    // The jack o' lantern is the head: its class has NO_HEAD and NO_FACE (0x108).
+    let headless = whole && player.looks()[0] == 10166;
     // 5.43 RenderBody AR:8881: without a head or a body, the other half has its own picture.
-    match (hidden(part::HEAD), hidden(part::BODY)) {
+    match (hidden(part::HEAD) || headless, hidden(part::BODY)) {
         (true, true) => {}
         (true, false) if look.portrait.is_none() => {
             result.push(Layer { asset: "game/player_body_only.rttex", ..body });
@@ -852,7 +862,7 @@ pub(crate) fn figure_layers<'a>(
         face_at[0] += (noise >> 24) as f32 / 127.5 - 1.;
         face_at[1] += (noise >> 16 & 0xff) as f32 / 127.5 - 1.;
     }
-    if !shadow && !hidden(part::FACE) {
+    if !shadow && !hidden(part::FACE) && !headless {
         // 5.43 RenderFace 140a7f880 (AR:10010-10037): eyes in the eye colour, face lines in
         // the clothing colour, pupils in the pupil colour. Alternate moods use the second set.
         let sheets = if alternate {
@@ -946,6 +956,7 @@ pub(crate) fn figure_layers<'a>(
             mounts::Part::Rein { from, to, colour } => line(from, to, colour),
         }));
     } else if let Some(mut shoe) = wearable(3) {
+        let towed = mounts::towed(player, effects::Figure { bottom: sole, ..figure }).filter(|_| whole);
         // 5.43 RenderFoot AR:15344: the team shoes 1812..=1820 take the team's own pair.
         let team = player.extra.battle.team;
         if (1812..=1820).contains(&player.looks()[3])
@@ -1015,6 +1026,7 @@ pub(crate) fn figure_layers<'a>(
             steps.map(|step| mounts::Half { column: 0, at: [0., step] })
         };
         push(id, shoe, halves);
+        result.extend(towed.into_iter().flatten().map(Layer::from));
     } else if whole
         && (classed(3) && !crate::clothing::classes::bare_feet(player)
             || wardrobe.replaces(3) && !wardrobe.any("NeedRenderBareFeetWithShoesItem"))
@@ -1026,7 +1038,7 @@ pub(crate) fn figure_layers<'a>(
     // IsForeground (item flag 0x2000, 140c992b0), pants, foreground shoes, shirt, then the
     // chest item. `mounts` has the order for those who ride.
     let in_front = |id: u16| db.records.get(id as usize).is_some_and(|item| id != 0 && item.flags & 0x2000 != 0);
-    let shoes_in_front = in_front(player.looks()[3]);
+    let shoes_in_front = in_front(player.looks()[3]) || mounts::tows(player) && matches!(player.looks()[2], 6294 | 3464);
     // The cardboard box shows only the shoes, itself, the front arm and what is in front.
     let boxed = whole && crate::clothing::transformations::stealth(player);
     if boxed {
@@ -1279,7 +1291,7 @@ fn styled(result: &mut Vec<Layer<'_>>, list: &str, player: &Player, fig: effects
     }
 }
 
-/// A line two pixels wide.
+/// A line of one pixel, as every line of the game is.
 fn line<'a>(from: [f32; 2], to: [f32; 2], tint: [u8; 4]) -> Layer<'a> {
     let line = crate::item_renderer::Layer {
         file: "",

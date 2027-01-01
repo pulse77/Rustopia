@@ -788,6 +788,30 @@ impl Canvas {
             }
         }
     }
+    /// The game's `DrawLine` (5.43 140b488f0): whatever width it is asked for, one smoothed pixel.
+    pub fn line(&mut self, a: [f32; 2], b: [f32; 2], c: [u8; 4]) {
+        let far = [b[0] - a[0], b[1] - a[1]];
+        let along = usize::from(far[1].abs() > far[0].abs());
+        let length = far[along].abs();
+        if !length.is_finite() || length < 0.5 || length > 4096. {
+            return;
+        }
+        let (from, to) = if far[along] > 0. { (a, b) } else { (b, a) };
+        let slope = (to[1 - along] - from[1 - along]) / length;
+        let first = from[along].floor();
+        for i in 0..(to[along] - first).ceil() as u32 {
+            let at = first + i as f32;
+            let over = from[1 - along] + (at + 0.5 - from[along]) * slope - 0.5;
+            let low = over.floor();
+            for (place, share) in [(low, 1. - (over - low)), (low + 1., over - low)] {
+                let tint = [c[0], c[1], c[2], (f32::from(c[3]) * share).round() as u8];
+                if tint[3] != 0 {
+                    let [x, y] = if along == 0 { [at, place] } else { [place, at] };
+                    self.rect(Rect { x, y, w: 1., h: 1. }, tint);
+                }
+            }
+        }
+    }
     pub fn outline(&mut self, r: Rect, c: [u8; 4], n: f32) {
         self.rect(Rect { h: n, ..r }, c);
         self.rect(

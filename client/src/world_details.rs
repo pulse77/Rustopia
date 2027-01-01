@@ -182,25 +182,7 @@ pub fn draw_fishing(
     if let Some(texture) = textures.get(PARTICLES) {
         crate::particles::sprite(c, texture, camera, line.cell, line.bobber, [1.; 2], tint, line.angle, line.flipped);
     }
-    draw_line(c, camera.project(line.hand), camera.project(line.bobber), colour);
-}
-
-/// A line two screen pixels wide. No pixel is painted twice, so that a shadow has one tone.
-fn draw_line(c: &mut Canvas, a: [f32; 2], b: [f32; 2], colour: [u8; 4]) {
-    let run = [b[0] - a[0], b[1] - a[1]];
-    let long = usize::from(run[1].abs() > run[0].abs());
-    let length = run[long].abs();
-    if !length.is_finite() || length > 4096. {
-        return;
-    }
-    let steps = length.round().max(1.) as u32;
-    for i in 0..steps {
-        let share = (i as f32 + 0.5) / steps as f32;
-        let mut at = [0, 1].map(|axis| (a[axis] + run[axis] * share).floor());
-        at[1 - long] = (a[1 - long] + run[1 - long] * share).round() - 1.;
-        let (w, h) = if long == 0 { (1., 2.) } else { (2., 1.) };
-        c.rect(Rect { x: at[0], y: at[1], w, h }, colour);
-    }
+    c.line(camera.project(line.hand), camera.project(line.bobber), colour);
 }
 
 /// The avatars in the order they are drawn: those who sit or sleep in a bed come first, so that

@@ -152,7 +152,7 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
     if looks[SHOES] == 9420 && player.grounded && player.pose.state != AnimationState::Air {
         let offset = [0., if looks[PANTS] == RAPTOR_LEGS { 1.5 * sy } else { 0. }];
         let angle = if player.facing_left { 180. } else { 10. };
-        let emit = Emit { angle, offset, ..Emit::new(0x150, body.at(24., 0.)) };
+        let emit = Emit { angle, offset, ..Emit::new(0x150, crate::clothing::emitters::slot_place(player)) };
         held.push((slot(9420, player.facing_left.into()), emit, None));
     }
     // The dragon masks smoulder between punches, the dragon only at rest, 1401a7480.
@@ -176,12 +176,12 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
         // Cloak of Falling Waters, 5.43 `WaterfallCapeRenderObject`.
         5206 => {
             if !player.grounded && vy > 0. && player.effects.jetting() {
-                held.push((slot(5206, 0), Emit { offset: [0., -9.], ..Emit::new(0x22, feet) }, None));
+                held.push((slot(5206, 0), Emit { offset: [0., -9.], ..Emit::new(0x22, crate::clothing::emitters::slot_place(player)) }, None));
             }
             if let Some(target) = seen.target.filter(|_| full_type(player) == WATERFALL) {
                 let at = [middle[0] + 3. * dir, middle[1]];
                 let angle = (target[1] - at[1]).atan2(target[0] - at[0]).to_degrees();
-                held.push((slot(5206, 1), Emit { target, angle, scale: sx, ..Emit::new(0x23, at) }, None));
+                held.push((slot(5206, 1), Emit { target, angle, scale: sx, ..Emit::new(0x23, crate::clothing::emitters::slot_place(player)) }, None));
             }
         }
         // Cloak of Hoveration, 5.43 `WeirdRenderObject`.
@@ -192,7 +192,7 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
             };
             let angle = if player.facing_left { 0. } else { 180. };
             let offset = [trail(0., vx), trail(7., vy)];
-            held.push((slot(6758, 0), Emit { angle, offset, ..Emit::new(0x4b, feet) }, None));
+            held.push((slot(6758, 0), Emit { angle, offset, ..Emit::new(0x4b, crate::clothing::emitters::slot_place(player)) }, None));
         }
         // Cloud Nine Cape and Golden Sunset Cape, 1402ca6f0.
         id @ (9320 | 9322) if state.leaps[0] => {
@@ -205,7 +205,7 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
         for n in 0..3 {
             if player.state[1] & 1 << (6 + n) != 0 {
                 let angle = if player.facing_left { 180. } else { 0. };
-                held.push((slot(5712, n), Emit { angle, scale: sx, ..Emit::new(0x3b + n, feet) }, None));
+                held.push((slot(5712, n), Emit { angle, scale: sx, ..Emit::new(0x3b + n, crate::clothing::emitters::slot_place(player)) }, None));
             }
         }
     }
@@ -224,7 +224,7 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
     if looks[HAIR] == 5482 && !player.grounded && vy > 0. && player.effects.jetting() && !fighter {
         let dye = if player.pose.appearance.hair_dye == 0 { u32::MAX } else { player.pose.appearance.hair_dye };
         let tint = [8, 16, 24].map(|n| (dye >> n & 0xff) as f32 / 255.);
-        held.push((slot(5482, 0), Emit { tint, offset: [-2., -38.], ..Emit::new(56, feet) }, None));
+        held.push((slot(5482, 0), Emit { tint, offset: [-2., -38.], ..Emit::new(56, crate::clothing::emitters::slot_place(player)) }, None));
     }
     // Two pets with a laser, the Super-Dragon Mask and the Pineapple Superhero.
     if let Some(target) = seen.target.filter(|_| full_type(player) == PET_LASER) {
@@ -269,10 +269,10 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
         // The cursed spirits.
         id @ (9008 | 9010 | 9012 | 9014) if !seen.away && player.pose.state != AnimationState::Swim => {
             let kind = 0x10f + u32::from(id - 9008) / 2;
-            held.push((slot(id, 0), Emit { scale: sx, ..Emit::new(kind, seen.base) }, None));
+            held.push((slot(id, 0), Emit { scale: sx, ..Emit::new(kind, crate::clothing::emitters::slot_place(player)) }, None));
         }
         // Harvest Scarf.
-        5200 if !fighter => held.push((slot(5200, 0), Emit::new(0x1b, feet), None)),
+        5200 if !fighter => held.push((slot(5200, 0), Emit::new(0x1b, crate::clothing::emitters::slot_place(player)), None)),
         // Silk Scarf and Golden Silk Scarf, 1400833d0; the golden one sheds sparkles (14008ba90).
         id @ (10632 | 10634) => {
             if state.leaps[1] {
@@ -392,7 +392,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
             put(0, Emit { angle: dir, scale: sx, offset, ..Emit::new(0x68b, feet) }, Some(recipe));
         }
         // Falling Shamrock.
-        9424 if player.effects.hand_active() && vy >= 0. => put(0, Emit::new(0x14f, feet), None),
+        9424 if player.effects.hand_active() && vy >= 0. => put(0, Emit::new(0x14f, crate::clothing::emitters::slot_place(player)), None),
         // Darkest Skull Parasol.
         10186 if !ground && !player.dead && player.pose.state != AnimationState::Swim => {
             let hand = step(body.hand(front, 6., 4.), along, 8.);
@@ -413,7 +413,7 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
         10498 if !unseen && !crate::furniture::sleeping_on_bed(player) => {
             let angle = f32::from(u8::from(player.facing_left));
             let [low, high] = if moves { [0.05, 0.2] } else { [0.3, 0.5] };
-            put(0, Emit { angle, ..Emit::new(0x259, feet) }, Some(now_and_then(0x259, low, high)));
+            put(0, Emit { angle, ..Emit::new(0x259, crate::clothing::emitters::slot_place(player)) }, Some(now_and_then(0x259, low, high)));
         }
         // Giant Pineapple Pizza Paddle, 5.43 only: a pizza that is not all eaten steams once its
         // wearer has stood for half a second.

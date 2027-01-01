@@ -94,7 +94,7 @@ fn tile_at(world: &World, p: [f32; 2]) -> Option<usize> {
 
 /// Tile::IsCollidable (5.63 `140699970`) as LOSRay asks it: for nobody in particular, with
 /// platforms open.
-fn blocks_light(world: &World, db: &ItemDatabase, index: usize) -> bool {
+pub(crate) fn blocks_light(world: &World, db: &ItemDatabase, index: usize) -> bool {
     let kind = db.records.get(world.tiles[index].foreground as usize).map_or(0, |i| i.collision_type);
     !matches!(kind, 0 | 2 | 5 | 7) && world.solid_for(index, kind, Some(0)).unwrap_or(true)
 }

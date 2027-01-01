@@ -376,7 +376,7 @@ fn a_shadow_particle_shows_its_owner_where_it_was_born() {
     for _ in 0..8 {
         system.advance(0.01);
     }
-    let (id, at, colour) = system.avatars(Layer::Behind).next().unwrap();
+    let (id, at, colour) = system.avatars(Layer::Under).next().unwrap();
     assert_eq!((id, at, colour), (7, owner().own, [255; 4]));
     assert_eq!(system.avatars(Layer::Front).count(), 0);
 }

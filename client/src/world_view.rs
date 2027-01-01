@@ -2809,8 +2809,20 @@ impl WorldRenderer {
                 }
             }
         };
+        let copies = |c: &mut Canvas, layer| {
+            for (id, feet, colour) in players.v2.avatars(layer) {
+                if let Some(player) = players.actors.get(&id) {
+                    crate::avatar_render::draw_tinted(c, &self.textures, &camera, player, db, feet, colour, now);
+                }
+            }
+        };
         for pass in [TilePass::Background, TilePass::Shadow, TilePass::Foreground] {
             if pass == TilePass::Shadow {
+                // Not drawn at reduced detail, 5.43 `WorldRenderer::Render` WR.c:10451.
+                if self.sky.detail > 0.5 {
+                    players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Under);
+                    copies(c, crate::particle_v2::Layer::Under);
+                }
                 self.extras.draw_twins(c, &self.textures, &camera, players, db, now);
                 crate::state_particles::draw(c, &self.textures, &camera, players, db, now);
                 for player in players.actors.values().filter(|p| crate::avatar_details::seen_by(p, players.local())) {
@@ -2898,13 +2910,6 @@ impl WorldRenderer {
         }
         crate::dungeon_view::draw_npcs(c, &self.textures, &camera, &players.dungeon, false);
         players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Behind);
-        let copies = |c: &mut Canvas, layer| {
-            for (id, feet, colour) in players.v2.avatars(layer) {
-                if let Some(player) = players.actors.get(&id) {
-                    crate::avatar_render::draw_tinted(c, &self.textures, &camera, player, db, feet, colour, now);
-                }
-            }
-        };
         copies(c, crate::particle_v2::Layer::Behind);
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.

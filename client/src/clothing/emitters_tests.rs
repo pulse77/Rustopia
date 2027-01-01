@@ -312,13 +312,27 @@ fn the_ancient_shards_sparkle() {
 }
 
 #[test]
+fn slots_follow_the_lift_and_the_seat() {
+    let mut body = walking(wearing(SHOES, 8900), 100.);
+    body.lift = -5.;
+    let place = |body: &Body| {
+        once(body).iter().filter(|a| a.emit.kind == 0x107).map(|a| (a.emit.at, a.emit.offset)).next().unwrap()
+    };
+    let feet = body.wearer.feet;
+    assert_eq!(place(&body), (feet, [0., -5.]));
+    body.seat = Some([48., 56.]);
+    assert_eq!(place(&body), ([48., 56.], [0., 0.]));
+}
+
+#[test]
 fn dandys_hair_leaves_a_trail_next_to_a_level_6_artifact() {
     let trail = |artifact, vx| {
         let body = Body { artifact, ..walking(wearing(HAIR, 9334), vx) };
         once(&body).iter().filter(|a| a.emit.kind == 0x140).map(|a| a.emit.offset).collect::<Vec<_>>()
     };
-    assert_eq!(trail(5134, 100.), [[-6., 0.]]);
-    assert_eq!(trail(9212, -100.), [[6., 0.]]);
+    // The class asks for six behind, but the emitters of the slots start at the feet.
+    assert_eq!(trail(5134, 100.), [[0., 0.]]);
+    assert_eq!(trail(9212, -100.), [[0., 0.]]);
     assert!(trail(5134, 0.).is_empty() && trail(5132, 100.).is_empty());
 }
 
@@ -628,4 +642,74 @@ fn vehicles_world_locks_and_open_capes_leave_trails() {
     assert_eq!(once(&scythe)[0].emit.kind, 0x409);
     scythe.wearer.motion.on_ground = false;
     assert!(once(&scythe).is_empty());
+}
+
+#[test]
+fn what_was_sent_once_rides_with_its_wearer() {
+    let mut body = wearing(BACK, 11660);
+    let (mut state, mut system, mut out) = (emitters(), System::seeded(3), crate::particle_v2::Outbox::default());
+    body.wearer.motion.on_ground = false;
+    state.update(&body, FRAME, &mut out);
+    state.jump();
+    state.update(&body, FRAME, &mut out);
+    system.collect(7, &mut out);
+    system.advance(FRAME);
+    let x = |system: &System| system.particles().filter(|p| p.kind == 0x45b).map(|p| p.at[0]).sum::<f32>();
+    let (before, count) = (x(&system), system.particles().filter(|p| p.kind == 0x45b).count());
+    assert!(count > 0);
+    body.wearer.feet[0] += 50.;
+    state.update(&body, FRAME, &mut out);
+    system.collect(7, &mut out);
+    system.advance(FRAME);
+    let moved = (x(&system) - before) / count as f32;
+    assert!((moved - 50.).abs() < 6., "{moved}");
+}
+
+#[test]
+fn particles_rise_with_a_lifted_wearer_where_their_class_says_so() {
+    let at = |id, slot| {
+        let body = Body { lift: -8., ..walking(wearing(slot, id), 100.) };
+        once(&body).iter().map(|a| (a.emit.kind, a.emit.offset[1])).collect::<Vec<_>>()
+    };
+    assert!(at(11750, CHEST).iter().any(|&(kind, y)| kind == 0x4b2 && (-12. ..=-4.).contains(&y)));
+    let flat = once(&walking(wearing(SHOES, 11356), 300.));
+    let raised = once(&Body { lift: -8., ..walking(wearing(SHOES, 11356), 300.) });
+    for (flat, raised) in flat.iter().zip(&raised) {
+        let by = if flat.emit.kind == 0x303 { 0. } else { -8. };
+        assert_eq!(raised.emit.offset[1] - flat.emit.offset[1], by, "{:#x}", flat.emit.kind);
+    }
+}
+
+#[test]
+fn immortal_beams_follow_the_flight_on_either_side() {
+    let mut body = wearing(BACK, 11588);
+    body.wearer.motion.on_ground = false;
+    body.wearer.motion.velocity = [0., -200.];
+    let mut state = emitters();
+    let mut sides = [false; 2];
+    for _ in 0..40 {
+        let asks = state.ask(&body, FRAME);
+        let beam = asks.iter().find(|a| a.emit.kind == 0x456).unwrap();
+        assert!((beam.emit.angle - 90.).abs() < 0.01);
+        sides[usize::from(beam.emit.offset[0] > 0.)] = true;
+    }
+    assert_eq!(sides, [true; 2]);
+    body.wearer.motion.velocity = [100., 100.];
+    let asks = state.ask(&body, FRAME);
+    assert!((asks.iter().find(|a| a.emit.kind == 0x456).unwrap().emit.angle - 45.).abs() < 0.01);
+}
+
+#[test]
+fn star_rays_last_and_come_back_while_punching() {
+    let mut state = emitters();
+    let mut body = wearing(BACK, 11352);
+    let mut slots = Vec::new();
+    for frame in 0..180 {
+        body.wearer.motion.punching = (10..80).contains(&frame);
+        slots.push(state.ask(&body, FRAME).iter().find(|a| a.emit.kind == 0x3d6).map(|a| a.slot.unwrap() & 1));
+    }
+    assert!(slots[..10].iter().all(Option::is_none));
+    let (first, second) = (slots[12].unwrap(), slots[70].unwrap());
+    assert_ne!(first, second);
+    assert!(slots[85].is_some() && slots[120].is_none());
 }

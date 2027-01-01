@@ -88,6 +88,9 @@ pub struct State {
     /// What the items of `clothing::weapons` remember.
     pub weapons: clothing::weapons::State,
     pub shots: clothing::shots::State,
+    /// `m_harnessHorseOffsetY`, and how much further up the towed jet ski rides on a block.
+    pub harness: f32,
+    pub ski: f32,
     /// What the items of `clothing::rides` remember.
     pub rides: clothing::rides::State,
     /// What the items of `clothing::worn_trails` remember.

@@ -148,8 +148,6 @@ const MID: X = Fixed(0., 0.);
 /// The numbers are for the avatar's box of 20 by 30.
 const RULES: &[Rule] = &[
     // `FlyingPairsRenderObject`: the Diamond shield sparkles on both sides.
-    rule(BACK, &[7682], Frame, Always, 20, 0x66, Fixed(-23., -23.), [-16.; 2], UP, NONE),
-    rule(BACK, &[7682], Frame, Always, 20, 0x66, Fixed(23., 23.), [-16.; 2], UP, NONE),
     // Smoke.
     rule(FACE, &[470], Slow, Always, 1, 0x11, Ahead(-4., -4.), [-20.; 2], UP, NONE),
     rule(FACE, &[792, 2406, 8720], TwoSeconds, Always, 1, 0x11, Ahead(13., 13.), [-23.; 2], UP, NONE),
@@ -214,6 +212,8 @@ const CARS: &[u16] = &[
     0x2fe, 0x382, 0x4f8, 0x4fa, 0x62e, 0x726, 0x79e, 0x7ae, 0x8ac, 0x8b6, 0x950, 0x95a, 0xbfc, 0x1048, 0x1214, 0x126a,
     0x1354, 0x137e, 0x139e, 0x145c, 0x152e, 0x17e0, 0x18e8, 0x1b46, 0x1c80, 0x1c82, 0x1cd8, 0x1ee4, 0x1f0e, 0x1f52,
     0x22f8, 0x22fc, 0x22fe, 0x234a, 0x24d2, 0x24e2, 0x25b2, 0x2908,
+    // Classes that are cars (5.63 slot 0x230) and smoke (0x2b8).
+    11306, 11308, 11700, 13258, 13260,
 ];
 /// Sparkles around the pet: slot, item, kind.
 const PET_SPARKS: &[(usize, u16, i32)] = &[
@@ -371,7 +371,7 @@ impl Gear {
                 }
             }
         }
-        if w.worn[BACK] == 7682 && self.chance(15) {
+        if w.worn[BACK] == 7682 && self.chance(20) {
             for side in [-23., 23.] {
                 self.put(0x66, [x + side, y - 16.], 0., 0., 0., 0);
             }

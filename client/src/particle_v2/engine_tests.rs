@@ -57,6 +57,8 @@ fn every_line_of_the_table_is_read_and_all_its_names_are_known() {
         keyed: false,
         held: false,
         parent: None,
+        home: None,
+        shift: [0.; 2],
     };
     for name in emitters {
         e.set(name, 1.);
@@ -247,7 +249,7 @@ fn unknown_unsupported_and_broken_calls_do_nothing() {
     let mut canvas = Canvas::new(64, 64);
     for _ in 0..5 {
         system.advance(0.5);
-        for layer in [Layer::Behind, Layer::Front] {
+        for layer in [Layer::Under, Layer::Behind, Layer::Front] {
             system.draw(&mut canvas, &textures, &Camera { origin: [0.; 2], zoom: 1. }, layer);
         }
     }
@@ -524,7 +526,7 @@ fn the_picture_is_aligned_mirrored_and_layered() {
     assert_eq!(front(|s| s.grid = Some([64, 64])), [N; 4]);
     assert_eq!(draw(|_| {}, true, Layer::Front), [N; 4]);
     assert_eq!(draw(|_| {}, true, Layer::Behind), [G, R, R, R]);
-    assert_eq!(draw(|s| s.is_background_particle = true, false, Layer::Behind), [G, R, R, R]);
+    assert_eq!(draw(|s| s.is_background_particle = true, false, Layer::Under), [G, R, R, R]);
 }
 
 #[test]
@@ -597,6 +599,7 @@ fn every_kind_draws_with_the_original_sheets() {
             let left = (SIDE * i) as f32;
             cell.clip = Some(Rect { x: left, y: 0., w: SIDE as f32, h: SIDE as f32 });
             let camera = Camera { origin: [-(left + SIDE as f32 / 2.), -(SIDE as f32 / 2.)], zoom: 1. };
+            system.draw(&mut cell, &textures, &camera, Layer::Under);
             system.draw(&mut cell, &textures, &camera, Layer::Behind);
             system.draw(&mut cell, &textures, &camera, Layer::Front);
         }

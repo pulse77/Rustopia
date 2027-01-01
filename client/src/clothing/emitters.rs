@@ -68,7 +68,35 @@ const TENTH: usize = 9;
 const RIFT_CAPE: u16 = crate::clothing::custom::RIFT_CAPE;
 const RIFT_WINGS: u16 = crate::clothing::custom::RIFT_WINGS;
 const DRAGON_AMULET: u16 = 9254;
+/// The kinds whose class adds `m_offset`, the height of what carries the wearer, to their place.
+/// The others stay on the ground (every `AddClothingParticles` of 5.43 and its emitter settings).
+const LIFTED: &[u32] = &[
+    0xe, 0xf, 0x10, 0x2d, 0x7c, 0x84, 0x95, 0xae, 0xc8, 0xdd, 0xfa, 0xfb, 0x101, 0x105, 0x106, 0x107, 0x108,
+    0x113, 0x12e, 0x140, 0x142, 0x146, 0x14a, 0x18a, 0x18b, 0x1cc, 0x1cd, 0x1ce, 0x1d0, 0x1da, 0x1ea, 0x1eb,
+    0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x1fe, 0x1ff, 0x203, 0x204, 0x20f, 0x216, 0x217, 0x228, 0x229, 0x266, 0x267,
+    0x268, 0x26c, 0x26d, 0x26e, 0x285, 0x295, 0x2c0, 0x2c1, 0x2c2, 0x2c3, 0x2de, 0x2df, 0x2e0, 0x2e1,
+    0x2f6, 0x34b, 0x34c, 0x36f, 0x371, 0x373, 0x374, 0x3d1, 0x3d3, 0x3d4, 0x3d5, 0x3d7, 0x3d8, 0x3da, 0x3dd,
+    0x3de, 0x40d, 0x45d, 0x462, 0x463, 0x464, 0x467, 0x469, 0x46b, 0x46c, 0x472, 0x482, 0x483, 0x489, 0x48a,
+    0x48c, 0x495, 0x4b2, 0x4b3, 0x4b4, 0x4d2, 0x4ef, 0x4f0, 0x4fc, 0x519, 0x51d, 0x51e, 0x543, 0x565, 0x566,
+    0x5a0, 0x5a1, 0x5d7, 0x5dd, 0x5e9, 0x5ea, 0x5eb, 0x5ed, 0x5ee, 0x619, 0x62b, 0x641, 0x643, 0x652, 0x653,
+    0x66a, 0x66c, 0x66d, 0x675, 0x67a, 0x67c, 0x67d, 0x683, 0x695, 0x699, 0x6c4, 0x6c5, 0x6c6, 0x6c7, 0x6cd,
+    0x6d5, 0x70b, 0x70c, 0x70d,
+];
+/// The kinds that run in `clothingParticleEmitters`, one for each slot. Whatever place their class
+/// gives them, `AvatarRenderData` (5.43 140a24cd0) puts them where the wearer is drawn before they
+/// emit, or 8 below the middle of the tile under somebody who sits or lies in bed; only
+/// `m_offset` stays. Classes with `NeedParticleEmitterPositionOverride` (5.63 slot 0x200) keep
+/// theirs and are not here. 0x294 takes the lift back itself.
+const SLOT: &[u32] = &[
+    0xa, 0xc, 0x10, 0x19, 0x1a, 0x20, 0x27, 0x29, 0x2a, 0x2d, 0x3b, 0x46, 0x7c, 0x7f, 0x8b, 0x95, 0x97, 0xa3,
+    0xc4, 0xd5, 0xd6, 0xe4, 0xe5, 0x100, 0x101, 0x102, 0x103, 0x105, 0x106, 0x107, 0x108, 0x113, 0x127, 0x133,
+    0x140, 0x144, 0x14e, 0x18b, 0x1cc, 0x1cd, 0x1ce, 0x1ea, 0x1f9, 0x203, 0x20f, 0x224, 0x228, 0x2a8, 0x2de,
+    0x40d,
+];
 const WYVERN_WINGS: u16 = 11288;
+const IMMORTAL_WINGS: u16 = 11588;
+const STAR_AURA: u16 = 11352;
+const PUMPKIN: u16 = 10166;
 const PHOENIX_SICKLES: u16 = 13572;
 const DYNAMITE_SPARKS: u16 = 13112;
 /// `WINTER_ARMOUR`: trousers, shoes, hand and back that belong to shirt 9178.
@@ -539,10 +567,10 @@ const SPEEDING: u32 = 1 << 24;
 static ROWS: &[Row] = &[
     // ---- Shoes ----
     // `RidingWorldLockRenderObject` and `DefaultVehicleRenderObject` (made at 5.63 14047c7c2), 5.43.
-    row(SHOES, &[8898], 0x106, Moving, [0., 8.]).side(0., 180.),
-    row(SHOES, &[8900], 0x107, Moving, [0., 8.]).side(0., 180.),
-    row(SHOES, &[8902], 0x105, Moving, [0., 8.]).side(0., 180.),
-    row(SHOES, &[8904], 0x108, Moving, [0., 8.]).side(0., 180.),
+    row(SHOES, &[8898], 0x106, Moving, [0., 0.]).side(0., 180.),
+    row(SHOES, &[8900], 0x107, Moving, [0., 0.]).side(0., 180.),
+    row(SHOES, &[8902], 0x105, Moving, [0., 0.]).side(0., 180.),
+    row(SHOES, &[8904], 0x108, Moving, [0., 0.]).side(0., 180.),
     row(SHOES, &[5422], 0x2d, Moving, [0., 0.]).side(0., 180.),
     row(SHOES, &[7432], 0x95, Moving, [0., 0.]).side(0., 180.),
     row(SHOES, &[7654], 0x95, Moving, [0., 0.]).side(0., 180.).count(2),
@@ -647,7 +675,7 @@ static ROWS: &[Row] = &[
     row(SHOES, &[14048], 0x6ee, InAir, [-2., -13.5]).jitter(4., 0.).fixed().stream(2, 0.025).own(look::throne_embers),
     row(SHOES, &[13406], 0x654, MovingOrJump, [23., -27.]).burst(1, 1.).own(look::train_smoke),
     // ---- Trousers ----
-    row(PANTS, &[4946], 0xc, OnGround, [0., 8.]).side(90., 270.).standing(),
+    row(PANTS, &[4946], 0xc, OnGround, [0., 0.]).side(90., 270.).standing(),
     row(PANTS, &[10914], 0x2f9, Walking(0.), [2., -16.]),
     row(PANTS, &[10914], 0x2fa, Walking(0.), [2., -16.]),
     row(PANTS, &[10914], 0x2f8, Always, [0., -16.]).without(AURAS),
@@ -657,7 +685,7 @@ static ROWS: &[Row] = &[
     row(HAND, &[11464], 0x409, OnGround, [0., 0.]),
     // ---- Back ----
     row(TENTH, &[13680], 0x69b, Always, [0., 0.]).stream(1, 0.4).own(look::eldritch_flame),
-    row(BACK, &[9428], 0x14e, Always, [0., -2.]),
+    row(BACK, &[9428], 0x14e, Always, [0., 0.]),
     row(BACK, &[10754], 0x2d5, DoubleJump, [0., 24.]),
     row(BACK, &[12306], 0x51b, Stamp, [0., 0.]),
     row(BACK, &[12638], 0x58a, Stamp, [0., -12.]),
@@ -729,7 +757,6 @@ static ROWS: &[Row] = &[
     row(BACK, &[12892], 0x5d4, Stamp, [0., -16.]),
     row(BACK, &[12892], 0x5d3, Moving, [-9., -8.]).speed(Reference),
     row(BACK, &[12892], 0x5d2, Moving, [-9., -8.]),
-    row(BACK, &[11588], 0x456, InAir, [0., -20.]),
     row(BACK, &[11588], 0x457, InAir, [0., -20.]),
     row(BACK, &[12418], 0x565, Moving, [-48., -8.]),
     row(BACK, &[12418], 0x566, Moving, [-16., 0.]),
@@ -784,8 +811,6 @@ static ROWS: &[Row] = &[
     row(BACK, &[11300], 0x3aa, Stamp, [0., 0.]),
     row(BACK, &[11300], 0x3ab, Stamp, [0., 0.]),
     row(BACK, &[13408], 0x656, Always, [0., -16.]),
-    row(BACK, &[11352], 0x3d6, DoubleJump, [0., -4.]),
-    row(BACK, &[11352], 0x3d6, PunchStart, [0., -4.]),
     row(BACK, &[11294], 0x39f, WalkingStill, [0., 0.]),
     row(BACK, &[11294], 0x39d, WalkingStill, [0., 0.]),
     row(BACK, &[11294], 0x3a0, Moving, [0., 0.]),
@@ -914,13 +939,6 @@ static ROWS: &[Row] = &[
     row(HAT, &[9132], 0x87, ChanceSidewaysOrAir(9), [-16., -30.]).jitter(32., 10.).fixed().to(0.01),
     row(HAT, &[6300], 0x46, Dancing, [0., 0.]).to(30.),
     row(HAT, &[6300], 0x47, Dancing, [0., 0.]).to(0.),
-    row(HAT, &[10166], 0x1f4, Always, [0., -8.]),
-    row(HAT, &[10166], 0x1f5, Always, [0., -8.]),
-    // The mist, which in the air is not recovered, and in two of three frames a flame.
-    row(HAT, &[10166], 0x1f6, WalkingStill, [0., 0.]).to(0.),
-    row(HAT, &[10166], 0x1f6, Walking(0.), [0., 0.]).to(0.).every(0.1, 0.1),
-    row(HAT, &[10166], 0x1f3, ChanceWalking(3), [0., -8.]).emissions(1),
-    row(HAT, &[10166], 0x1f3, ChanceWalking(3), [0., -8.]).emissions(1),
     row(HAT, &[13716], 0x696, PunchingOrAirJumpedFor(0.4), [0., -20.]).stream(1, 0.4).own(look::sound_flash::<14>),
     row(HAT, &[13718], 0x696, PunchingOrAirJumpedFor(0.4), [0., -20.]).stream(1, 0.4).own(look::sound_flash::<15>),
     // Until a punch sends the leaves off.
@@ -948,11 +966,11 @@ static ROWS: &[Row] = &[
     row(HAIR, &[11454], 0x404, Moving, [0., -28.]).variant(1),
     row(HAIR, &[8480], 0x100, Always, [0., 0.]).gap(20.),
     // 5.63 1402cd8a0 and its table of artifacts 1415ced80.
-    row(HAIR, &[9334, 9338], 0x140, SidewaysOrAir, [-6., 0.]).target(0., 0.).ascended(),
+    row(HAIR, &[9334, 9338], 0x140, SidewaysOrAir, [0., 0.]).target(-6., 0.).ascended(),
     // Intergalactic Warrior Hair, 5.63 1403aa74a.
     row(HAIR, &[6008], 0x3b, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]),
     row(HAIR, &[8588], 0x102, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]).without(FIGHTERS),
-    row(HAIR, &[10212], 0x20f, Moving, [0., -24.]).to(0.).without(&[(HAT, 10166)]),
+    row(HAIR, &[10212], 0x20f, Moving, [0., 0.]).to(0.).without(&[(HAT, 10166)]),
     // ---- Face ----
     row(TENTH, &[11134], 0x34b, Always, [0., 0.]),
     row(TENTH, &[11134], 0x34c, Sideways(0.1), [0., 0.]),
@@ -1197,6 +1215,12 @@ pub struct Body {
     pub artifact: u16,
     /// The application clock, which the pictures of the shards follow.
     pub ms: u64,
+    /// `m_offset`: how far the wearer is drawn below their place.
+    pub lift: f32,
+    /// Where the emitters of the slots go while the wearer sits or lies in bed.
+    pub seat: Option<[f32; 2]>,
+    /// Where the jack o' lantern floats, from the feet, and its turn.
+    pub pumpkin: ([f32; 2], f32),
     /// What the Rift Cape and the Rift Wings are set to.
     pub cape_aura: Option<u8>,
     pub wing_trail: Option<u8>,
@@ -1220,6 +1244,9 @@ impl Body {
             may: player.body.may_2019,
             artifact: player.custom.other,
             ms: player.pose.clock,
+            lift: crate::avatar_render::body_lift_at(player, player.pose.clock),
+            seat: slot_seat(player),
+            pumpkin: crate::clothing::animated::pumpkin(player),
             in_bed: crate::furniture::sleeping_on_bed(player),
             cape_aura: player.custom.cape.aura(),
             wing_trail: player.custom.wings.trail(),
@@ -1237,13 +1264,20 @@ impl Body {
     fn dir(&self) -> f32 {
         if self.wearer.motion.left { -1. } else { 1. }
     }
-    fn emit(&self, kind: u32, offset: [f32; 2]) -> Emit {
+    fn emit(&self, kind: u32, mut offset: [f32; 2]) -> Emit {
+        let mut at = self.wearer.feet;
+        if SLOT.contains(&kind) {
+            match self.seat {
+                Some(seat) => at = seat,
+                None => offset[1] += self.lift,
+            }
+        }
         Emit {
             offset,
             angle: self.dir(),
             net_id: self.wearer.net_id,
             facing_left: self.wearer.motion.left,
-            ..Emit::new(kind, self.wearer.feet)
+            ..Emit::new(kind, at)
         }
     }
     /// The middle of the block under the feet.
@@ -1387,6 +1421,8 @@ pub struct Emitters {
     before: Option<Before>,
     /// How many Dynamite Sparks were sent.
     sparked: u32,
+    /// How long the star aura has been lit, and which of its two emitters runs.
+    star: (Option<f32>, u32),
     rand: Rand,
 }
 impl Emitters {
@@ -1399,6 +1435,7 @@ impl Emitters {
         (self.respawned, self.alive) = (true, None);
     }
     pub fn update(&mut self, body: &Body, dt: f32, out: &mut Outbox) {
+        out.feet = Some(body.wearer.feet);
         for Ask { slot, emit, recipe } in self.ask(body, dt) {
             match (slot, recipe) {
                 (Some(slot), Some(recipe)) => out.hold_recipe(slot, &recipe, emit),
@@ -1421,6 +1458,9 @@ impl Emitters {
             festive(body, &mut all);
             self.held(body, &events, &mut all);
             self.wyvern(body, &mut all);
+            self.immortal(body, &mut all);
+            self.star(body, &events, dt, &mut all);
+            self.pumpkin(body, &events, &mut all);
             Self::owl(body, &mut all);
             sickles(body, &events, &mut all);
             // `UltraSportsBatRenderObject::AddClothingParticles`, 5.43 1406f7da0.
@@ -1495,7 +1535,9 @@ impl Emitters {
             Wish::Send(times) => (None, times),
         };
         for _ in 0..times {
-            let emit = self.place(row, body);
+            let mut emit = self.place(row, body);
+            // The original gives an emitter it has started the wearer's place on every update.
+            emit.rides = slot.is_none() && emit.at == body.wearer.feet;
             let recipe = match &RECIPES[index] {
                 Some(recipe) => Some(recipe.clone()),
                 None if row.moves() => Some(row.recipe(body.dir(), body.wearer.motion.velocity)),
@@ -1552,6 +1594,72 @@ impl Emitters {
                 }
             }
         }
+    }
+    /// `HeadlessHorsemanRenderObject::AddClothingParticles`, 5.43 14085b220: the flames burn on the
+    /// floating head, and the mist lies at the feet, denser on the way.
+    fn pumpkin(&mut self, body: &Body, events: &Events, all: &mut Vec<Ask>) {
+        if body.worn()[HAT] != PUMPKIN {
+            return;
+        }
+        let (([x, y], turn), dir) = (body.pumpkin, body.dir());
+        let angle = if turn == 0. { dir } else { turn };
+        let at = |x: f32, y: f32| [body.wearer.feet[0] + x, body.wearer.feet[1] + y];
+        let walks = body.wearer.motion.velocity[0].abs() >= 0.1;
+        let slot = |n: u32| Some(u32::from(PUMPKIN) * 16 + n);
+        let sparkles = Emit { at: at(x + 2. * dir, y), angle, ..body.emit(0x1f5, [5.5 * dir, 0.]) };
+        all.push(Ask { slot: slot(0), emit: sparkles, recipe: None });
+        let fire = Emit { at: at(x, y), angle, ..body.emit(0x1f4, [0., -8.]) };
+        all.push(Ask { slot: slot(1), emit: fire, recipe: None });
+        let mist = Emit { angle: 0., ..body.emit(0x1f6, [0.; 2]) };
+        let recipe = walks.then(|| {
+            let mut recipe = Recipe::new(0x1f6);
+            recipe.emitter = Box::new(|vars, _| (vars.emission_interval, vars.randomize_interval) = (0.1, false));
+            Arc::new(recipe)
+        });
+        all.push(Ask { slot: slot(2 + u32::from(walks)), emit: mist, recipe });
+        for _ in 0..if walks { events.ticks(FRAME) } else { 0 } {
+            if self.rand.int(0, 3) > 0 {
+                let mut recipe = Recipe::new(0x1f3);
+                recipe.emitter = Box::new(|vars, _| vars.inf_particles = false);
+                let emit = Emit { at: at(x, y), ..body.emit(0x1f3, [0.; 2]) };
+                all.push(Ask { slot: None, emit, recipe: Some(Arc::new(recipe)) });
+            }
+        }
+    }
+    /// The rays behind the star of 11352 (5.43 `EnableGlowAura` 1409b4760): 0.8 seconds from every
+    /// punch or second jump, and afresh as long as the punch goes on.
+    fn star(&mut self, body: &Body, events: &Events, dt: f32, all: &mut Vec<Ask>) {
+        if body.wearer.worn[BACK] != STAR_AURA {
+            self.star = (None, 0);
+            return;
+        }
+        let over = |time: f32| time >= 0.8;
+        let begins = events.struck
+            || events.jumped && body.winged
+            || body.wearer.motion.punching && self.star.0.is_some_and(|time| over(time + dt));
+        if begins {
+            self.star = (Some(0.), self.star.1 ^ 1);
+        } else {
+            self.star.0 = self.star.0.map(|time| time + dt).filter(|time| !over(*time));
+        }
+        if self.star.0.is_some() {
+            let emit = body.emit(0x3d6, [2., body.lift - 4.]);
+            all.push(Ask { slot: Some(u32::from(STAR_AURA) * 16 + self.star.1), emit, recipe: None });
+        }
+    }
+    /// The beams of the Wings of Daidalos, 5.63 140242c60: always on a random side, and along the
+    /// way the wearer flies.
+    fn immortal(&mut self, body: &Body, all: &mut Vec<Ask>) {
+        if body.wearer.worn[BACK] != IMMORTAL_WINGS || body.wearer.motion.on_ground {
+            return;
+        }
+        let [vx, vy] = body.wearer.motion.velocity;
+        let (near, far) = if self.rand.int(0, 2) == 0 { (-20., -12.) } else { (32., 40.) };
+        let offset = [self.rand.float(near, far), self.rand.float(-24., -16.)];
+        let from_right = if vx == 0. && vy == 0. { 0. } else { (vx / vx.hypot(vy)).acos().to_degrees() };
+        let angle = if vy <= 0. { 180. - from_right } else { from_right };
+        let emit = Emit { angle, ..body.emit(0x456, offset) };
+        all.push(Ask { slot: Some(u32::from(IMMORTAL_WINGS) * 16), emit, recipe: None });
     }
     /// The leaves of the Wyvern Wings, 5.43 1406affa0: five a second around someone who stands,
     /// one every frame behind someone who moves.
@@ -1630,6 +1738,9 @@ impl Emitters {
                 offset[axis] += if axis == 0 { by * side } else { by };
             }
             offset[axis] += (body.wearer.motion.velocity[axis] * row.trail[axis]).clamp(-36., 36.);
+        }
+        if LIFTED.contains(&row.kind) && !SLOT.contains(&row.kind) && !body.sitting && !body.in_bed {
+            offset[1] += body.lift;
         }
         if row.kind == 0x12f && WINTER_ARMOUR.iter().all(|&(slot, id)| body.wearer.worn[slot] == id) {
             offset[1] -= 13.;
@@ -1741,6 +1852,24 @@ fn rift(body: &Body, events: &Events, all: &mut Vec<Ask>) {
         }
         _ => {}
     }
+}
+
+/// Where `AvatarRenderData` puts the emitters of the slots for somebody who sits or lies in bed.
+pub fn slot_seat(player: &Player) -> Option<[f32; 2]> {
+    if !player.extra.seat.sitting && !crate::furniture::sleeping_on_bed(player) {
+        return None;
+    }
+    let tile = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() * 32. + 16.);
+    let boots = if player.looks()[SHOES] == 9612 { 8. } else { 0. };
+    Some([tile[0], tile[1] + 8. + boots])
+}
+
+/// Where the emitters of the slots are, whatever their class says.
+pub fn slot_place(player: &Player) -> [f32; 2] {
+    slot_seat(player).unwrap_or_else(|| {
+        let lift = crate::avatar_render::body_lift_at(player, player.pose.clock);
+        [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1] + lift]
+    })
 }
 
 /// Two items whose smoke depends on the holiday: the Ghastly Robe (5.63 1401df150) and the Zephyr

@@ -40,6 +40,9 @@ struct Emitter {
     keyed: bool,
     held: bool,
     parent: Option<Parent>,
+    /// Where the avatar stood that it rides with, and how far that has gone since.
+    home: Option<[f32; 2]>,
+    shift: [f32; 2],
 }
 
 #[derive(Clone, Debug)]
@@ -104,9 +107,9 @@ struct Above {
     speed_up: Option<f32>,
 }
 impl Above {
-    fn of(v: &EmitterVars) -> Self {
+    fn of(v: &EmitterVars, shift: [f32; 2]) -> Self {
         Self {
-            pos: v.pos,
+            pos: [v.pos[0] + shift[0], v.pos[1] + shift[1]],
             offset: v.offset,
             angle: v.angle,
             scale: v.scale_modifier,
@@ -230,6 +233,10 @@ impl Emitter {
         (v.particles_frames, v.speed_ref) = (new.particles_frames, new.speed_ref);
         v.speed_up_particles = new.speed_up_particles;
         v.speed_up_particles_value = new.speed_up_particles_value;
+        // The settings of a recipe are written on every update, their pause included.
+        if self.recipe.is_some() && !v.randomize_interval {
+            v.emission_interval = new.emission_interval;
+        }
         // An endless emitter still counts its life down, and some kinds hand that to their
         // particles. Callers of those write it again on every update (5.63 `140243a10`).
         if v.inf_life_time && new.life_time != self.first.life_time {
@@ -734,7 +741,9 @@ impl Particle {
 
     fn layer(&self) -> Layer {
         // An ordered particle is drawn by its caller, who says where with `Emit::behind`.
-        if self.behind || self.s.is_background_particle && !self.s.in_specific_order {
+        if self.s.is_background_particle && !self.s.in_specific_order {
+            Layer::Under
+        } else if self.behind {
             Layer::Behind
         } else {
             Layer::Front
@@ -883,6 +892,8 @@ impl System {
             keyed,
             held: true,
             parent,
+            home: emit.rides.then_some(emit.at),
+            shift: [0.; 2],
         };
         if let Some(kind) = table::kind(kind) {
             for (name, value) in kind.start(emit.angle, &mut self.rand).fields {
@@ -1225,6 +1236,13 @@ impl System {
 
     /// Takes over what an avatar asked for.
     pub fn collect(&mut self, net_id: i32, outbox: &mut Outbox) {
+        if let Some(feet) = outbox.feet.take() {
+            for e in self.emitters.iter_mut().flatten().filter(|e| e.vars.net_id == net_id) {
+                if let Some(home) = e.home {
+                    e.shift = [feet[0] - home[0], feet[1] - home[1]];
+                }
+            }
+        }
         for emit in outbox.once.drain(..) {
             self.add(emit);
         }
@@ -1316,14 +1334,14 @@ impl System {
             let there = self.emitters.get(p.emitter_slot).and_then(Option::as_ref);
             let there = there.filter(|e| e.id == id || p.kind != 0 && e.kind == p.kind);
             // An emitter that ended is back at InitVars.
-            there.map(|e| Above::of(&e.vars)).ok_or(())
+            there.map(|e| Above::of(&e.vars, e.shift)).ok_or(())
         });
         let gone = matches!(above, Some(Err(())));
         let above = above.and_then(|e| match e {
             Ok(e) => Some(e),
             // Its picture and place would jump to the corner of the world; they stay instead.
             Err(()) if p.s.is_beam_particle || p.s.is_switch_particle || p.s.vel_relative_to_emitter => None,
-            Err(()) => Some(Above::of(&EmitterVars::default())),
+            Err(()) => Some(Above::of(&EmitterVars::default(), [0.; 2])),
         });
         let lives = p.advance(dt, self.clock, above.as_ref(), &mut self.rand);
         let sane = finite(&p.s.world_pos) && finite(&[p.angle]) && finite(&p.scale) && finite(&p.velocity);

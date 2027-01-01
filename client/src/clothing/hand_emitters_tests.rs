@@ -31,7 +31,7 @@ fn a_torch_burns_until_it_is_taken_off() {
         let mut p = wearing(HAND, TORCH, 0, left);
         let (once, held) = frame(&mut p);
         assert!(once.is_empty() && held.len() == 1);
-        assert_eq!((held[0].kind, held[0].at, held[0].angle), (0x21c, at, 1.));
+        assert_eq!((held[0].kind, held[0].at, held[0].target, held[0].angle), (0x21c, [1000., 500.], at, 1.));
         punch(&mut p);
         assert_eq!(frame(&mut p).1[0].angle, 1.5);
         p.clothing[HAND] = 0;
@@ -44,7 +44,7 @@ fn a_torch_burns_until_it_is_taken_off() {
 
 #[test]
 fn trails_run_only_while_walking() {
-    for (item, kinds, x) in [(WARHAMMER, vec![0x158, 0x159], -34.), (SCORPION_STAFF, vec![0x1c4], 32.)] {
+    for (item, kinds, x) in [(WARHAMMER, vec![0x158, 0x159], -34.), (SCORPION_STAFF, vec![0x1c4], 0.)] {
         for left in [false, true] {
             let mut p = wearing(HAND, item, 0, left);
             p.pose.state = AnimationState::Idle;

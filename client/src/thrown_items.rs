@@ -518,6 +518,9 @@ struct Echo {
 
 /// The colours an avatar has itself: the flash of the shades, or what its outlines left behind.
 pub fn own_tone(player: &Player) -> Option<Tone> {
+    if crate::clothing::animated::blinks(player) {
+        return Some(Tone { saturation: 0., brightness: 10., contrast: 1.5 });
+    }
     let left = if player.looks()[BACK] == UV_AURA && !ghost(player) {
         Tone { contrast: 0.1, ..Tone::PLAIN }
     } else {

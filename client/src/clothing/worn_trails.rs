@@ -230,8 +230,6 @@ pub struct State {
     punches: i32,
     /// The jump in the air whose burst has been sent, and the seconds since it.
     leapt: Option<f32>,
-    /// Cells of the cape's sparkles, kept for as long as they run.
-    neon: Option<i32>,
     lantern: Lantern,
     leaves: Leaves,
     /// The last place the wearer struck at, for the light on its way back.
@@ -565,7 +563,8 @@ impl<'a> Wearer<'a> {
         let ([_, sy], id) = (self.seen.scale, self.looks[BACK]);
         match id {
             NEON_CAPE if self.moving() && !self.player.dead => {
-                let first = *state.neon.get_or_insert_with(|| [0, 5, 10][state.rand.int(0, 3) as usize]);
+                // The application clock picks the colour again on every update.
+                let first = [0, 5, 10][state.rand.int(0, 3) as usize];
                 let down = self.seen.body.lift + if self.looks[SHIRT] == STEALTH_DEVICE { 12. } else { 4. };
                 let mut recipe = Recipe::new(0x3a9);
                 recipe.emitter = Box::new(|vars, _| (vars.inf_particles, vars.inf_life_time) = (true, true));
@@ -577,7 +576,6 @@ impl<'a> Wearer<'a> {
                 };
                 held.push((slot(id, 0), emit, Some(recipe)));
             }
-            NEON_CAPE => state.neon = None,
             // Today's sign, for the jump in the air.
             ZODIAC_WINGS if state.leapt.is_some() && !self.player.dead => {
                 let sign = crate::punch_emitters::zodiac_today();

@@ -142,3 +142,28 @@ fn what_flies_is_lifted() {
     // These are lifted by `hover` or their class.
     assert_eq!([1496, 9134, 9648].map(up), [0.; 3]);
 }
+
+#[test]
+fn a_jet_ski_pulls_its_wearer_on_a_rope() {
+    let fig = Figure { center: 100., bottom: 200., tint: [255; 4], ms: 0, shadow: false };
+    let mut p = rider(10390);
+    (p.grounded, p.velocity) = (true, [0.; 2]);
+    let [ski, rope] = towed(&p, fig).unwrap();
+    assert_eq!((ski.anchor, ski.cell, rope.angle), ([148., 184.], [12, 5], 3.));
+    assert!((rope.anchor[0] - 134.37).abs() < 0.1 && (rope.anchor[1] - 187.17).abs() < 0.1, "{:?}", rope.anchor);
+    p.facing_left = true;
+    assert_eq!(towed(&p, fig).unwrap().map(|s| s.flipped), [true; 2]);
+    assert_eq!(towed(&p, fig).unwrap()[0].anchor[0], 52.);
+    assert!(towed(&rider(592), fig).is_none());
+}
+
+#[test]
+fn a_skateboard_is_in_the_hand_during_a_jump() {
+    let mut p = rider(14024);
+    p.pose.state = AnimationState::Idle;
+    assert!(!holds_board(&p));
+    assert_eq!(shoes(&p, 200, [0.; 2], 0)[0].at[1], 6.);
+    p.pose.state = AnimationState::Air;
+    assert!(holds_board(&p));
+    assert_eq!(shoes(&p, 200, [0.; 2], 0)[0].column, 1);
+}

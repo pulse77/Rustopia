@@ -174,29 +174,30 @@ fn rides(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
     }
     let item = player.looks()[SHOES];
     match item {
-        // The exhaust: for 0.3 seconds after every three of standing still.
+        // The exhaust: all the time while it moves, and for 0.3 seconds after every three at rest.
         RV | JEEPNEY | ZAMGROWNI => {
-            if player.dead || sits || in_bed || !still(player) {
+            if player.dead || sits || in_bed {
                 state.parked = 0.;
                 return;
             }
-            state.parked += f64::from(dt) * 1000.;
+            let moves = !still(player);
+            state.parked = if moves { 0. } else { state.parked + f64::from(dt) * 1000. };
             if state.parked > 3300. {
                 state.parked = 0.;
-            } else if state.parked >= 3000. {
+            } else if moves || state.parked >= 3000. {
                 let offset = if item == JEEPNEY { [-4. * dir, 0.] } else { [0.; 2] };
-                sent.push(Emit { angle: -dir, offset, ..Emit::new(0x218, feet) });
+                sent.push(Emit { angle: -dir, offset, ..Emit::new(0x218, super::emitters::slot_place(player)) });
             }
         }
         JET_SKI if (player.grounded || player.surfing()) && player.velocity[0] != 0. && !covered => {
-            let at = [feet[0], feet[1] + seen.body.lift];
-            let emit = Emit { angle: 90. - 10. * dir, scale: sx, ..Emit::new(0x230, at) };
+            let emit = Emit { angle: 90. - 10. * dir, scale: sx, ..Emit::new(0x230, super::emitters::slot_place(player)) };
             held.push((slot(JET_SKI, 0), emit, None));
         }
         ZOMBIE_HORSE
             if !sits && !covered && !seen.away && player.state[1] & SWIMS == 0 && !particles_hidden(player, false) =>
         {
-            let breath = Emit { offset: [9., 13.], scale: sx, ..Emit::new(500, [feet[0], feet[1] + 16.]) };
+            // The breath's own place, 16 below the feet, is overwritten like that of every slot.
+            let breath = Emit { offset: [9., 13.], scale: sx, ..Emit::new(500, super::emitters::slot_place(player)) };
             held.push((slot(ZOMBIE_HORSE, 0), breath, None));
             held.push((slot(ZOMBIE_HORSE, 1), Emit::new(0x20e, [feet[0], feet[1] + 14.]), None));
         }
