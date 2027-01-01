@@ -16,7 +16,7 @@ use crate::{
     avatar_animation::AnimationState,
     clothing::{
         effects::{Figure, Motion, Sprite},
-        hands,
+        hands, own_pictures,
     },
     punch_effects::{Body, bearing, step},
 };
@@ -28,6 +28,9 @@ const SPIDER_SNIPER: u16 = 11312;
 const HARP: u16 = 11718;
 const GAUNTLETS: u16 = 11762;
 const CHAINS: u16 = 12172;
+/// Scepter of Shadows and Mallet of Sucelles, which also glow in the hand.
+const SCEPTER: u16 = 12862;
+const MALLET: u16 = 11716;
 const MICROPHONE: u16 = 13188;
 const ANCHOR: u16 = 13552;
 const ROYAL_ANCHOR: u16 = 13554;
@@ -38,6 +41,7 @@ const LONG3: &str = "game/player_longhanditem3.rttex";
 const PARTICLES6: &str = "game/particles6.rttex";
 const PARTICLES9: &str = "game/particles9.rttex";
 const PARTICLES10: &str = "game/particles10.rttex";
+const LARGE7: &str = "game/particles_large7.rttex";
 const LARGE10: &str = "game/particles_large10.rttex";
 
 /// Where the front arm begins, as `CalulateHandPosV2` has it for these items.
@@ -50,6 +54,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         ROSE_RIFLE | SPIDER_SNIPER => &[LONG2],
         HARP | GAUNTLETS | CHAINS => &[PARTICLES9],
         MICROPHONE => &[PARTICLES10],
+        SCEPTER => &[PARTICLES10, LARGE7],
         ANCHOR | ROYAL_ANCHOR => &[PARTICLES10, LONG3],
         SCYTHE => &[LARGE10],
         BAT => &[PARTICLES6],
@@ -104,6 +109,61 @@ enum Flight {
     Returning,
 }
 
+/// `ScepterOfShadowsRenderObject::State` and `Update`, 5.63 `1400cd2f0`.
+#[derive(Clone, Copy, Debug, Default)]
+struct Scepter {
+    punching: bool,
+    /// How far the three seconds of its glow are, 0 to 1.
+    glow: f32,
+    /// Milliseconds the beam still shows.
+    beam: f32,
+    /// The picture of the flare, the part of it that is over, and its turn.
+    flare: (u32, f32, f32),
+}
+impl Scepter {
+    fn step(&mut self, punching: bool, clock: u64, dt: f32) {
+        // Any angle does; the original takes a random one.
+        let turn = (clock.wrapping_mul(7919) % 360) as f32;
+        if self.punching && !punching {
+            (self.glow, self.flare) = (0.8, (0, 0., turn));
+        }
+        self.punching = punching;
+        if !punching {
+            self.beam = (self.beam - dt * 1000.).max(0.);
+            self.glow += dt / 3.;
+            if self.glow >= 1. {
+                self.glow = 0.;
+            }
+            return;
+        }
+        self.beam = 500.;
+        self.flare.1 += dt * 20.;
+        if self.flare.1 > 1. {
+            (self.flare.0, self.flare.1) = (self.flare.0 + 1, 0.);
+            if self.flare.0 > 5 {
+                self.flare = (0, 0., turn);
+            }
+        }
+    }
+}
+/// How strongly the second picture of a held scepter or mallet shows over the first
+/// (5.63 `1400b4680`, `14018f480`).
+pub fn glow(player: &Player, ms: u64) -> Option<f32> {
+    let state = &player.clothing_punches.aimed.scepter;
+    match player.looks()[5] {
+        SCEPTER if state.punching => Some(1.),
+        SCEPTER => Some(own_pictures::curve(own_pictures::EMBERS, state.glow)),
+        MALLET if player.state[0] & 0x10000 == 0 => {
+            Some(own_pictures::curve(own_pictures::SHINE, (ms % 2500) as f32 / 1000.))
+        }
+        _ => None,
+    }
+}
+/// The mallet flies off in its own punch.
+pub fn mallet_away(player: &Player) -> bool {
+    player.looks()[5] == MALLET && hands::item_punch(player, hands::OWN)
+}
+
 /// What the anchor and the scythe remember from one frame to the next.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct State {
@@ -123,6 +183,7 @@ pub struct State {
     /// The anchor's angle and side when it was last thrown.
     lean: f32,
     left: bool,
+    scepter: Scepter,
     /// Where the bat floats.
     bat: Option<[f32; 2]>,
 }
@@ -140,6 +201,15 @@ pub fn update(player: &mut Player, starts: bool, dt: f32, hurt: impl Fn([f32; 2]
     if id == BAT {
         let bat = float(player, state.bat, dt);
         player.clothing_punches.aimed = State { bat: Some(bat), ..State::default() };
+        return;
+    }
+    if id == SCEPTER {
+        let own = hands::item_punch(player, hands::OWN);
+        state.scepter.step(own, player.pose.clock, dt);
+        if let Some(action) = player.pose.interaction.as_ref().filter(|_| own) {
+            state.aim = action.target;
+        }
+        player.clothing_punches.aimed = State { aim: state.aim, scepter: state.scepter, ..State::default() };
         return;
     }
     if !matches!(id, ANCHOR | ROYAL_ANCHOR | SCYTHE) {
@@ -433,6 +503,26 @@ pub fn layers(list: &str, player: &Player, fig: Figure, arms: [f32; 2]) -> Vec<S
                 };
                 let bob = if state.bat.is_some() { bob } else { 0. };
                 c.put(PARTICLES6, [32; 2], [13, 1], [x, y + bob], angle, [1.; 2]);
+            }
+            return c.out;
+        }
+        // `ScepterOfShadowsRenderObject::LaserAnim`, 5.63 `1400a0220`.
+        (SCEPTER, _) => {
+            if list == "RenderInFront" && !fig.shadow && player.state[0] & 0x10000 == 0 {
+                let [x, y] = step([-7., -14.], arms[1] + 90., 8.);
+                let (head, to) = ([x - 2., y - 22.], relative(player, state.aim));
+                if state.scepter.beam > 0. {
+                    c.fig.tint = [255, 255, 255, (state.scepter.beam / 500. * 255.) as u8];
+                    let cell = [28 + (ms / 100 & 1) as u32, 4];
+                    c.along(PARTICLES10, [32; 2], cell, head, bearing(head, to), [length(head, to) / 32., 1.]);
+                    c.unmirrored();
+                }
+                if state.scepter.punching {
+                    c.fig.tint = [255; 4];
+                    let (frame, _, turn) = state.scepter.flare;
+                    c.put(LARGE7, [64; 2], [frame, 6], head, 0., [1.; 2]);
+                    c.out.last_mut().unwrap().angle = turn;
+                }
             }
             return c.out;
         }

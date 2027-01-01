@@ -1493,6 +1493,16 @@ fn held_item<'a>(
         return;
     }
     result.push(Layer { ..layer });
+    if let Some(shown) = crate::clothing::aimed::glow(player, held.ms).filter(|_| layer.tint[3] > 0xe0) {
+        let mut top = layer;
+        top.cell[0] += 1;
+        // The mallet's second picture is below the first.
+        if id == 11716 {
+            top.cell = [layer.cell[0], layer.cell[1] + 1];
+        }
+        top.tint[3] = (shown * 255.) as u8;
+        result.push(top);
+    }
     if let Some(pulse) = crate::clothing::look_changes::pulse(item, 5, layer.tint, held.ms) {
         result.push(pulsing(layer, pulse));
     }

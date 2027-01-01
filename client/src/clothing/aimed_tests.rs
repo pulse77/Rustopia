@@ -396,3 +396,37 @@ fn the_bat_floats_behind_its_wearer() {
     let drawn = layers("RenderInFront", &p, FIG, [0.; 2]);
     assert!(drawn[0].flipped && (drawn[0].anchor[0] - 30.).abs() < 6., "{drawn:?}");
 }
+
+#[test]
+fn the_scepter_of_shadows_fires_a_beam_that_fades() {
+    let mut p = crate::avatar::tests::scene().2;
+    p.clothing[5] = SCEPTER;
+    let fig = Figure { center: 0., bottom: 0., tint: [255; 4], shadow: false, ms: 100 };
+    let drawn = |p: &Player| layers("RenderInFront", p, fig, [0.; 2]);
+    update(&mut p, false, 0.1, |_| None);
+    assert!(drawn(&p).is_empty());
+    p.pose.interact([p.position[0] + 100., p.position[1]], false);
+    p.pose.interaction.as_mut().unwrap().weapon.kind = 237;
+    update(&mut p, true, 0.1, |_| None);
+    let [beam, flare] = drawn(&p)[..] else { panic!() };
+    assert_eq!((beam.cell, beam.tint[3], flare.cell), ([29, 4], 255, [1, 6]));
+    assert_eq!(glow(&p, 0), Some(1.));
+    p.pose.interaction = None;
+    update(&mut p, false, 0.25, |_| None);
+    let [beam] = drawn(&p)[..] else { panic!() };
+    assert_eq!(beam.tint[3], 127);
+    assert!(glow(&p, 0).unwrap() < 1.);
+    update(&mut p, false, 0.3, |_| None);
+    assert!(drawn(&p).is_empty());
+}
+
+#[test]
+fn the_mallet_of_sucelles_pulses_and_leaves_the_hand_in_a_punch() {
+    let mut p = crate::avatar::tests::scene().2;
+    p.clothing[5] = MALLET;
+    assert_eq!([0, 750, 1500, 2250].map(|ms| glow(&p, ms).unwrap()), [0., 0.5, 1., 0.5]);
+    assert!(!mallet_away(&p));
+    p.pose.interact([0.; 2], false);
+    p.pose.interaction.as_mut().unwrap().weapon.kind = 237;
+    assert!(mallet_away(&p));
+}

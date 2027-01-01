@@ -366,7 +366,7 @@ fn wing_sparks(player: &mut Player, id: u16, now_ms: u64) {
 }
 
 /// Between two keys, in seconds or parts of the whole.
-fn curve(keys: &[(f32, f32)], t: f32) -> f32 {
+pub(super) fn curve(keys: &[(f32, f32)], t: f32) -> f32 {
     let next = keys.iter().position(|key| key.0 > t).unwrap_or(keys.len());
     match (next.checked_sub(1).map(|n| keys[n]), keys.get(next)) {
         (Some(a), Some(b)) => a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0),
@@ -376,8 +376,8 @@ fn curve(keys: &[(f32, f32)], t: f32) -> f32 {
     }
 }
 /// The light of the season crowns and the Diamond Warrior Pauldrons.
-const SHINE: &[(f32, f32)] = &[(0., 0.), (0.5, 0.), (1., 1.), (2., 1.), (2.5, 0.)];
-const EMBERS: &[(f32, f32)] = &[(0., 0.), (0.2, 0.), (0.4, 1.), (0.8, 1.), (1., 0.)];
+pub(super) const SHINE: &[(f32, f32)] = &[(0., 0.), (0.5, 0.), (1., 1.), (2., 1.), (2.5, 0.)];
+pub(super) const EMBERS: &[(f32, f32)] = &[(0., 0.), (0.2, 0.), (0.4, 1.), (0.8, 1.), (1., 0.)];
 
 /// What item `id` adds to the step `list` of drawing its wearer.
 pub(super) fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &mut Vec<Sprite<'static>>) {
