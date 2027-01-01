@@ -276,6 +276,10 @@ const DOOM_CANNON: u16 = 0x17c6;
 pub const NUMBERS: [i32; 4] = [0xab, 0xac, 0xad, 0xb5];
 
 impl Particles {
+    pub fn alive(&self) -> impl Iterator<Item = &Particle> {
+        self.slots.iter().flatten()
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &Particle> {
         self.slots.iter().flatten()
     }
@@ -2419,8 +2423,10 @@ impl Particles {
                 _ => {}
             }
             canvas.additive = look.additive;
+            // The flames of the Hellfire Horns (not its three later colours) and the Trickster's shot.
+            canvas.darkens = p.kind == 0x114 || p.kind == 0x113 && !look.additive;
             sprite(canvas, texture, camera, look.cell, at, look.size, look.tint, look.angle, look.flipped);
-            canvas.additive = false;
+            (canvas.additive, canvas.darkens) = (false, false);
             // The tip of a whip cracks.
             if p.kind == 0xe2
                 && p.life < 0.05

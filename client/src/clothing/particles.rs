@@ -208,15 +208,18 @@ const RULES: &[Rule] = &[
     rule(SHOES, &[8512], Frame, Walking, 1, 0x128, Ahead(-15., -15.), [0.; 2], Behind, [1., 1.]),
     rule(SHOES, &[11012], Fast, Walking, 1, 0xe8, Ahead(-15., -15.), [0.; 2], Behind, [1., 1.]),
     rule(SHOES, CARS, Fast, MovingSolid, 1, 0x14, Ahead(-10., -10.), [0.; 2], Behind, NONE),
+    // `RidingToiletRenderObject::AddClothingParticles`, 5.43 14076ebd0: to the left either way.
+    rule(SHOES, &[13684], Fast, MovingSolid, 1, 0x14, Ahead(-10., -10.), [0.; 2], Between(180., 180.), NONE),
 ];
 
-/// `GetCarItemTypes` 14065df90 with the two items added and the ones left out at 1403b04f2.
+/// `GetCarItemTypes` 14065df90 with the two items added and the ones left out at 1403b04f2,
+/// the Enchanted Broomstick among them.
 const CARS: &[u16] = &[
     0x2fe, 0x382, 0x4f8, 0x4fa, 0x62e, 0x726, 0x79e, 0x7ae, 0x8ac, 0x8b6, 0x950, 0x95a, 0xbfc, 0x1048, 0x1214, 0x126a,
     0x1354, 0x137e, 0x139e, 0x145c, 0x152e, 0x17e0, 0x18e8, 0x1b46, 0x1c80, 0x1c82, 0x1cd8, 0x1ee4, 0x1f0e, 0x1f52,
     0x22f8, 0x22fc, 0x22fe, 0x234a, 0x24d2, 0x24e2, 0x25b2, 0x2908,
     // Classes that are cars (5.63 slot 0x230) and smoke (0x2b8).
-    11306, 11308, 11700, 13258, 13260,
+    11306, 11308, 13258, 13260,
 ];
 /// Sparkles around the pet: slot, item, kind.
 const PET_SPARKS: &[(usize, u16, i32)] = &[
@@ -248,6 +251,8 @@ const MAX_SPAWNS: usize = 64;
 pub struct Gear {
     clocks: [f32; 5],
     seconds: f64,
+    /// Seconds without any movement.
+    idle: f32,
     pet: Option<[f32; 2]>,
     rand: Rand,
     spawns: Vec<Spawn>,
@@ -286,6 +291,7 @@ impl Gear {
             ticks[i] = self.clocks[i] >= PERIODS[i];
             self.clocks[i] %= PERIODS[i];
         }
+        self.idle = if w.motion.velocity == [0.; 2] { (self.idle + dt).min(3600.) } else { 0. };
         let pet_speed = match (self.pet, w.pet) {
             (Some(old), Some(new)) if dt > 0. => (new[0] - old[0]) / dt,
             _ => 0.,
@@ -487,6 +493,12 @@ impl Gear {
     fn slow(&mut self, w: &Wearer) {
         let ([x, y], dir, m) = (w.feet, w.dir(), w.motion);
         let [vx, vy] = m.velocity;
+        // `NoodleBowlHatRenderObject::AddClothingParticles`, 5.43 1407dadc0: the soup smells good
+        // once its wearer has stood for two seconds.
+        if w.worn[HAT] == 11132 && self.idle > 2. && !m.ghost {
+            let side = self.rand.float(-16., 16.);
+            self.put(0x186, [x + side, y - 45.], 0., 0., 0., w.net_id);
+        }
         match w.worn[HAND] {
             1804 => {
                 let along_bolt = self.rand.float(-16., 16.);

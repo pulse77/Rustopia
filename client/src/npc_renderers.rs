@@ -398,6 +398,7 @@ fn layer(file: &'static str, size: [f32; 2]) -> Layer {
         upside: false,
         tint: WHITE,
         additive: false,
+        darkens: false,
         line: None,
         fixed: true,
     }

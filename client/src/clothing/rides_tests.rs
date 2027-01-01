@@ -16,7 +16,7 @@ fn run(p: &mut Player, frames: usize) -> (Vec<(usize, Emit)>, Vec<(usize, u32)>)
         let mut now = Held::new();
         let seen = Seen::of(p);
         sent.extend(update(p, &seen, 1. / 60., &mut now).into_iter().map(|e| (frame, e)));
-        held.extend(now.into_iter().map(|(_, e, _)| (frame, e.kind)));
+        held.extend(now.into_iter().filter(|(_, e, _)| !e.paused).map(|(_, e, _)| (frame, e.kind)));
     }
     (sent, held)
 }

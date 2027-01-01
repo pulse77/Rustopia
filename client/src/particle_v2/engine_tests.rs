@@ -745,3 +745,29 @@ fn ordered_particles_of_an_effect_that_is_off_vanish_linger_or_wait_for_the_next
         assert_eq!(!hidden, again, "{kind:#x}");
     }
 }
+
+#[test]
+fn a_paused_emitter_keeps_what_it_sent_and_one_that_runs_on_is_not_started() {
+    let key = Key::default();
+    let mut system = System::seeded(7);
+    let emit = Emit::new(0x2e1, AT);
+    system.hold(key, Emit { paused: true, ..emit });
+    system.hold(key, Emit { runs_on: true, ..emit });
+    assert_eq!(system.alive().count(), 0);
+    for _ in 0..30 {
+        system.hold(key, emit);
+        system.advance(1. / 60.);
+    }
+    let sent = system.alive().count();
+    assert!(sent > 2);
+    for _ in 0..12 {
+        system.hold(key, Emit { paused: true, ..emit });
+        system.advance(1. / 60.);
+    }
+    assert_eq!(system.alive().count(), sent);
+    for _ in 0..30 {
+        system.hold(key, Emit { runs_on: true, ..emit });
+        system.advance(1. / 60.);
+    }
+    assert!(system.alive().count() > sent);
+}

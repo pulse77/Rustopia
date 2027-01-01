@@ -3,6 +3,7 @@
 //! `tools/parity-563/FORMAT.md`; `runtime/movement.rs` plays the script.
 use crate::avatar::{Input, Player};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 const MAX_UPDATES: u64 = 20_000;
 const COLUMNS: [&str; 13] =
@@ -46,6 +47,9 @@ struct Run {
     rows: Vec<Value>,
     /// Touches that did nothing: the update and why.
     refused: Vec<Value>,
+    /// Per kind of particle, `v2 103` or `old 12`: how many were alive, summed over the updates, and
+    /// the sum of their places beside the avatar.
+    particles: BTreeMap<String, [f64; 3]>,
 }
 
 impl ParityScript {
@@ -65,6 +69,7 @@ impl ParityScript {
             start: None,
             rows: Vec::with_capacity(updates),
             refused: Vec::new(),
+            particles: BTreeMap::new(),
         });
         Ok(updates)
     }
@@ -138,6 +143,17 @@ impl ParityScript {
         }
     }
 
+    /// Counts the particles alive in this update. The same can be sampled in the original's two pools.
+    pub fn count_particles(&mut self, feet: [f32; 2], alive: impl Iterator<Item = (String, [f32; 2])>) {
+        let Some(run) = &mut self.run else { return };
+        for (kind, at) in alive {
+            let sum = run.particles.entry(kind).or_default();
+            sum[0] += 1.;
+            sum[1] += f64::from(at[0] - feet[0]);
+            sum[2] += f64::from(at[1] - feet[1]);
+        }
+    }
+
     /// Records the update that `begin_update` prepared: its length in seconds and the avatar
     /// after it.
     pub fn end_update(&mut self, dt: f32, state: Vec<Value>) {
@@ -163,6 +179,7 @@ impl ParityScript {
                     "rows": run.rows,
                     "meta": meta,
                 },
+                "particles": run.particles,
             }));
         }
     }

@@ -1373,7 +1373,10 @@ pub fn draw(
     }
     let seed = |id: i32| items.records.get(usize::try_from(id).ok()?).map(|i| i.seed_color);
     let Some(one) = look(p, clock, seed) else { return true };
+    // The red haze of the Hellfire Horns.
+    c.darkens = p.kind == 0x112 && !one.additive;
     put(c, textures, camera, &one);
+    c.darkens = false;
     // The burst of a shell has a glow of its own.
     if p.kind == SMOKE {
         let tint = [255, 255, 255, bytes(p.life * 2.)];

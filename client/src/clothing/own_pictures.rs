@@ -346,11 +346,11 @@ fn wing_sparks(player: &mut Player, id: u16, now_ms: u64) {
     }
     let feet = Body::of(player).at(0., 0.);
     let cell = wing_cell(id, player, now_ms);
-    let (open, count, up) = match cell {
-        [1, 1] => (0., 2, 45.),
-        [0, 1] => (1., 4, 50.),
-        [1, 0] => (2., 8, 50.),
-        _ => (3., 10, 65.),
+    let (open, count) = match cell {
+        [1, 1] => (0., 2),
+        [0, 1] => (1., 4),
+        [1, 0] => (2., 8),
+        _ => (3., 10),
     };
     let slot = 0x6_0000 | u32::from(id);
     let kind = match id {
@@ -364,8 +364,9 @@ fn wing_sparks(player: &mut Player, id: u16, now_ms: u64) {
     };
     let mut recipe = Recipe::new(kind);
     recipe.emitter = Box::new(move |vars, _| vars.particles_per_emission = count);
-    let at = if kind == 162 { feet } else { [feet[0], feet[1] - up] };
-    let emit = Emit { angle: open, net_id: player.net_id, facing_left: player.facing_left, ..Emit::new(kind, at) };
+    // The wings write a higher place, which `AvatarRenderData::AddClothingParticles` overwrites with
+    // the wearer's for every emitter in a clothing slot before it runs; read live in 5.63.
+    let emit = Emit { angle: open, net_id: player.net_id, facing_left: player.facing_left, ..Emit::new(kind, feet) };
     player.v2.hold_recipe(slot, &Arc::new(recipe), emit);
 }
 

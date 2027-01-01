@@ -200,6 +200,8 @@ enum When {
     ChanceWalking(i32),
     ChanceSidewaysOrAir(i32),
     ChanceInAir(i32),
+    /// At the end of every second line of the typewriter, each 0.4 seconds of movement.
+    Typed,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Turn {
@@ -266,6 +268,8 @@ struct Row {
     life: Option<f32>,
     renewed: Option<Renewed>,
     endless: bool,
+    /// When it is not wanted it sends nothing more, but what it has sent stays with the wearer.
+    pauses: bool,
     /// It repeats, or with `single` sends one emission, until its life ends.
     lasting: bool,
     single: bool,
@@ -311,6 +315,7 @@ const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32
         life: None,
         renewed: None,
         endless: false,
+        pauses: false,
         lasting: false,
         single: false,
         speed: Speed::No,
@@ -325,6 +330,10 @@ const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32
     }
 }
 impl Row {
+    const fn pauses(mut self) -> Self {
+        self.pauses = true;
+        self
+    }
     const fn fixed(mut self) -> Self {
         self.fixed = true;
         self
@@ -663,7 +672,7 @@ static ROWS: &[Row] = &[
     row(SHOES, &[11306, 11308], 0x3b0, Landed, [0., 0.]).variant(ITEM).without(STEALTHY).standing(),
     row(SHOES, &[12344, 12346], 0x51d, Moving, [0., -16.]).variant(ITEM).speed(Plain),
     row(SHOES, &[12344, 12346], 0x51e, Moving, [0., -16.]).variant(ITEM).speed(Plain),
-    row(SHOES, &[13644], 0x695, Moving, [0., -8.]).jitter(0., 6.).every(0.05, 0.1).count(2).endless().own(snow_spray),
+    row(SHOES, &[13644], 0x695, Walking(0.1), [0., -8.]).jitter(0., 6.).every(0.05, 0.1).count(2).endless().own(snow_spray),
     row(SHOES, &[14076], 0x6fa, Moving, [0., 0.]).emissions(1).count(1).speed(Plain).own(chill),
     row(SHOES, &[7384], 0x8b, Moving, [-13., -6.]).side(270., 90.).bits(ROBOT, 0).without(&[(PANTS, 3464)]),
     row(SHOES, &[7384], 0x8b, Moving, [-13., 0.]).side(270., 90.).bits(ROBOT, 0).with(PANTS, 3464),
@@ -737,6 +746,8 @@ static ROWS: &[Row] = &[
     row(BACK, &[11314], 0x3c0, Rested(5.), [-8., -38.]).to(0.).every(0.25, 0.25),
     row(BACK, &[9408], 0x146, Always, [0., -6.]).to(0.),
     row(BACK, &[9408], 0x14a, Jump, [0., 0.]).to(0.),
+    // From `RenderBehind`, which runs for the shadow and for the wearer.
+    row(BACK, &[10054], 0x1da, EachWalking(FRAME), [0., 0.]).to(0.),
     row(BACK, &[10054], 0x1da, EachWalking(FRAME), [0., 0.]).to(0.),
     // The original waits 450 ms give or take 200, or 100 ms and -50 to 100 more.
     // The figure of Diamond Dust, 5.43 `DiamondDustRenderObject::AddClothingParticles`. Its shine
@@ -756,7 +767,7 @@ static ROWS: &[Row] = &[
     row(BACK, &[11462], 0x412, Stamp, [0., 0.]),
     row(BACK, &[11462], 0x413, Stamp, [0., 0.]),
     row(BACK, &[11462], 0x414, Moving, [0., -24.]),
-    row(BACK, &[12996], 0x5dc, Stamp, [0., -6.]),
+    row(BACK, &[12996], 0x5dc, InAir, [0., -6.]),
     row(BACK, &[12864], 0x5a1, Sideways(0.), [0., -12.]),
     row(BACK, &[12864], 0x5a0, Sideways(0.), [0., -12.]),
     row(BACK, &[11790], 0x489, Stamp, [0., -12.]),
@@ -814,9 +825,9 @@ static ROWS: &[Row] = &[
     // Both run only during the air jump.
     row(BACK, &[10534], 0x267, Stamp, [-8., -16.]),
     row(BACK, &[10534], 0x268, Stamp, [0., -16.]),
-    row(BACK, &[10806, 13432], 0x2de, Always, [0., 0.]).variant(ITEM),
-    row(BACK, &[10806, 13432], 0x2e1, Moving, [0., 0.]).side(0., 1.).variant(ITEM),
-    row(BACK, &[10806, 13432], 0x2df, Moving, [0., 0.]).side(0., 1.).variant(ITEM),
+    row(BACK, &[10806, 13432], 0x2de, Still, [0., 0.]).variant(ITEM),
+    row(BACK, &[10806, 13432], 0x2e1, Moving, [0., 0.]).side(0., 1.).variant(ITEM).pauses(),
+    row(BACK, &[10806, 13432], 0x2df, Moving, [0., 0.]).side(0., 1.).variant(ITEM).pauses(),
     row(BACK, &[10806, 13432], 0x2e0, DoubleJump, [0., 0.]).variant(ITEM),
     row(BACK, &[12640], 0x58b, OnGround, [0., 6.]),
     row(BACK, &[13062], 0x5f5, DoubleJump, [0., 0.]),
@@ -944,7 +955,7 @@ static ROWS: &[Row] = &[
     row(HAT, &[12884], 0x5c4, WalkingStill, [0., -10.]),
     row(HAT, &[12884], 0x5c5, Walking(0.1), [0., -10.]),
     // Every second time that its four pictures of 100 ms begin again.
-    row(HAT, &[12298], 0x519, EachSideways(0.8), [0., -48.]).to(0.).sided(),
+    row(HAT, &[12298], 0x519, Typed, [0., -48.]).to(0.).sided(),
     // The delays are 200, 200 and 100 ms and -50 to 100 more.
     row(HAT, &[10496], 0x263, Each(0.225), [-14., -46.]).jitter(28., 14.).fixed().to(0.),
     row(HAT, &[10496], 0x262, EachSideways(0.225), [0., 0.]).jitter(0., -32.).planet(),
@@ -1425,6 +1436,7 @@ struct Events {
     /// In the air after a jump.
     leapt: bool,
     smokes: bool,
+    typed: bool,
     /// Seconds since the last jump, and since the last one in the air.
     since: [f32; 2],
     /// The clock before and after.
@@ -1495,6 +1507,7 @@ fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
                 Respawned => i32::from(events.respawned),
                 Started => i32::from(events.started),
                 StartedWalking => i32::from(events.walked),
+                Typed => i32::from(events.typed),
                 Each(seconds) => events.ticks(seconds),
                 EachInAir(seconds) if !m.on_ground => events.ticks(seconds),
                 EachSideways(seconds) if vx != 0. => events.ticks(seconds),
@@ -1534,6 +1547,8 @@ pub struct Emitters {
     leapt: bool,
     /// How long the smoke of the Hype Train still burns.
     smoke: Option<f32>,
+    /// Whether the last line of the typewriter sent its note.
+    typed: bool,
     since: [Option<f32>; 2],
     before: Option<Before>,
     /// How many Dynamite Sparks were sent.
@@ -1620,6 +1635,9 @@ impl Emitters {
             Some(left) => Some(left),
             None => on.then_some(1.),
         };
+        let lines = |time: f32| (time / 0.4).floor();
+        let line = m.velocity[0] != 0. && lines(self.clock) > lines(start);
+        self.typed ^= line;
         let count = |time: &mut Option<f32>, again: bool| {
             *time = if again { Some(0.) } else { time.map(|time| (time + dt).min(3600.)) };
         };
@@ -1641,6 +1659,7 @@ impl Emitters {
             alive: self.alive.unwrap_or(f32::INFINITY),
             leapt: self.leapt,
             smokes: self.smoke.is_some(),
+            typed: line && self.typed,
             since: self.since.map(|time| time.unwrap_or(f32::INFINITY)),
             clock: [start, self.clock],
         }
@@ -1659,7 +1678,13 @@ impl Emitters {
             return;
         }
         let (slot, times) = match wish(row.when, body, events, &mut self.rand) {
-            Wish::Hold(on) => (Some(SLOTS + index as u32), i32::from(on)),
+            Wish::Hold(on) => {
+                let slot = Some(SLOTS + index as u32);
+                if !on && row.pauses {
+                    all.push(Ask { slot, emit: Emit { paused: true, ..Emit::new(row.kind, [0.; 2]) }, recipe: None });
+                }
+                (slot, i32::from(on))
+            }
             Wish::Send(times) => (None, times),
         };
         for _ in 0..times {

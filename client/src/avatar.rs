@@ -748,6 +748,10 @@ impl Player {
         let at = [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1] + 1.];
         world.tiles.get(crate::interaction::index(world, at.map(|v| (v / 32.).floor() as i32)).ok()?)
     }
+    /// `m_bUnderwater`.
+    pub fn underwater(&self) -> bool {
+        self.in_water
+    }
     /// `m_IsSurfing`: a board carries the avatar on the water.
     pub fn surfing(&self) -> bool {
         self.footing.surfing()

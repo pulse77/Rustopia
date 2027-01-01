@@ -252,3 +252,33 @@ fn raptor_claws_tap_after_five_seconds_of_standing_still() {
     state.tap(false, false);
     assert!(!state.claws_up());
 }
+
+#[test]
+fn the_rocket_sled_sparks_while_it_rides_and_is_squeezed_by_a_jump() {
+    let mut p = wearing(SHOES, SLED);
+    let run = |p: &mut Player, frames: usize| -> Vec<u32> {
+        (0..frames)
+            .flat_map(|_| {
+                let (seen, mut held) = (Seen::of(p), Vec::new());
+                let mut state = std::mem::take(&mut p.clothing_punches.late);
+                state.clock += 20.;
+                sled(p, &seen, &mut state, &mut held);
+                p.clothing_punches.late = state;
+                held.into_iter().map(|h| h.1.kind)
+            })
+            .collect()
+    };
+    assert!(run(&mut p, 5).is_empty());
+    (p.velocity, p.pose.state) = ([100., 0.], AnimationState::Walk);
+    let ride = run(&mut p, 60);
+    assert_eq!((ride[0], ride.iter().filter(|k| **k == 0x15d).count(), ride.len()), (0x15d, 2, 60));
+    (p.grounded, p.velocity, p.pose.state) = (false, [0., -100.], AnimationState::Air);
+    p.set_jumps(1);
+    assert_eq!(run(&mut p, 6), [0x15d; 6]);
+    assert!((p.clothing_punches.late.sled_width() - 0.75).abs() < 0.02);
+    run(&mut p, 10);
+    assert_eq!(p.clothing_punches.late.sled_width(), 1.);
+    // The jump in the air has one spark.
+    p.set_jumps(2);
+    assert_eq!(run(&mut p, 6), [0x15d]);
+}

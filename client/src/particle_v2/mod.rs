@@ -48,6 +48,12 @@ pub struct Emit {
     /// It was sent once, but what is fixed to it moves with its avatar. `at` is then the middle of
     /// the avatar's feet.
     pub rides: bool,
+    /// Held without sending anything (`m_CheckParticleNumToEmit` with nothing left to emit): what
+    /// flies already stays with its emitter. Nothing is started for it.
+    pub paused: bool,
+    /// Held as long as it runs by itself, but not started (again): `OnPunchStart` toggles an
+    /// emitter on, and `UpdatePunch` only moves it.
+    pub runs_on: bool,
 }
 impl Emit {
     pub fn new(kind: u32, at: [f32; 2]) -> Self {
@@ -69,6 +75,8 @@ impl Emit {
             toggle: false,
             single: false,
             rides: false,
+            paused: false,
+            runs_on: false,
         }
     }
 }

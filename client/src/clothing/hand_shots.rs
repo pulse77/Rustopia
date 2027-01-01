@@ -29,7 +29,7 @@ const MIGHTY_GAUNTLETS: u16 = 12374;
 pub(super) const MASTER_MAGIC: [u16; 2] = [12432, 12434];
 const STREET_RABBIT: u16 = 12868;
 const DAGGER_OF_TIME: u16 = 13190;
-const JELLYFISH: u16 = 13268;
+pub(super) const JELLYFISH: u16 = 13268;
 
 /// The only kind whose net id is not one: it says which symbol is thrown.
 pub const SYMBOL: u32 = 0x546;

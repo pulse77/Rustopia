@@ -982,8 +982,14 @@ pub(crate) fn figure_layers<'a>(
                 sheet.tint = color(combine(seed.seed_color, other));
             }
             for (i, half) in halves.into_iter().enumerate() {
-                let at = [center + side * half.at[0], sole + half.at[1]];
+                let wide = if item == crate::clothing::late_emitters::SLED {
+                    player.clothing_punches.late.sled_width()
+                } else {
+                    1.
+                };
+                let at = [center + side * half.at[0] * wide, sole + half.at[1]];
                 let mut foot = Layer::base(sheet.asset, [32, 32], at, 2, sheet.tint);
+                foot.scale[0] *= wide;
                 foot.cell = [sheet.cell[0] + half.column, sheet.cell[1] * 2 + 1 - i as u32];
                 if whole && item == 9648 && player.surfing() {
                     foot.cell = surfing::cells(item)[i];
@@ -1317,6 +1323,7 @@ fn line<'a>(from: [f32; 2], to: [f32; 2], tint: [u8; 4]) -> Layer<'a> {
         upside: false,
         tint,
         additive: false,
+        darkens: false,
         line: Some(to),
         fixed: false,
     };

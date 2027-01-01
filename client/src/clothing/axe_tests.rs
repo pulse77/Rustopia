@@ -23,6 +23,7 @@ fn punch(p: &mut Player) {
         scale: [1.; 2],
         emit_clock: 0.,
         begun: true,
+        follows: false,
         announced: true,
         aimed: false,
         weapon: crate::weapon_punch::Weapon { kind: hands::OWN, ..Default::default() },

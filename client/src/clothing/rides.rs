@@ -300,9 +300,7 @@ fn seasons(player: &Player, seen: &Seen, held: &mut Held) {
     }
     if let Some(&kind) = [0x2b5, 0x291, 0x2b6, 0x2b4].get(leaves) {
         let walks = player.velocity[0] != 0. && player.grounded && !seen.punching;
-        if walks {
-            hold(4 + leaves as u32, Emit::new(kind, at), None);
-        }
+        hold(4 + leaves as u32, Emit { paused: !walks, ..Emit::new(kind, at) }, None);
     }
     let Some(&tint) = TINTS.get(aura) else { return };
     for (n, kind, waits) in [(8, 0x28f, [1.5, 0.5]), (9, 0x290, [0.5, 0.2])] {
@@ -311,10 +309,9 @@ fn seasons(player: &Player, seen: &Seen, held: &mut Held) {
         let angle = f32::from(u8::from(seen.punching));
         hold(n, Emit { tint, angle, ..Emit::new(kind, at) }, Some(recipe));
     }
-    if seen.punching {
-        hold(10, Emit { tint, ..Emit::new(0x28d, at) }, None);
-        hold(11, Emit { tint, ..Emit::new(0x28e, at) }, None);
-    }
+    let paused = !seen.punching;
+    hold(10, Emit { tint, paused, ..Emit::new(0x28d, at) }, None);
+    hold(11, Emit { tint, paused, ..Emit::new(0x28e, at) }, None);
 }
 
 /// `ChristmasTreeSwordRenderObject::Update`: the star brightens for two seconds of punching, lets

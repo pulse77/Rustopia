@@ -34,7 +34,7 @@ fn a_sprite_is_placed_mirrored_and_scaled() {
     assert_eq!((layer.file, layer.size, layer.cell), ("game/a.rttex", [32., 16.], [1, 2]));
     assert_eq!((layer.at, layer.anchor, layer.scale), ([13., 16.], [0.5, 1.], [2., 1.]));
     // -1 does not flip.
-    assert!(!layer.left && layer.additive);
+    assert!(!layer.left && layer.additive && !layer.darkens);
     let left = Input { owner_left: true, ..input() };
     let layer = draw(&mut play, &left, [10., 20.], 0.).layers[0];
     assert_eq!((layer.at, layer.left), ([7., 16.], true));
@@ -52,6 +52,8 @@ fn matrices_follow_each_other_and_a_group_restores_the_pen() {
     let mut play = Play::new(r);
     let layers = draw(&mut play, &input(), [0.; 2], 0.).layers;
     close(layers[0].at, [10., 5.]);
+    // No blend mode is mode 0.
+    assert!(layers[0].darkens && !layers[0].additive);
     assert!((layers[0].angle - 90.).abs() < 0.01);
     assert_eq!((layers[1].at, layers[1].angle), ([0.; 2], 0.));
     // An owner facing left mirrors the movement and the turn.
@@ -297,6 +299,7 @@ fn what_the_reader_cannot_model_is_refused() {
 #[test]
 fn upside_down_is_a_mirror_and_half_a_turn() {
     let layer = Layer {
+        darkens: false,
         file: "a",
         size: [10., 20.],
         cell: [0; 2],

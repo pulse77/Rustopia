@@ -124,13 +124,13 @@ impl State {
 /// One frame of a player. A held emitter that is not asked for again stops, as `OnPunchStop`
 /// and `SwitchOffClothingParticles` make it.
 pub fn update(player: &mut Player) {
-    let punch = player.pose.interaction.as_mut().filter(|a| !a.build && a.begun);
+    let punch = player.pose.interaction.as_mut().filter(|a| !a.build && (a.begun || a.follows));
     let Some(action) = punch else { return clothing::shots::rest(player) };
     // `kind` is 0 where the fist stretches.
     let kind = if action.weapon.fired != 0 { action.weapon.fired } else { action.weapon.kind };
     let target = action.target;
     // Not by its time: one punch can follow another before that has moved on.
-    let begins = !std::mem::replace(&mut action.announced, true);
+    let begins = action.begun && !std::mem::replace(&mut action.announced, true);
     if begins {
         let state = &mut player.clothing_punches;
         state.count = state.count.wrapping_add(1) & i32::MAX;
@@ -143,14 +143,16 @@ pub fn update(player: &mut Player) {
         player.v2.hold_recipe(slot, recipe, emit);
     }
     let worn = clothing::own_punches::puncher(player, kind);
+    // `JellyfishTrioRenderObject::AddClothingParticles` starts its own again when they are over.
+    let runs_on = !begins && worn != clothing::hand_shots::JELLYFISH;
     let burning = clothing::shots::lasting(player, worn, target);
     for (number, emit) in burning.into_iter().chain(clothing::hand_shots::lasting(player, worn, target)) {
-        let emit = finish(player, emit);
+        let emit = Emit { runs_on, ..finish(player, emit) };
         player.v2.hold(u32::from(worn) * 16 + number, emit);
     }
     let drawn = clothing::drawn_shots::lasting(player, worn, target);
     for (number, recipe, emit) in drawn.into_iter().chain(clothing::own_punches::lasting(player, worn, target)) {
-        let emit = finish(player, emit);
+        let emit = Emit { runs_on, ..finish(player, emit) };
         player.v2.hold_recipe(u32::from(worn) * 16 + number, recipe, emit);
     }
     if kind == clothing::hand_shots::FROM_HAND {

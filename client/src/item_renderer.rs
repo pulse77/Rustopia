@@ -450,6 +450,7 @@ struct SpriteRule {
     turn: Turn,
     rotate_offset: bool,
     additive: bool,
+    darkens: bool,
     shadow: bool,
     stretch: bool,
 }
@@ -1132,6 +1133,8 @@ impl Reader {
             },
             rotate_offset: is("rotateOffset"),
             additive: n.get("blend") == Some("ADDITIVE"),
+            // 5.43 `StringUtils::ParseBlendingMode` 140b24800: a missing mode is mode 0.
+            darkens: n.get("blend").is_none(),
             shadow: n.get("drawShadow").is_none_or(flag),
             stretch: is("stretchToTarget"),
         }))
@@ -1611,6 +1614,8 @@ pub struct Layer {
     pub upside: bool,
     pub tint: [u8; 4],
     pub additive: bool,
+    /// See `Canvas::darkens`.
+    pub darkens: bool,
     /// The other end of a line two pixels wide.
     pub line: Option<[f32; 2]>,
     /// Placed in the world and not on the avatar.
@@ -2432,6 +2437,7 @@ impl Play {
                         upside: false,
                         tint: *color,
                         additive: false,
+                        darkens: false,
                         line: Some(end(1)),
                         fixed: pen.world,
                     });
@@ -2560,6 +2566,7 @@ impl Play {
             upside: pen.flip[1] != s.flip[1],
             tint,
             additive: s.additive,
+            darkens: s.darkens,
             line: None,
             fixed: pen.world,
         })
@@ -2654,9 +2661,10 @@ impl Layer {
         if src.x < 0. || src.y < 0. || src.x + src.w > texture.width as f32 || src.y + src.h > texture.height as f32 {
             return;
         }
-        let before = std::mem::replace(&mut c.additive, self.additive);
+        let before = (c.additive, c.darkens);
+        (c.additive, c.darkens) = (self.additive, self.darkens);
         c.blit_rotated(texture, src, dst, tint, left, angle, pivot);
-        c.additive = before;
+        (c.additive, c.darkens) = before;
     }
 }
 

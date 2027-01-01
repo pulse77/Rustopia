@@ -30,6 +30,7 @@ const BACK: usize = 6;
 const CHEST: usize = 8;
 const STEALTH_DEVICE: u16 = 10048;
 pub const ROYAL_CLAM: u16 = 11308;
+pub const SLED: u16 = 9470;
 const TUNIC: u16 = 6892;
 /// The gauntlets that glow: tiers IV and V and the exquisite one.
 const GAUNTLET: u16 = 6878;
@@ -69,9 +70,21 @@ pub struct State {
     claws: Claws,
     /// When the Growformer's next step sounds.
     step: f64,
+    /// The Wacky Rocket Sled.
+    sled: Sled,
     /// What `colours` found.
     tint: [f32; 3],
     rand: Rand,
+}
+/// `AcmeRocketRenderObject`, 5.43 `TryParticle` 1409e8920 and `Update` 1409e8dc0.
+#[derive(Clone, Copy, Debug, Default)]
+struct Sled {
+    /// Milliseconds of the last spark of a ride, None before the first.
+    spark: Option<f64>,
+    /// `m_secondAcmeSpark`: the next spark is one of a new jump.
+    fresh: bool,
+    /// When the sled was last squeezed by a jump.
+    squeezed: Option<f64>,
 }
 /// Who stands still in Raptor Legs for five seconds taps the claws for a while
 /// (`RaptorLegsLogics::RenderPants`, 5.63 `14012a3a0`).
@@ -147,6 +160,54 @@ fn clam(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
     let at = [x - state.rand.float(8., 32.) * dir, y - state.rand.float(4., 46.)];
     let target = [at[0] - vx / speed, at[1] - vy / speed];
     held.push((slot(ROYAL_CLAM, 0), Emit { angle: dir, target, scale: seen.scale[0], ..Emit::new(0x3b8, at) }, None));
+}
+
+/// Wacky Rocket Sled 9470: a bang for each jump and for every second of a ride, a tail of sparks
+/// during the ride, and nothing in between.
+fn sled(player: &Player, seen: &Seen, state: &mut State, held: &mut Held) {
+    const LENGTH: f64 = 200.;
+    if player.looks()[SHOES] != SLED {
+        state.sled = Sled::default();
+        return;
+    }
+    let (now, mut is) = (state.clock, state.sled);
+    is.squeezed = is.squeezed.filter(|since| now - since < LENGTH);
+    is.fresh |= player.grounded;
+    let jumps = player.pose.state == AnimationState::Air && !seen.punching;
+    let again = jumps && player.jumps() > 1;
+    let rides = player.grounded && player.velocity[1] == 0. && player.velocity[0] != 0.;
+    let feet = seen.body.at(0., 0.);
+    let mut hold = |n, kind| {
+        let angle = if player.facing_left { 1. } else { -1. };
+        held.push((slot(SLED, n), Emit { angle, scale: seen.scale[0], ..Emit::new(kind, feet) }, None));
+    };
+    if !seen.rests && !player.underwater() {
+        if jumps && !again {
+            if is.fresh {
+                is.squeezed = Some(now);
+            }
+            hold(1, 0x15d);
+            is.fresh = false;
+        } else if again && !is.fresh {
+            hold(2, 0x15d);
+            (is.fresh, is.squeezed) = (true, Some(now));
+        } else if rides {
+            if is.spark.is_none_or(|last| now - last > 1000.) {
+                is.spark = Some(now);
+                hold(3, 0x15d);
+            } else {
+                hold(0, 0x15c);
+            }
+        }
+    }
+    state.sled = is;
+}
+impl State {
+    /// How wide the sled is drawn: narrower for a moment after a jump.
+    pub fn sled_width(&self) -> f32 {
+        let since = self.sled.squeezed.map_or(0., |since| (self.clock - since).clamp(0., 200.));
+        1. - 0.25 * (since / 400. * std::f64::consts::TAU).sin() as f32
+    }
 }
 
 /// Cauldron of the Dagda 11724, 5.63 `Update` 140379580 and `AddClothingParticles` 14033a850: it
@@ -231,6 +292,15 @@ pub fn update(player: &mut Player, dt: f32) {
     crate::clothing::doom_staff::update(player, &seen, dt, &mut held);
     cauldron(player, &seen, dt, &mut held);
     clam(player, &seen, &mut state, dt, &mut held);
+    sled(player, &seen, &mut state, &mut held);
+    // `CloudyHorseRenderObject::AddClothingParticles`, 5.43 14093b430: a cloud at both ends.
+    if player.looks()[SHOES] == 7100
+        && !seen.punching
+        && matches!(player.pose.state, AnimationState::Walk | AnimationState::Air)
+    {
+        let emit = Emit { angle: player.size[0] * 0.5, ..Emit::new(0x73, seen.body.at(0., 0.)) };
+        held.push((slot(7100, 0), emit, None));
+    }
     crate::clothing::ghosts::update(player, &seen, dt, &mut held);
     sent.extend(crate::clothing::rides::update(player, &seen, dt, &mut held));
     sent.extend(crate::clothing::worn_trails::update(player, &seen, dt, &mut held));
@@ -379,13 +449,18 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
         state.step = state.clock + 500.;
         player.sound("audio/lb_sfx2.wav");
     }
-    // `SquirrelKingLogics::AddClothingParticles`, 5.43 1406f3c60.
+    // `SquirrelKingLogics::RenderBackpack`, 5.43 14071c270: sent while the tail is drawn, so once
+    // for its shadow and once for itself. Twice as many as from an update, as counted in 5.63.
     let idle = player.pose.state == AnimationState::Idle && !seen.punching;
-    if looks[BACK] == 6754 && !idle && state.rand.int(0, 2) > 0 {
-        let x = if player.facing_left { 27. } else { -24. };
+    for shadow in [[-4., 4.], [0., 0.]] {
+        if looks[BACK] != 6754 || idle || state.rand.int(0, 2) == 0 {
+            continue;
+        }
+        let x = shadow[0] + if player.facing_left { 27. } else { -24. };
         let reach = [state.rand.float(10., 13.), state.rand.float(13., 22.)];
         let (sin, cos) = state.rand.float(0., TAU).sin_cos();
-        player.effects.spawn(DRIFT_SPARK, [feet[0] + x + cos * reach[0], feet[1] - 10. + sin * reach[1]], 0., 1., 0.);
+        let at = [feet[0] + x + cos * reach[0], feet[1] + shadow[1] - 21. + sin * reach[1]];
+        player.effects.spawn(DRIFT_SPARK, at, 0., 1., 0.);
     }
     (state.was_grounded, state.before) = (player.grounded, player.velocity);
 }

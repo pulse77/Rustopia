@@ -247,11 +247,15 @@ impl Emitter {
         (v.particle_target, v.scale_modifier, v.variant_id) = (new.particle_target, new.scale_modifier, new.variant_id);
         (v.rgb_tint, v.net_id, v.player_facing_left) = (new.rgb_tint, new.net_id, new.player_facing_left);
         (v.particles_frames, v.speed_ref) = (new.particles_frames, new.speed_ref);
+        v.check_particle_num_to_emit = new.check_particle_num_to_emit;
         v.speed_up_particles = new.speed_up_particles;
         v.speed_up_particles_value = new.speed_up_particles_value;
-        // The settings of a recipe are written on every update, their pause included.
-        if self.recipe.is_some() && !v.randomize_interval {
-            v.emission_interval = new.emission_interval;
+        // The settings of a recipe are written on every update, their number and pause included.
+        if self.recipe.is_some() {
+            v.particles_per_emission = new.particles_per_emission;
+            if !v.randomize_interval {
+                v.emission_interval = new.emission_interval;
+            }
         }
         // An endless emitter still counts its life down, and some kinds hand that to their
         // particles. Callers of those write it again on every update (5.63 `140243a10`).
@@ -832,6 +836,11 @@ impl Particle {
 }
 
 impl System {
+    /// Kind and place of every particle alive.
+    pub fn alive(&self) -> impl Iterator<Item = (u32, [f32; 2])> {
+        self.particles.iter().flatten().map(|p| (p.kind, p.s.world_pos))
+    }
+
     #[cfg(test)]
     pub fn seeded(seed: u32) -> Self {
         Self { rand: Rand::seeded(seed), ..Self::default() }
@@ -858,6 +867,14 @@ impl System {
     }
 
     fn keep(&mut self, key: Key, kind: u32, recipe: Option<Arc<Recipe>>, emit: Emit) {
+        if emit.paused {
+            let same = |e: &&mut Emitter| e.keyed && e.owner == Some(key) && e.kind == kind;
+            if let Some(e) = self.emitters.iter_mut().flatten().find(same) {
+                (e.held, e.vars.check_particle_num_to_emit) = (true, true);
+                e.vars.particles_to_emit = e.vars.particles_to_emit.min(0);
+            }
+            return;
+        }
         let slot = self.emitters.iter().position(|e| e.as_ref().is_some_and(|e| e.keyed && e.owner == Some(key)));
         if let Some(slot) = slot {
             if let Some(e) = self.emitters[slot].as_mut().filter(|e| e.kind == kind) {
@@ -869,7 +886,9 @@ impl System {
             }
             self.emitters[slot] = None;
         }
-        self.begin(kind, recipe, emit, Some(key));
+        if !emit.runs_on {
+            self.begin(kind, recipe, emit, Some(key));
+        }
     }
 
     fn begin(&mut self, kind: u32, recipe: Option<Arc<Recipe>>, emit: Emit, key: Option<Key>) -> bool {

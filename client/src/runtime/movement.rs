@@ -164,6 +164,12 @@ impl Client {
     fn end_script_update(&mut self) {
         let Self { connection, parity, .. } = self;
         let avatars = connection.as_ref().map(|connection| &connection.session.avatars);
+        if let Some((avatars, player)) = avatars.and_then(|avatars| Some((avatars, avatars.local()?))) {
+            let feet = crate::punch_effects::Body::of(player).at(0., 0.);
+            let old = avatars.effects.native.alive().map(|p| (format!("old {}", p.kind), p.pos));
+            let new = avatars.v2.alive().map(|(kind, at)| (format!("v2 {kind}"), at));
+            parity.count_particles(feet, old.chain(new));
+        }
         match avatars.and_then(|avatars| avatars.stepped.zip(avatars.local())) {
             Some((dt, player)) => parity.end_update(dt, parity_script::state(player)),
             None => parity.fail("the avatar did not run an ordinary update"),

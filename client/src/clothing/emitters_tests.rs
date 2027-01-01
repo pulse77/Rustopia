@@ -36,6 +36,24 @@ fn vars(ask: &Ask) -> EmitterVars {
 }
 
 #[test]
+fn the_typewriter_sends_a_note_for_every_second_line() {
+    let (mut state, body) = (emitters(), walking(wearing(HAT, 12298), 100.));
+    let sent: Vec<_> = (0..96).map(|_| state.ask(&body, 1. / 48.).len()).collect();
+    assert_eq!(sent.iter().sum::<usize>(), 3, "{sent:?}");
+    assert!(sent[..21].contains(&1), "the first line has one");
+}
+
+#[test]
+fn volcanic_trails_only_pause_when_the_wearer_stops() {
+    let (mut state, still) = (emitters(), wearing(BACK, 10806));
+    state.ask(&walking(still.clone(), 100.), FRAME);
+    let asks = state.ask(&still, FRAME);
+    let paused: Vec<_> = asks.iter().filter(|a| a.emit.paused).map(|a| a.emit.kind).collect();
+    assert_eq!(paused, [0x2e1, 0x2df]);
+    assert!(asks.iter().any(|a| a.emit.kind == 0x2de && !a.emit.paused));
+}
+
+#[test]
 fn rows_are_well_formed() {
     assert!(ROWS.len() < 0xfff0, "slots must not reach the ones after the table");
     for row in ROWS {
