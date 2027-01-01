@@ -17,7 +17,8 @@ fn punching() -> Motion {
     Motion { punching: true, ..still() }
 }
 fn run(state: &mut State, m: Motion, steps: usize) {
-    (0..steps).for_each(|_| state.step(m, DT));
+    // Once: those runs drew no shadow.
+    (0..steps).for_each(|_| (state.step(m, DT), state.step_drawn(m, DT)).1);
 }
 fn drawn(id: u16, list: &str, state: &State, m: Motion, ms: u64) -> Vec<Sprite<'static>> {
     let mut player = crate::avatar::tests::scene().2;

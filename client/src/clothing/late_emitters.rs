@@ -325,7 +325,7 @@ fn pendant(player: &mut Player, seen: &Seen, state: &mut State, dt: f32) {
     let (moving, [sx, sy]) = (player.velocity != [0.; 2], seen.scale);
     let back = if player.facing_left { sx } else { -sx };
     let waits = if moving { [0.2, 0.3] } else { [0.8, 1.2] };
-    for (n, kind) in [0x1e1, 0x1e0].into_iter().enumerate() {
+    for (n, kind) in (0..super::draws(player)).flat_map(|_| [(0, 0x1e1), (1, 0x1e0)]) {
         if state.pendant[n] < waits[n] {
             state.pendant[n] += dt;
             continue;
@@ -382,11 +382,13 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
     let (looks, body, [sx, sy]) = (player.looks(), seen.body, seen.scale);
     let [vx, vy] = player.velocity;
     let feet = body.at(0., 0.);
-    state.cold = (state.cold - dt).max(0.);
+    let draws = super::draws(player);
+    let drawn = dt * draws as f32;
+    state.cold = (state.cold - drawn).max(0.);
     // `PhoenixFeetRenderObject`, 5.43 140768690 and its `Update` 1407a7dc0.
     if looks[SHOES] == PHOENIX_FEET {
         let [x, speed] = state.sway.unwrap_or([12., -20.]);
-        let next = x + speed * dt;
+        let next = x + speed * drawn;
         let mut sway = if next.abs() > 12. { [next.clamp(-12., 12.), -speed] } else { [next, speed] };
         if state.cold <= 0. {
             if !player.grounded {

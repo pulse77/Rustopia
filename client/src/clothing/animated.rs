@@ -71,6 +71,7 @@ const SOUND_HELM_2: u16 = 13718;
 const DIAMOND_CROWN: u16 = 13932;
 const MANTLE: u16 = 14088;
 const FLOATIE_CROWN: u16 = 9736;
+const ARTISTS_HAIR: u16 = 11878;
 const HOVER_CLOAK: u16 = 6758;
 const JELLYFISH: u16 = 13268;
 const PETALS: u16 = 13898;
@@ -105,7 +106,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         DIAMOND_CROWN => &[PARTICLES11, COSMETICS3],
         MANTLE => &[LARGE12],
         FLOATIE_CROWN => &[COSMETICS1],
-        HARVEST_HOOD => &[COSMETICS2],
+        HARVEST_HOOD | ARTISTS_HAIR => &[COSMETICS2],
         HOVER_CLOAK => &[BACK2],
         JELLYFISH => &[PARTICLES10],
         PETALS | PETALS_2 => &[PARTICLES11],
@@ -145,6 +146,10 @@ const BRIGHT: &[(f32, f32)] = &[(0., 0.), (0.2, 0.), (0.4, 1.), (0.8, 1.), (1., 
 /// Moves `value` to `goal` by at most `by`.
 fn toward(value: &mut f32, goal: f32, by: f32) {
     *value += (goal - *value).clamp(-by, by);
+}
+/// A light that comes by `up` or goes by `down`.
+fn fade(light: &mut f32, on: bool, up: f32, down: f32) {
+    *light = (*light + if on { up } else { -down }).clamp(0., 1.);
 }
 /// `TurnAngleToward_Degrees`: the shorter way round.
 fn turn(angle: &mut f32, goal: f32, by: f32) {
@@ -189,19 +194,24 @@ fn places(id: u16) -> Places {
     }
 }
 impl Signs {
+    /// `UpdateRotation`.
+    fn circle(&mut self, id: u16, punching: bool, dt: f32) {
+        let (middle, rest, ..) = places(id);
+        if self.sign != Sign::Circle || punching {
+            return;
+        }
+        let (sin, cos) = (60. * dt).to_radians().sin_cos();
+        for one in self.at.get_or_insert(rest) {
+            let [x, y] = [one[0] - middle[0], one[1] - middle[1]];
+            *one = [middle[0] + x * cos - y * sin, middle[1] + x * sin + y * cos];
+        }
+    }
     fn step(&mut self, id: u16, punching: bool, dt: f32) {
-        let (middle, rest, spread, _) = places(id);
+        let (_, rest, spread, _) = places(id);
         let go = |this: &mut Self, sign: Sign| (this.sign, this.time) = (sign, 0.);
         match self.sign {
             Sign::Circle if punching => return go(self, Sign::Gather),
-            Sign::Circle => {
-                let (sin, cos) = (60. * dt).to_radians().sin_cos();
-                for one in self.at.get_or_insert(rest) {
-                    let [x, y] = [one[0] - middle[0], one[1] - middle[1]];
-                    *one = [middle[0] + x * cos - y * sin, middle[1] + x * sin + y * cos];
-                }
-                return;
-            }
+            Sign::Circle => return self.circle(id, punching, dt),
             Sign::Gather | Sign::Spread | Sign::Rest if !punching => return go(self, Sign::Settle),
             _ => {}
         }
@@ -435,6 +445,8 @@ pub struct State {
     hearts: f32,
     storm: f32,
     tall: f32,
+    /// Milliseconds the Artist's Hair has been painting; it goes back after the punch.
+    paints: f32,
     angle: f32,
     hearts_angle: f32,
     strings: f32,
@@ -478,6 +490,7 @@ impl Default for State {
             hearts: 0.,
             storm: 0.,
             tall: 0.,
+            paints: 0.,
             angle: 0.,
             hearts_angle: 0.,
             strings: 0.,
@@ -521,6 +534,7 @@ pub fn update(player: &mut Player, dt: f32) {
     let target = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target);
     let twice = player.double_jumps() && !m.on_ground;
     let signs = worn.into_iter().chain([other]).find(|id| matches!(id, &SIGNS | &SIGNS_2));
+    let draws = super::draws(player);
     let state = &mut player.clothing_punches.animated;
     let calm = state.calm;
     state.calm = if idle { calm + dt } else { 0. };
@@ -533,12 +547,14 @@ pub fn update(player: &mut Player, dt: f32) {
     state.second = if twice { state.second + dt * 1000. } else { 0. };
     state.target = target.unwrap_or(state.target);
     if let Some(id) = signs {
+        (1..draws).for_each(|_| state.signs.circle(id, m.punching, dt));
         state.signs.step(id, m.punching, dt);
     }
     if dances {
-        turn(&mut state.strings, 90., 300. * dt);
+        turn(&mut state.strings, 90., 300. * dt * draws as f32);
     }
     state.step(m, dt);
+    (0..draws).for_each(|_| state.step_drawn(m, dt));
     if calm < 2. && state.calm >= 2. && worn.iter().any(|id| COVERED_CAPES.contains(id)) {
         player.pending_sounds.push_back("audio/wing_flap.wav".into());
     }
@@ -550,48 +566,32 @@ impl State {
         self.since = if self.punching == m.punching { self.since + ms } else { 0. };
         let moves = m.velocity != [0.; 2];
         self.under_way = (if self.under_way.1 == moves { self.under_way.0 + ms } else { 0. }, moves);
-        self.cape = if self.punching && !m.punching { 2000. } else { self.cape + ms };
+        if self.punching && !m.punching {
+            self.cape = 2000.;
+        }
         self.punching = m.punching;
         self.air = if m.on_ground { 0. } else { self.air + ms };
         self.ground = if m.on_ground { self.ground + ms } else { 0. };
         self.walk = if m.on_ground && m.velocity[0] != 0. { self.walk + ms } else { 0. };
-        let fade = |value: &mut f32, on: bool, up: f32, down: f32| {
-            *value = (*value + if on { up * dt } else { -down * dt }).clamp(0., 1.);
-        };
-        fade(&mut self.hat, m.punching, 1., 1.);
-        if m.punching || self.since >= 224. {
-            fade(&mut self.mirror, m.punching, 4., 2.);
-        }
-        fade(&mut self.shoes, !m.on_ground || m.velocity[0] != 0., 5., 5.);
-        fade(&mut self.spark, m.punching, 1.5, 1.5);
-        fade(&mut self.storm, m.punching, 2.5, 2.5);
-        self.tall = (self.tall + dt * if m.punching { 0.625 } else { -2.5 }).clamp(0., 0.8);
+        fade(&mut self.hat, m.punching, dt, dt);
+        fade(&mut self.shoes, !m.on_ground || m.velocity[0] != 0., 5. * dt, 5. * dt);
         if m.punching {
             self.hearts = (self.hearts + 5. * dt).min(1.);
             self.hearts_angle = (self.hearts_angle + 250. * dt) % 360.;
         } else {
             (self.hearts, self.hearts_angle) = (0., 0.);
         }
-        self.angle = (self.angle + dt * if m.punching { 180. } else { 60. }) % 360.;
         for (counter, calm_step, count) in [(&mut self.spirit, 100., 16), (&mut self.flames, 100., 56)] {
             if next_frame(&mut counter.0, if m.punching { 50. } else { calm_step }, dt) {
                 counter.1 = (counter.1 + 1) % count;
             }
         }
-        let [x, y] = m.velocity;
-        if x != 0. {
-            turn(&mut self.strings, if x > 0. { 90. } else { 270. }, x.abs() * dt * 3.);
-        }
-        if y != 0. {
-            turn(&mut self.strings, if y > 0. { 180. } else { 0. }, y.abs() * dt * 6.);
-        }
-        self.scarf.step(m, dt);
         for (n, one) in self.jellies.iter_mut().enumerate() {
             one.step(n, m, dt);
         }
         self.petals.step(m, dt);
         self.glory.step(m.punching, dt);
-        self.rest = if m.on_ground && x == 0. { self.rest + ms } else { 0. };
+        let x = m.velocity[0];
         if x.abs() < 0.1 {
             self.slow += ms;
         } else {
@@ -600,6 +600,31 @@ impl State {
             }
             self.slow = 0.;
         }
+        toward(&mut self.blade, if m.punching { 1. } else { 0. }, dt * 5.);
+    }
+
+    /// What the original counts in `Update` or in a drawing method without asking whether the
+    /// frame is a new one: see `super::draws`.
+    fn step_drawn(&mut self, m: Motion, dt: f32) {
+        let [x, y] = m.velocity;
+        self.cape += dt * 1000.;
+        let way = if m.punching { 1000. } else { -1000. };
+        self.paints = (self.paints + way * dt).clamp(0., 799.);
+        self.angle = (self.angle + dt * if m.punching { 180. } else { 60. }) % 360.;
+        if m.punching || self.since >= 112. {
+            fade(&mut self.mirror, m.punching, 4. * dt, 2. * dt);
+        }
+        fade(&mut self.spark, m.punching, 1.5 * dt, 1.5 * dt);
+        fade(&mut self.storm, m.punching, 2.5 * dt, 2.5 * dt);
+        self.tall = (self.tall + dt * if m.punching { 0.625 } else { -2.5 }).clamp(0., 0.8);
+        if x != 0. {
+            turn(&mut self.strings, if x > 0. { 90. } else { 270. }, x.abs() * dt * 3.);
+        }
+        if y != 0. {
+            turn(&mut self.strings, if y > 0. { 180. } else { 0. }, y.abs() * dt * 6.);
+        }
+        self.scarf.step(m, dt);
+        self.rest = if m.on_ground && x == 0. { self.rest + dt * 1000. } else { 0. };
         let sail = match y {
             _ if m.on_ground && x != 0. => -10.,
             _ if m.on_ground || y == 0. => 0.,
@@ -607,7 +632,6 @@ impl State {
             _ => -20.,
         };
         turn(&mut self.sail, sail, 100. * dt);
-        toward(&mut self.blade, if m.punching { 1. } else { 0. }, dt * 5.);
         if self.blade > 0. {
             self.blade_angle = (self.blade_angle + 1440. * dt) % 360.;
         }
@@ -707,6 +731,9 @@ pub fn adjust(id: u16, list: &str, player: &Player, m: Motion, ms: u64, out: &mu
         // The blade is thrown, and its chain is gone until it is back.
         (CHAIN_SCARF | CHAIN_SCARF_2, "RenderBehind" | "RenderInFront") if state.blade > 0. => out.clear(),
         // `m_idleHatTimer`: it looks around after three seconds of rest.
+        (ARTISTS_HAIR, "RenderHair") => {
+            out.iter_mut().for_each(|one| one.cell[0] = 4 + (state.paints / 200.) as u32);
+        }
         (FLOATIE_CROWN, "RenderHat") if !m.punching && state.calm < 3. => {
             out.iter_mut().for_each(|one| one.cell = [11, 20]);
         }
@@ -942,7 +969,7 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
         }
         (JETPACK, "RenderBackpack") if !m.on_ground => {
             pen.left = false;
-            pen.put(LARGE8, 64, [((state.air / 50.) as u32).min(6), 7], [0., 16.], 1.);
+            pen.put(LARGE8, 64, [((state.air / 25.) as u32).min(6), 7], [0., 16.], 1.);
         }
         (CHAIN_SCARF | CHAIN_SCARF_2, "RenderInFront") if state.blade > 0. && !fig.shadow => {
             let body = Body::of(player);

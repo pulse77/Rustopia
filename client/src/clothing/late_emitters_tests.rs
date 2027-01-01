@@ -194,7 +194,7 @@ fn a_yin_yang_pendant_puffs_more_often_on_the_move() {
         }
         p.v2.orders().len()
     };
-    assert_eq!((count(0.), count(50.)), (3, 15));
+    assert_eq!((count(0.), count(50.)), (7, 31));
 }
 #[test]
 fn the_cauldron_hurries_while_its_wearer_punches() {

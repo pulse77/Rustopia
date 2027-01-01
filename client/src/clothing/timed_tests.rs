@@ -23,6 +23,8 @@ const BODY: Body = Body { middle: 100., bottom: 200., dir: 1., scale: [1.; 2], l
 fn run(state: &mut State, m: Motion, seconds: f32) {
     for _ in 0..(seconds / DT).round() as usize {
         state.step(m, BODY, DT);
+        // Once: the numbers here are from a recorder that draws no shadow.
+        state.step_drawn(m, DT);
     }
 }
 /// Cells, and alpha from 0 to 255, of what one step draws.
@@ -96,7 +98,7 @@ fn walking_wings_go_round() {
     let mut s = State::default();
     let mut cells = Vec::new();
     for _ in 0..150 {
-        s.step(walking(), BODY, DT);
+        s.step_drawn(walking(), DT);
         cells.push(s.wings.frame);
     }
     cells.dedup();

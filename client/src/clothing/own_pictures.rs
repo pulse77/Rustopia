@@ -274,7 +274,8 @@ pub fn update(player: &mut Player, world: &World, dt: f32, now_ms: u64) {
     (state.punch, state.dance) = (since(state.punch, m.punching), since(state.dance, m.dancing));
     let idle = player.pose.state == AnimationState::Idle && !m.punching;
     state.hood.step(!idle, ms);
-    state.flare = (state.flare + if m.punching { 1.5 } else { -1.5 } * dt).clamp(0., 1.);
+    let draws = super::draws(player) as f32;
+    state.flare = (state.flare + if m.punching { 1.5 } else { -1.5 } * dt * draws).clamp(0., 1.);
     state.colour.1 += dt * 0.1;
     if state.colour.1 >= 1. {
         state.colour = ((state.colour.0 + 1) % AURORA_COLOURS.len(), 0.);
@@ -294,7 +295,7 @@ pub fn update(player: &mut Player, world: &World, dt: f32, now_ms: u64) {
         let still = idle && player.grounded && player.velocity == [0.; 2];
         // The head shakes while the hair punches.
         if let Some(t) = state.punch.filter(|_| player.extra.punch_type == 151) {
-            player.pose.head = [(t / 400. * std::f32::consts::TAU).sin(), 0.];
+            player.pose.head = [(t * draws / 400. * std::f32::consts::TAU).sin(), 0.];
             state.shaking = true;
         } else if std::mem::take(&mut state.shaking) {
             player.pose.head = [0.; 2];

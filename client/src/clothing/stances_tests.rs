@@ -90,9 +90,9 @@ fn punching_and_building_free_the_arms_that_need_it() {
     assert_eq!(held(&[(HAND, 13114)], punch(237)).0, [20., 270.]);
     assert_eq!(held(&[(HAND, 10724)], punch(0)).0, [270., 250.]);
     assert_eq!(held(&[(HAND, 11298)], punch(111)).0, FREE);
-    // The Mageblade turns by 1200 degrees a second.
+    // The Mageblade turns by 1200 degrees in each of the two drawings a second.
     let (arms, _) = held(&[(HAND, 12342)], punch(0));
-    assert!((arms[0] - 0.8).abs() < 1e-3 && arms[1] == 20.);
+    assert_eq!(arms, [0., 20.]);
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn the_rocket_sled_cheers_from_the_second_jump_on() {
     assert_eq!(p.pose.shown_mood(), Mood::ECSTATIC);
     fall(&mut p);
     update(&mut p, 0.1);
-    assert_eq!((p.pose.body_frame, p.pose.angles), (11, [110.; 2]));
+    assert_eq!((p.pose.body_frame, p.pose.angles), (11, [180.; 2]));
 }
 
 #[test]

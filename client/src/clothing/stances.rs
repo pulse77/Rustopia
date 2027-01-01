@@ -161,6 +161,7 @@ pub fn update(player: &mut Player, dt: f32) {
 fn shoes(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
     let looks = player.looks();
     let legs = who.rides && looks[PANTS] != MERMAID_TAIL;
+    let draws = super::draws(player) as f32;
     match id {
         // Wacky Rocket Sled, from the second jump on.
         9470 if who.air && player.jumps() > 1 => {
@@ -168,7 +169,7 @@ fn shoes(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
                 player.pose.worn_mood = Some(Mood::ECSTATIC);
             } else {
                 player.pose.body_frame = 11;
-                (0..2).for_each(|i| turn(player, i, 180., 900., dt));
+                (0..2).for_each(|i| turn(player, i, 180., 900. * draws, dt));
             }
         }
         // Boosted Boots, while they burn.
@@ -301,7 +302,7 @@ fn hand(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
             }
         }
         // Mageblade.
-        12342 if who.punch => turn(player, 0, 0., 1200., dt),
+        12342 if who.punch => turn(player, 0, 0., 1200. * super::draws(player) as f32, dt),
         // Mine Laser Drill.
         12024 if !who.ghost && !who.hooded => hold(player, (!who.build).then_some(-30.), -30.),
         // Space Pig.
@@ -315,7 +316,7 @@ fn hand(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
                 Some(Emote::Dance | Emote::Floss | Emote::March | Emote::Dance3)
             );
             if !dances && !who.punch {
-                turn(player, 1, 270. + who.wave(800) * 10., 900., dt);
+                turn(player, 1, 270. + who.wave(800) * 10., 900. * super::draws(player) as f32, dt);
             }
         }
         // Super Slapshot Stick.
@@ -360,8 +361,9 @@ fn hand(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
         13114 | 13136 | 13970 if who.punch && !who.ghost => hold(player, None, -90.),
         // Staff of Deepest Winter.
         10406 if who.punch && !who.ghost && crate::weapon_punch::full_type(player) != 167 => {
-            turn(player, 0, 0., 900., dt);
-            turn(player, 1, 270., 1800., dt);
+            let draws = super::draws(player) as f32;
+            turn(player, 0, 0., 900. * draws, dt);
+            turn(player, 1, 270., 1800. * draws, dt);
         }
         // Staff of S'mores.
         11248 if !who.punch => hold(player, None, -45.),

@@ -564,8 +564,10 @@ pub fn update(player: &mut Player, dt: f32) {
     let (m, body) = (Motion::of(player), Body::of(player));
     let (airborne_twice, furious) =
         (player.double_jumps(), player.pose.state == AnimationState::Emote(Emote::Furious));
+    let draws = super::draws(player);
     let state = &mut player.clothing_punches.timed;
     state.step(m, body, dt);
+    (0..draws).for_each(|_| state.step_drawn(m, dt));
     state.tendrils.step(m, airborne_twice, dt);
     state.nest.step(m, furious, dt);
     state.soul.step(m.punching, dt);
@@ -582,27 +584,35 @@ impl State {
         self.moon
     }
     fn step(&mut self, m: Motion, body: Body, dt: f32) {
+        self.mask.step(m.punching, dt / 1.5);
         let ms = dt * 1000.;
-        let still = m.on_ground && m.velocity[0] == 0.;
-        self.since = if still == self.still { self.since + ms } else { 0. };
-        self.still = still;
         self.punch = if m.punching { self.punch + ms } else { 0. };
         self.air = if m.on_ground { 0. } else { self.air + ms };
+        self.glow = (self.glow + ms) % 2500.;
+        self.scorched.step(m, dt);
+        self.hand.step(body, m, dt);
+    }
+
+    /// What the original counts in `Update` or in a drawing method without asking whether the
+    /// frame is a new one: see `super::draws`.
+    fn step_drawn(&mut self, m: Motion, dt: f32) {
+        let still = m.on_ground && m.velocity[0] == 0.;
+        self.since = if still == self.still { self.since + dt * 1000. } else { 0. };
+        self.still = still;
         let up = if m.punching { 1. } else { -1. };
         self.rise = (self.rise + up * dt).clamp(0., 1.);
         self.moon = (self.moon + up * dt / 4.).clamp(0., 1.);
-        self.mask.step(m.punching, dt / 1.5);
         self.kite.step(m.punching, dt / 3.);
         let fast = m.punching || m.velocity[1] != 0.;
         self.angle = (self.angle + dt * if fast { 52. } else { 8. }) % 360.;
         self.wings.step(m, (5, 200.), dt);
-        self.scorched.step(m, dt);
         let lit = self.owl.state;
         self.owl.step(m, (1, 100.), dt);
         let bright = |flap| matches!(flap, Flap::Air | Flap::Punch);
-        self.glow = if bright(lit) && !bright(self.owl.state) { 2000. } else { (self.glow + ms) % 2500. };
+        if bright(lit) && !bright(self.owl.state) {
+            self.glow = 2000.;
+        }
         self.clock.step(m.velocity[1], dt);
-        self.hand.step(body, m, dt);
     }
 
     /// The cell of the demon and of the wave.

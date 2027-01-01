@@ -38,7 +38,7 @@ fn a_shield_flies_to_the_target_and_back() {
         p.pose.interaction = punch(target);
         let out = update(&mut p, 0.01);
         assert_eq!(kinds(&out), [SHIELD, TRAIL, FLASH]);
-        assert_eq!((out[0].1.at, out[0].1.frames), ([from[0] + 5., from[1]], Some(cell)));
+        assert_eq!((out[0].1.at, out[0].1.frames), ([from[0] + 9.75, from[1]], Some(cell)));
         assert_eq!(empty_hand(&p), Some(empty));
         for _ in 0..30 {
             update(&mut p, 0.01);

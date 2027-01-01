@@ -69,6 +69,7 @@ pub fn update(player: &mut Player, dt: f32) -> Vec<(u32, Emit)> {
     }
     let mut s = std::mem::take(s);
     let hand = Body::of(player).hand(player.pose.angles[1], 6., 4.);
+    let draws = super::draws(player);
     let target = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target);
     s.flash.1 -= dt;
     if s.place == Where::InHand && target.is_some() {
@@ -87,7 +88,12 @@ pub fn update(player: &mut Player, dt: f32) -> Vec<(u32, Emit)> {
         Where::Thrown if target.is_none() => s.place = Where::Returning(0.),
         _ => {}
     }
-    s.at = if s.place == Where::InHand { hand } else { [0, 1].map(|i| s.at[i] + SPEED * way[i] * dt) };
+    s.at = if s.place == Where::InHand {
+        hand
+    } else {
+        let first = [0, 1].map(|i| s.at[i] + SPEED * way[i] * dt);
+        (1..draws).fold(first, |at, _| [0, 1].map(|i| at[i] + SPEED * (goal[i] - at[i]) * dt))
+    };
 
     let (shield, flash, trail, pictures) = match id {
         STAR => ([13, 4], [13, 0], [14, 4], 2),

@@ -576,6 +576,7 @@ pub fn update(player: &mut Player, now_ms: u64, dt: f32) {
     let around = plain(player);
     let cape_shows = around && !sits_deep(player);
     let worn = |id| looks.contains(&id);
+    let draws = super::draws(player) as f32;
     let state = &mut player.custom;
     state.now = now_ms;
 
@@ -602,13 +603,15 @@ pub fn update(player: &mut Player, now_ms: u64, dt: f32) {
     state.aura.turn.update(now_ms, state.aura.change, state.aura.seconds, 0, 350);
     state.fist.turn.update(now_ms, state.fist.change, state.fist.seconds, 0, 350);
 
+    let drawn = dt * draws;
     let ticker = &mut state.seasons.ticker;
-    *ticker = (*ticker + if motion.punching { dt } else { -dt }).clamp(0., 2.);
+    *ticker = (*ticker + if motion.punching { drawn } else { -drawn }).clamp(0., 2.);
 
     let dragon = &mut state.dragon;
     if worn(DRAGON_CHARM) && dragon.next >= 0 {
         // 5.43 DaylightDragonRenderObject::Update 14097d8d0 and RenderBehind 140961a70.
-        dragon.timer += dt;
+        // A two-thousandth of a second for each millisecond, twice a frame.
+        dragon.timer += dt * draws / 2.;
         if dragon.timer > dragon.total {
             dragon.current = std::mem::replace(&mut dragon.next, -1);
         }

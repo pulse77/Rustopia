@@ -1101,7 +1101,8 @@ static ROWS: &[Row] = &[
     row(CHEST, &[11322], 0x3d4, Punching, [0., 0.]).variant(1),
     row(CHEST, &[11322], 0x3d3, Punching, [0., 0.]),
     row(CHEST, &[11322], 0x3d5, Walking(0.), [-16., 5.5]),
-    row(CHEST, &[9730], 0x188, Each(0.075), [-46., -76.]).jitter(56., 56.).to(0.).target(-51.2, 38.4).frames(4, 6),
+    // 0.075, but the original counts twice in a frame and sends one with every sixth count.
+    row(CHEST, &[9730], 0x188, Each(0.05), [-46., -76.]).jitter(56., 56.).to(0.).target(-51.2, 38.4).frames(4, 6),
     row(CHEST, &[10576], 0x26c, NotPunching, [0., 8.]).frames(0, 0),
     row(CHEST, &[10576], 0x26c, Punching, [0., 8.]).frames(1, 0),
     row(CHEST, &[10576], 0x26d, Always, [0., 8.]),

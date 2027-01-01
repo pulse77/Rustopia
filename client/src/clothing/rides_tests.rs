@@ -54,14 +54,14 @@ fn leaves_and_lights_take_their_own_season() {
 }
 
 #[test]
-fn the_tree_sword_lets_go_of_a_light_after_two_seconds() {
+fn the_tree_sword_lets_go_of_a_light_every_second() {
     let mut p = wearing(HAND, TREE_SWORD);
     assert!(run(&mut p, 200).0.is_empty());
     punch(&mut p);
     let (sent, _) = run(&mut p, 360);
     let frames: Vec<_> = sent.iter().map(|(frame, _)| *frame).collect();
-    assert_eq!(frames.len(), 2, "{frames:?}");
-    assert!((107..112).contains(&frames[0]), "{frames:?}");
+    assert_eq!(frames.len(), 3, "{frames:?}");
+    assert!((52..57).contains(&frames[0]), "{frames:?}");
 }
 
 #[test]

@@ -412,7 +412,7 @@ fn the_scepter_of_shadows_fires_a_beam_that_fades() {
     assert_eq!((beam.cell, beam.tint[3], flare.cell), ([29, 4], 255, [1, 6]));
     assert_eq!(glow(&p, 0), Some(1.));
     p.pose.interaction = None;
-    update(&mut p, false, 0.25, |_| None);
+    update(&mut p, false, 0.125, |_| None);
     let [beam] = drawn(&p)[..] else { panic!() };
     assert_eq!(beam.tint[3], 127);
     assert!(glow(&p, 0).unwrap() < 1.);

@@ -206,7 +206,7 @@ fn rides(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
             let thrown = crate::weapon_punch::full_type(player) == 126;
             let Some(target) = seen.target.filter(|_| thrown && !covered && !seen.away) else { return };
             if state.blow < 0.4 {
-                state.blow += dt;
+                state.blow += dt * super::draws(player) as f32;
                 return;
             }
             state.blow = 0.;
@@ -321,7 +321,7 @@ fn star(player: &Player, seen: &Seen, state: &mut State, dt: f32) -> Option<Emit
         state.star = 0.;
         return None;
     }
-    state.star += dt / 2.;
+    state.star += dt / 2. * super::draws(player) as f32;
     if state.star <= 0. || brightness(state.star) < 213.75 {
         return None;
     }

@@ -6,21 +6,21 @@ fn the_ghosts_fly_out_and_come_back() {
     let mut state = State::default();
     let (home, tile) = ([100., 100.], [164., 100.]);
     let dt = 1. / 60.;
-    state.step(home, None, dt);
+    state.step(home, None, dt, dt * 1000.);
     assert!(!state.out() && state.at == home);
     for _ in 0..14 {
-        state.step(home, Some(tile), dt);
+        state.step(home, Some(tile), dt, dt * 1000.);
     }
     assert_eq!((state.phase, state.at), (Phase::Punching, tile));
     // Another tile: they follow.
-    state.step(home, Some([164., 132.]), dt);
+    state.step(home, Some([164., 132.]), dt, dt * 1000.);
     assert!(state.phase == Phase::Going && state.follows);
     for _ in 0..14 {
-        state.step(home, Some([164., 132.]), dt);
+        state.step(home, Some([164., 132.]), dt, dt * 1000.);
     }
     assert_eq!(state.phase, Phase::Punching);
     for _ in 0..15 {
-        state.step(home, None, dt);
+        state.step(home, None, dt, dt * 1000.);
     }
     assert_eq!((state.phase, state.at), (Phase::Idle, home));
 }

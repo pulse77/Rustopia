@@ -274,7 +274,7 @@ fn crown_of_seasons() {
     assert_eq!(draw(&p, &db, "RenderHat", 0)[0].tint, [0xff, 0x76, 0xac, 0xe1]);
     assert!(draw(&p, &db, "RenderBehind", 0).is_empty() && draw(&p, &db, "RenderInFront", 0).is_empty());
     p.pose.interact([0.; 2], false);
-    update(&mut p, 0, 1.);
+    update(&mut p, 0, 0.5);
     let head = p.pose.head;
     let hat = draw(&p, &db, "RenderHat", 0);
     assert_eq!((hat[0].cell, hat[1].cell, hat[1].tint[3]), ([5, 0], [6, 0], 127));

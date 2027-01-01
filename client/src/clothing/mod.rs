@@ -75,3 +75,12 @@ pub mod trails;
 pub mod ghosts;
 pub mod guests;
 pub mod transformations;
+
+/// How often the original draws a wearer in one frame: once for the shadow and once in colour. Each
+/// drawing calls `Update` of all its clothes (5.43 `AvatarRenderer::Render` 140a71f70), so whatever
+/// is counted there without asking whether the frame is new runs twice as fast as the clock.
+/// The Pure Being pants and the shirt 14414 have no shadow.
+pub(crate) fn draws(player: &crate::avatar::Player) -> usize {
+    let worn = player.looks();
+    if worn[2] == 10914 || worn[1] == 14414 { 1 } else { 2 }
+}

@@ -148,7 +148,7 @@ struct Leaves {
 impl Leaves {
     /// 5.43 `State::Update`: a fifth of a second there and back, and 200 degrees a second at the
     /// target.
-    fn step(&mut self, target: Option<[f32; 2]>, aim: [f32; 2], feet: [f32; 2], dt: f32) {
+    fn step(&mut self, target: Option<[f32; 2]>, aim: [f32; 2], feet: [f32; 2], dt: f32, ms: f64) {
         let before = self.flight;
         self.flight = match before {
             Flight::Resting if target.is_some() => Flight::Going,
@@ -171,7 +171,7 @@ impl Leaves {
         if before != self.flight && matches!(self.flight, Flight::Going | Flight::Returning) {
             self.speed = if far > 0. { far * 5. } else { 300. };
         }
-        self.rest += f64::from(dt) * 1000.;
+        self.rest += ms;
         match self.flight {
             Flight::Resting => (self.at, self.angle) = (feet, 0.),
             Flight::Striking => self.angle = (self.angle + 200. * dt).rem_euclid(360.),
@@ -326,7 +326,10 @@ impl<'a> Wearer<'a> {
         if self.looks[HAT] != AZTEC_CROWN {
             return;
         }
-        state.leaves.step(self.seen.target, state.aim, self.feet, dt);
+        for n in 0..super::draws(self.player) {
+            let ms = if n == 0 { f64::from(dt) * 1000. } else { 0. };
+            state.leaves.step(self.seen.target, state.aim, self.feet, dt, ms);
+        }
         let own = crate::weapon_punch::full_type(self.player) == 241;
         if state.leaves.flight == Flight::Resting || !own || self.seen.away {
             return;
@@ -503,9 +506,10 @@ impl<'a> Wearer<'a> {
             // One whirlwind for each half of the round (`RenderTornado`).
             DUNES | ROYAL_DUNES => {
                 let punching = self.seen.punching && self.player.pose.state != AnimationState::Swim;
+                let draws = super::draws(self.player);
                 let goals = if punching { [(1., 2.5), (0.8, 0.625)] } else { [(0., 2.5); 2] };
                 for (value, (goal, speed)) in state.whirl.iter_mut().zip(goals) {
-                    *value = towards(*value, goal, speed * dt);
+                    *value = towards(*value, goal, speed * dt * draws as f32);
                 }
                 if state.whirl[0] > 0. {
                     let variant = i32::from(id == ROYAL_DUNES);

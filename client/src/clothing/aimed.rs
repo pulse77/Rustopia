@@ -121,7 +121,7 @@ struct Scepter {
     flare: (u32, f32, f32),
 }
 impl Scepter {
-    fn step(&mut self, punching: bool, clock: u64, dt: f32) {
+    fn step(&mut self, punching: bool, clock: u64, dt: f32, draws: usize) {
         // Any angle does; the original takes a random one.
         let turn = (clock.wrapping_mul(7919) % 360) as f32;
         if self.punching && !punching {
@@ -129,7 +129,7 @@ impl Scepter {
         }
         self.punching = punching;
         if !punching {
-            self.beam = (self.beam - dt * 1000.).max(0.);
+            self.beam = (self.beam - dt * 1000. * draws as f32).max(0.);
             self.glow += dt / 3.;
             if self.glow >= 1. {
                 self.glow = 0.;
@@ -199,13 +199,13 @@ pub fn update(player: &mut Player, starts: bool, dt: f32, hurt: impl Fn([f32; 2]
     let id = player.looks()[5];
     let mut state = player.clothing_punches.aimed;
     if id == BAT {
-        let bat = float(player, state.bat, dt);
+        let bat = (1..super::draws(player)).fold(float(player, state.bat, dt), |at, _| float(player, Some(at), dt));
         player.clothing_punches.aimed = State { bat: Some(bat), ..State::default() };
         return;
     }
     if id == SCEPTER {
         let own = hands::item_punch(player, hands::OWN);
-        state.scepter.step(own, player.pose.clock, dt);
+        state.scepter.step(own, player.pose.clock, dt, super::draws(player));
         if let Some(action) = player.pose.interaction.as_ref().filter(|_| own) {
             state.aim = action.target;
         }

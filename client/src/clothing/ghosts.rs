@@ -54,7 +54,7 @@ impl State {
         self.phase != Phase::Idle
     }
     /// `State::Update` and `UpdateEmitter`.
-    fn step(&mut self, home: [f32; 2], target: Option<[f32; 2]>, dt: f32) {
+    fn step(&mut self, home: [f32; 2], target: Option<[f32; 2]>, dt: f32, ms: f32) {
         let before = self.phase;
         let goal = target.unwrap_or(home);
         match self.phase {
@@ -82,7 +82,7 @@ impl State {
         let to = match self.phase {
             Phase::Idle => {
                 (self.at, self.tile) = (home, None);
-                self.glow = if before == Phase::Idle { self.glow + dt * 1000. } else { 0. };
+                self.glow = if before == Phase::Idle { self.glow + ms } else { 0. };
                 return;
             }
             Phase::Punching => return,
@@ -123,7 +123,10 @@ pub(super) fn update(player: &mut Player, seen: &Seen, dt: f32, held: &mut Held)
     };
     let target = seen.target.filter(|_| !seen.away);
     let goal = target.map(|[x, y]| [x - 16. - edge[0], y + 32. - edge[1]]);
-    player.clothing_punches.ghosts.step(seen.body.at(0., 0.), goal, dt);
+    for n in 0..super::draws(player) {
+        let ms = if n == 0 { dt * 1000. } else { 0. };
+        player.clothing_punches.ghosts.step(seen.body.at(0., 0.), goal, dt, ms);
+    }
     let state = player.clothing_punches.ghosts;
     if state.out() && !seen.away && !crate::clothing::look_changes::particles_hidden(player, false) {
         let variant = i32::from(state.phase == Phase::Punching || state.follows);
