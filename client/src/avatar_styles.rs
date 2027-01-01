@@ -826,7 +826,7 @@ pub fn plasma_shirt(player: &Player, state: &State, fig: Figure) -> Option<Vec<S
     Some(out)
 }
 
-const PADDLE_CELLS: i32 = 4;
+pub const PADDLE_CELLS: i32 = 4;
 /// The cell of the Pineapple Pizza Paddle in its own sheet, in place of the item's.
 pub fn paddle_cell(player: &Player, state: &State) -> Option<[u32; 2]> {
     let bites = if (0..PADDLE_CELLS).contains(&state.paddle) { state.paddle as u32 } else { 0 };

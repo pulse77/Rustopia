@@ -602,6 +602,10 @@ static ROWS: &[Row] = &[
     row(SHOES, &[12636], 0x582, Always, [-16., -8.]).may(SPEEDING, SPEEDING).standing().without(&[(PANTS, 3464)]),
     row(SHOES, &[12636], 0x582, Always, [16., -8.]).may(SPEEDING, SPEEDING).standing().without(&[(PANTS, 3464)]),
     // `LightningBootsRenderObject::AddClothingParticles`, 5.43 1407d33a0: two trails of light.
+    // Both Clam Cruisers, 5.43 `ClamCruiserRenderObject::AddClothingParticles`.
+    row(SHOES, &[11306, 11308], 0x3b1, Walking(0.), [8., 2.]).variant(ITEM).speed(Plain).without(STEALTHY).standing(),
+    row(SHOES, &[11306, 11308], 0x3af, Landed, [0., 0.]).variant(ITEM).without(STEALTHY).standing(),
+    row(SHOES, &[11306, 11308], 0x3b0, Landed, [0., 0.]).variant(ITEM).without(STEALTHY).standing(),
     row(SHOES, &[12344, 12346], 0x51d, Moving, [0., -16.]).variant(ITEM).speed(Plain),
     row(SHOES, &[12344, 12346], 0x51e, Moving, [0., -16.]).variant(ITEM).speed(Plain),
     row(SHOES, &[13644], 0x695, Moving, [0., -8.]).jitter(0., 6.).every(0.05, 0.1).count(2).endless().own(snow_spray),
@@ -678,6 +682,11 @@ static ROWS: &[Row] = &[
     row(BACK, &[9408], 0x14a, Jump, [0., 0.]).to(0.),
     row(BACK, &[10054], 0x1da, EachWalking(FRAME), [0., 0.]).to(0.),
     // The original waits 450 ms give or take 200, or 100 ms and -50 to 100 more.
+    // The figure of Diamond Dust, 5.43 `DiamondDustRenderObject::AddClothingParticles`. Its shine
+    // starts anew each time it ends.
+    row(CHEST, &[10412], 0x244, Each(1.), [0., 0.]).to(0.).may(1 << 10, 1 << 10),
+    row(CHEST, &[10412], 0x243, Moving, [0., 0.]).side(0., 1.).may(1 << 10, 1 << 10),
+    row(CHEST, &[10412], 0x261, Moving, [0., 0.]).side(0., 1.).may(1 << 10, 1 << 10),
     row(BACK, &[10426], 0x247, EachWalking(0.45), [0., 0.]).facing(-1.).without(&[(SHOES, 9136)]),
     row(BACK, &[10426], 0x248, EachWalking(0.125), [0., 0.]).facing(-1.).without(&[(SHOES, 9136)]),
     row(BACK, &[10426], 0x249, EachWalking(0.125), [0., 0.]).facing(-1.).without(&[(SHOES, 9136)]),

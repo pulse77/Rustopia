@@ -257,7 +257,7 @@ fn rows(table: &'static [Row], id: u16) -> &'static [Row] {
 /// for 12176 and 13572 while they punch.
 fn own_type(id: u16) -> Option<u8> {
     Some(match id {
-        10494 | 10626 | 11312 | 11358 | 11440 => 111,
+        10494 | 10626 | 11312 | 11358 | 11440 | 11442 => 111,
         11292 => 231,
         11542 | 11718 | 11762 | 12172 | 12176 | 12230 | 12410 | 12860 | 13188 => 237,
         13486 | 13488 | 13490 | 13492 | 13494 | 13552 | 13554 | 13572 | 13828 => 237,
@@ -364,6 +364,8 @@ pub fn layers(
     if matches!(player.looks()[5], 11542 | 12860) {
         out.iter_mut().for_each(|yoyo| yoyo.cell[0] += u32::from(weapons::yoyo(player)));
     }
+    super::baton::in_hand(player, &mut out);
+    super::axe::in_hand(list_name, player, fig, arms[0], &mut out);
     if let Some(cell) = super::shields::empty_hand(player) {
         out.iter_mut().for_each(|hand| hand.cell = cell);
     }
@@ -413,6 +415,7 @@ pub fn arm_angles(player: &Player, arms: [f32; 2]) -> [f32; 2] {
         // The cannon rests on both arms.
         12402 if pose == PUNCH => [back, 180.],
         12402 => [front, 0.],
+        14072 if let Some(back) = super::axe::arm(player) => [back, front],
         14072 if pose == PUNCH && punch_type(player) == 0 => [-73., front],
         _ => aimed::arms(player, arms),
     }
@@ -452,8 +455,23 @@ pub fn worn_layers(list: &str, player: &Player, fig: Figure) -> Vec<Sprite<'stat
         for row in rows(WORN, id).iter().filter(|row| row.1 == list && row.2 & pose != 0) {
             out.extend(row.3.iter().filter_map(|p| p.draw(fig, left, trailing(player), 0., [255; 4])));
         }
+        if id == super::late_emitters::ROYAL_CLAM && !fig.shadow {
+            out.extend(clam_glow(list, player, fig));
+        }
     }
     out
+}
+
+/// The glow of the Royal Clam Cruiser while it stands still, over the shell and over the cannon.
+fn clam_glow(list: u8, player: &Player, fig: Figure) -> Option<Sprite<'static>> {
+    let piece = match list {
+        BEHIND => p(11, 64, 64, 1, 0, &[(11, 3, 1)]).at(2., -18.),
+        IN_FRONT => p(12, 32, 32, 2, 0, &[(25, 1, 1)]).at(-15., 14.),
+        _ => return None,
+    };
+    let t = player.clothing_punches.clam as f32 / 5000.;
+    let bright = ((t - 0.2) * 5.).clamp(0., 1.).min((1. - t) * 5.);
+    piece.alpha((bright * 255.) as u8).draw(fig, player.facing_left, 0., 0., [255; 4])
 }
 
 /// The angle something loose hangs at, for a wearer who faces right: up to 45 degrees against
@@ -484,7 +502,7 @@ pub fn lift(player: &Player, ms: u64) -> f32 {
         7762 | 9134 => -3. - wave,
         10878 | 11904 => -2.,
         9648 | 12878 => -4.,
-        11306 => -14.,
+        11306 | 11308 => -14.,
         14048 | 14068 | 14070 => -17.,
         _ => 0.,
     };
@@ -703,6 +721,8 @@ static TABLE: &[Row] = &[
     (11438, FRONT_OVER, 24, &[p(6, 32, 32, 5, 50, &[(19, 8, 1), (18, 8, 1), (17, 8, 1), (16, 8, 10), (17, 8, 1), (19, 8, 1), (16, 8, 20)]).at(-7., -14.).turned(0., 0., 1.).flags(2)]),
     (11440, FRONT_UNDER, 31, &[p(10, 64, 32, 1, 0, &[(3, 0, 1)]).at(-6., -12.).flags(2), p(10, 64, 32, 1, 0, &[(4, 0, 1)]).at(-6., -12.).alpha(0).flags(2).moves(&[(4, 20)])]),
     (11440, FRONT_UNDER, 32, &[p(10, 64, 32, 1, 0, &[(3, 0, 1)]).at(-6., -12.).flags(2), p(10, 64, 32, 1, 0, &[(4, 0, 1)]).at(-6., -12.).alpha(0).flags(2).moves(&[(4, 43)])]),
+    (11442, FRONT_UNDER, 31, &[p(10, 64, 32, 1, 0, &[(5, 0, 1)]).at(-6., -12.).flags(2), p(10, 64, 32, 1, 0, &[(6, 0, 1)]).at(-6., -12.).alpha(0).flags(2).moves(&[(4, 20)])]),
+    (11442, FRONT_UNDER, 32, &[p(10, 64, 32, 1, 0, &[(5, 0, 1)]).at(-6., -12.).flags(2), p(10, 64, 32, 1, 0, &[(6, 0, 1)]).at(-6., -12.).alpha(0).flags(2).moves(&[(4, 43)])]),
     (11542, FRONT_UNDER, 3, &[p(6, 32, 32, 1, 0, &[(21, 9, 1)]).at(0., 0.).arm(0., 8.).turned(90., 0., 0.).flags(14).moves(&[(0, 21), (1, 22)])]),
     (11542, FRONT_UNDER, 4, &[p(6, 32, 32, 1, 0, &[(21, 9, 1)]).at(0., 0.).arm(0., 8.).turned(90., 0., 0.).flags(14).moves(&[(0, 23), (1, 24)])]),
     (11542, FRONT_UNDER, 24, &[p(6, 32, 32, 1, 0, &[(21, 9, 1)]).at(-7., -12.).arm(0., 8.).turned(90., 0., 0.).flags(14)]),
@@ -882,8 +902,7 @@ static TABLE: &[Row] = &[
     (14046, BACK_UNDER, 27, &[p(17, 64, 64, 2, 0, &[(0, 15, 1)]).at(-16., 0.)]),
     (14046, FRONT_UNDER, 31, &[p(18, 32, 32, 1, 0, &[(23, 8, 1)]).at(0., -16.)]),
     (14046, FRONT_OVER, 4, &[p(10, 64, 32, 1, 0, &[(3, 15, 1)]).at(11., -13.).arm(0., 6.5).turned(90., -18., 0.).flags(18)]),
-    (14050, FRONT_UNDER, 1, &[p(18, 32, 32, 1, 0, &[(24, 4, 1)]).at(-7., -14.).arm(0., 8.).flags(4)]),
-    (14050, FRONT_UNDER, 26, &[p(18, 32, 32, 1, 0, &[(24, 4, 1)]).at(-7., -14.).arm(0., 8.).alpha(0).flags(4).moves(&[(4, 39)])]),
+    (14050, FRONT_UNDER, 127, &[p(18, 32, 32, 1, 0, &[(24, 4, 1)]).at(-7., -14.).arm(0., 8.).flags(4)]),
     (14072, BACK_UNDER, 31, &[p(10, 64, 32, 5, 0, &[(5, 15, 1)]).at(17.1, -6.8).turned(-73., 0., 0.)]),
     (14072, BACK_OVER, 27, &[p(16, 32, 32, 5, 0, &[(21, 7, 1)]).at(8., -13.6).turned(0., 0., 0.5).flags(66)]),
     (14072, BACK_OVER, 4, &[p(16, 32, 32, 5, 0, &[(21, 7, 1)]).at(8., -13.6).turned(-73., 0., 0.5).flags(64)]),
@@ -904,8 +923,7 @@ static TABLE: &[Row] = &[
     (14222, FRONT_OVER, 2, &[p(19, 64, 32, 1, 0, &[(0, 4, 1)]).at(-7., -14.).arm(0., 8.), p(20, 64, 64, 1, 0, &[(8, 10, 1)]).at(-7., -40.).arm(0., 8.)]),
     (14222, FRONT_OVER, 4, &[p(19, 64, 32, 1, 0, &[(0, 6, 1)]).at(-7., -14.).arm(0., 8.).turned(90., 0., 1.).flags(2)]),
     (14292, FRONT_OVER, 31, &[p(16, 32, 32, 1, 0, &[(25, 13, 1)]).at(-7., -13.).arm(0.15, 15.).flags(2)]),
-    (16308, FRONT_UNDER, 1, &[p(21, 32, 32, 1, 0, &[(14, 21, 1)]).at(-7., -14.).arm(0., 8.).flags(4)]),
-    (16308, FRONT_UNDER, 26, &[p(21, 32, 32, 1, 0, &[(14, 21, 1)]).at(-7., -14.).arm(0., 8.).alpha(0).flags(4).moves(&[(4, 39)])]),
+    (16308, FRONT_UNDER, 127, &[p(21, 32, 32, 1, 0, &[(14, 21, 1)]).at(-7., -14.).arm(0., 8.).flags(4)]),
 ];
 
 /// The same for items of other slots.
@@ -926,6 +944,15 @@ static WORN: &[Row] = &[
     (11306, IN_FRONT, 4, &[p(12, 32, 32, 2, 100, &[(20, 0, 1), (21, 0, 1)]).at(-15., 14.)]),
     (11306, IN_FRONT, 8, &[p(12, 32, 32, 2, 0, &[(22, 0, 1)]).at(-15., 14.)]),
     (11306, IN_FRONT, 16, &[p(12, 32, 32, 2, 0, &[(23, 0, 1)]).at(-15., 14.)]),
+    (11308, BEHIND, 1, &[p(11, 64, 64, 1, 0, &[(0, 3, 1)]).at(2., -18.)]),
+    (11308, BEHIND, 2, &[p(11, 64, 64, 1, 200, &[(1, 3, 1), (2, 3, 1), (3, 3, 1), (4, 3, 1), (5, 3, 1)]).at(2., -18.)]),
+    (11308, BEHIND, 4, &[p(11, 64, 64, 1, 100, &[(9, 3, 1), (10, 3, 1)]).at(2., -18.)]),
+    (11308, BEHIND, 8, &[p(11, 64, 64, 1, 0, &[(6, 3, 1)]).at(2., -18.)]),
+    (11308, BEHIND, 16, &[p(11, 64, 64, 1, 0, &[(7, 3, 1)]).at(2., -18.)]),
+    (11308, IN_FRONT, 3, &[p(12, 32, 32, 2, 0, &[(19, 1, 1)]).at(-15., 14.)]),
+    (11308, IN_FRONT, 4, &[p(12, 32, 32, 2, 100, &[(20, 1, 1), (21, 1, 1)]).at(-15., 14.)]),
+    (11308, IN_FRONT, 8, &[p(12, 32, 32, 2, 0, &[(22, 1, 1)]).at(-15., 14.)]),
+    (11308, IN_FRONT, 16, &[p(12, 32, 32, 2, 0, &[(23, 1, 1)]).at(-15., 14.)]),
     (14048, BEHIND, 31, &[p(26, 64, 64, 1, 0, &[(2, 5, 1)]).at(31.9, -25.), p(26, 64, 64, 1, 0, &[(2, 4, 1)]).at(-31.9, -25.)]),
     (14048, IN_FRONT, 7, &[p(18, 32, 32, 5, 0, &[(24, 7, 1)]).at(-11., 7.).scale(0.85, 0.85), p(18, 32, 32, 5, 0, &[(25, 7, 1)]).at(11., 7.).scale(0.85, 0.85)]),
     (14048, IN_FRONT, 24, &[p(18, 32, 32, 5, 0, &[(26, 7, 1)]).at(-11., 7.).scale(0.85, 0.85), p(18, 32, 32, 5, 0, &[(27, 7, 1)]).at(11., 7.).scale(0.85, 0.85)]),

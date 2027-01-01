@@ -84,6 +84,16 @@ pub struct State {
     /// What the items of `clothing::weapons` remember.
     pub weapons: clothing::weapons::State,
     pub shield: clothing::shields::State,
+    pub soulbinder: clothing::soulbinder::State,
+    pub axe: clothing::axe::State,
+    /// Milliseconds the Royal Clam Cruiser has stood still.
+    pub clam: f64,
+    /// The round of the Cauldron of the Dagda, in its own milliseconds.
+    pub cauldron: f64,
+    /// The Band Leader's Baton.
+    pub baton: clothing::baton::State,
+    /// What the items of `clothing::item_emitters` remember.
+    pub items: clothing::item_emitters::State,
     /// The leap of a Mystic Wolf.
     pub wolf: clothing::mask_punches::Wolf,
 }

@@ -236,7 +236,7 @@ fn hand(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
         }
         // Bow of the Rainbow, its black sister and the Mystic Bow: aimed five times a second,
         // and the back arm draws the string in between.
-        10670 | 11380 | 11440 => {
+        10670 | 11380 | 11440 | 11442 => {
             let punch = hands::item_punch(player, hands::FROM_HAND);
             let state = &mut player.clothing_punches.stance;
             if !punch {
@@ -248,7 +248,7 @@ fn hand(player: &mut Player, id: u16, who: &Wearer, dt: f32) {
                 player.clothing_punches.stance.aimed = 0.;
                 let body = Body::of(player);
                 let front = player.pose.angles[1];
-                if id == 11440 {
+                if matches!(id, 11440 | 11442) {
                     player.pose.angles[1] = body.arm(mystic_arrow(body, front, target), target);
                 } else {
                     player.pose.angles = [body.arm(body.hand(front, 16., 0.), target); 2];

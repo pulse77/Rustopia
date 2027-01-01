@@ -190,3 +190,16 @@ fn a_broken_block_leaves_its_own_shrapnel() {
     let hit = strike(&wearing(5, 13412, 237), true);
     assert_eq!((hit.older[0].kind, hit.older[0].add.value, hit.alone), (SHRAPNEL, 2., true));
 }
+
+#[test]
+fn the_popsicle_cracks_ice_and_the_wand_sparks() {
+    let pickaxe = wearing(5, 12176, 237);
+    let hit = strike(&pickaxe, false);
+    assert_eq!((kinds(&hit), hit.alone), (vec![0x4e6], true));
+    assert!(matches!(hit.emits[0].1.frames, Some([9 | 10, 25])));
+    let broken = strike(&pickaxe, true);
+    assert!(broken.emits.is_empty() && broken.older.len() == 1 && broken.alone);
+    let wand = wearing(5, 12412, 237);
+    assert_eq!(kinds(&strike(&wand, false)), [0x55f, 0x560]);
+    assert_eq!((kinds(&strike(&wand, true)), strike(&wand, true).alone), (vec![0x561], false));
+}

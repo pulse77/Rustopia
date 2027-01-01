@@ -27,7 +27,7 @@ const BACK: usize = 6;
 
 const CROWN: u16 = 8516;
 /// Band Leader's Baton and Parade Leader's Baton; 5.43 only knows the first.
-const BATONS: [u16; 2] = [14050, 16308];
+const BATONS: [u16; 2] = crate::clothing::baton::ITEMS;
 const MARACAS: u16 = 3594;
 const PARTY_BLASTER: u16 = 3300;
 const DABSTEP_SHOES: u16 = 6780;

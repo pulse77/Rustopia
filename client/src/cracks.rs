@@ -242,7 +242,7 @@ fn class<'a>(damage: &TileDamage, h: f32, ms: u64, own_sheet: &dyn Fn(u16) -> Op
         14148 => out.push(at(P11, 3 - steps(4.), 9).middle()),
         14154 => out.extend([plain(CRACK, h), at(P11, 8, 16)]),               // 1402f4080
         // These say that they draw it themselves, and do not.
-        11306 | 11548 | 11552 | 14028 | 14068 | 14070 | 13964 => {}
+        11306 | 11308 | 11548 | 11552 | 14028 | 14068 | 14070 | 13964 => {}
         _ => out.push(plain(CRACK, h)),
     }
 }

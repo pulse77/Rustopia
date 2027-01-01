@@ -29,6 +29,7 @@ const HAND: usize = 5;
 const BACK: usize = 6;
 const CHEST: usize = 8;
 const STEALTH_DEVICE: u16 = 10048;
+pub const ROYAL_CLAM: u16 = 11308;
 const TUNIC: u16 = 6892;
 /// The gauntlets that glow: tiers IV and V and the exquisite one.
 const GAUNTLET_4: u16 = 6874;
@@ -84,8 +85,49 @@ impl State {
     }
 }
 
-fn slot(item: u16, index: u32) -> u32 {
+pub(super) fn slot(item: u16, index: u32) -> u32 {
     u32::from(item) * 16 + index
+}
+
+/// Royal Clam Cruiser 11308, 5.43 `ClamCruiserRenderObject`: it glows slowly while it stands still
+/// (`clothing::hands` draws that) and throws stars behind itself on the move.
+fn clam(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut Held) {
+    if player.looks()[SHOES] != ROYAL_CLAM {
+        player.clothing_punches.clam = 0.;
+        return;
+    }
+    let [vx, vy] = player.velocity;
+    let speed = vx.hypot(vy);
+    let still = speed < 0.1 && !seen.punching;
+    let clock = &mut player.clothing_punches.clam;
+    *clock = if still { (*clock + f64::from(dt) * 1000.) % 5000. } else { 0. };
+    if speed < 0.1 || seen.away || player.extra.seat.sitting || player.looks()[SHIRT] == STEALTH_DEVICE {
+        return;
+    }
+    let dir = seen.body.dir;
+    let [x, y] = seen.body.at(0., 0.);
+    let at = [x - state.rand.float(8., 32.) * dir, y - state.rand.float(4., 46.)];
+    let target = [at[0] - vx / speed, at[1] - vy / speed];
+    held.push((slot(ROYAL_CLAM, 0), Emit { angle: dir, target, scale: seen.scale[0], ..Emit::new(0x3b8, at) }, None));
+}
+
+/// Cauldron of the Dagda 11724, 5.63 `Update` 140379580 and `AddClothingParticles` 14033a850: it
+/// goes round four times as fast while its wearer punches, and sparks rise from it.
+fn cauldron(player: &mut Player, seen: &Seen, dt: f32, held: &mut Held) {
+    use crate::clothing::orbits;
+    if player.looks()[CHEST] != orbits::CAULDRON {
+        player.clothing_punches.cauldron = 0.;
+        return;
+    }
+    let clock = &mut player.clothing_punches.cauldron;
+    *clock += f64::from(dt) * if seen.punching { 4000. } else { 1000. };
+    let ms = *clock as u64;
+    if seen.away || player.state[0] & 1 << 16 != 0 {
+        return;
+    }
+    let (at, behind) = orbits::cauldron(ms);
+    let at = [seen.base[0] + at[0] * seen.scale[0], seen.base[1] + at[1] * seen.scale[1]];
+    held.push((slot(orbits::CAULDRON, 0), Emit { variant: i32::from(behind), ..Emit::new(0x47b, at) }, None));
 }
 
 /// The colour of a seed, as the emitters take it.
@@ -115,6 +157,7 @@ pub fn colours(player: &mut Player, world: &World, items: &ItemDatabase) {
 /// `OnRespawned`.
 pub fn respawned(player: &mut Player) {
     player.clothing_punches.late.cold = 1.;
+    player.clothing_punches.items.respawned();
 }
 
 /// One update of everything worn. An emitter that is not asked for again stops.
@@ -135,6 +178,12 @@ pub fn update(player: &mut Player, dt: f32) {
     for (n, emit) in crate::clothing::shields::update(player, dt) {
         held.push((slot(player.looks()[HAND], n), emit, None));
     }
+    sent.extend(crate::clothing::item_emitters::update(player, &seen, dt, &mut held));
+    crate::clothing::soulbinder::update(player, &seen, dt, &mut held);
+    crate::clothing::baton::update(player, &seen, dt, &mut held);
+    crate::clothing::axe::hold(player, &seen, &mut held);
+    cauldron(player, &seen, dt, &mut held);
+    clam(player, &seen, &mut state, dt, &mut held);
     pendant(player, &seen, &mut state, dt);
     for (slot, emit, recipe) in held {
         match recipe {
@@ -242,7 +291,7 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
     }
     // `FlyingPairsRenderObject`, 5.43 `AddClothingParticles`: a jump in the air sets the shield
     // alight until the wearer lands.
-    if matches!(looks[BACK], 7678 | 7680 | 7682) && !player.dead && !player.grounded {
+    if matches!(looks[BACK], 7676 | 7678 | 7680 | 7682) && !player.dead && !player.grounded {
         if !state.alight && player.jumps() > 1 {
             state.alight = true;
             player.sound("audio/flame_go.wav");
@@ -289,20 +338,20 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
     (state.was_grounded, state.before) = (player.grounded, player.velocity);
 }
 
-type Held = Vec<(u32, Emit, Option<Recipe>)>;
+pub(super) type Held = Vec<(u32, Emit, Option<Recipe>)>;
 
-struct Seen {
-    body: Body,
-    scale: [f32; 2],
-    punching: bool,
-    target: Option<[f32; 2]>,
+pub(super) struct Seen {
+    pub body: Body,
+    pub scale: [f32; 2],
+    pub punching: bool,
+    pub target: Option<[f32; 2]>,
     /// Dead, in bed or in a star fighter.
-    away: bool,
+    pub away: bool,
     /// The seat's place, for what follows the wearer there.
-    base: [f32; 2],
+    pub base: [f32; 2],
 }
 impl Seen {
-    fn of(player: &Player) -> Self {
+    pub fn of(player: &Player) -> Self {
         let body = Body::of(player);
         let target = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target);
         Self {

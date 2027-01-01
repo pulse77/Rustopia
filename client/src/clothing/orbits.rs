@@ -8,9 +8,8 @@
 //! Here the rounds follow the clock; in the original those of the shamrocks, the chakram and the
 //! Soulbinder start when the item is put on.
 //!
-//! Missing: the Soulbinder's orbs fly to a punched tile, and the cauldron circles four times as
-//! fast while punching.
-use crate::clothing::effects::{Figure, Motion, Sprite};
+//! Missing: the cauldron circles four times as fast while punching.
+use crate::clothing::effects::{Figure, Sprite};
 use std::f32::consts::TAU;
 
 /// A round: its milliseconds, and how far ahead of the clock it is.
@@ -64,7 +63,7 @@ const fn ring(column: u32, y: f32, reach: [f32; 2], start: i64, size: [f32; 2]) 
         crystal: false,
     }
 }
-const fn soul(row: u32, y: f32, reach: [f32; 2], start: i64) -> Orb {
+const fn souls(row: u32, y: f32, reach: [f32; 2], start: i64) -> Orb {
     Orb {
         id: 13632,
         sheet: "game/particles11.rttex",
@@ -95,6 +94,7 @@ const fn crystal(id: u16, sheet: &'static str, cell: [u32; 2], reach: f32) -> Or
     }
 }
 
+pub const CAULDRON: u16 = 11724;
 static ORBS: &[Orb] = &[
     crystal(9712, "game/particles5.rttex", [0, 3], 20.),
     crystal(9712, "game/particles5.rttex", [0, 3], -20.),
@@ -105,7 +105,7 @@ static ORBS: &[Orb] = &[
     shamrock(24., -28., 0),
     shamrock(-24., -4., -1000),
     Orb {
-        id: 11724,
+        id: CAULDRON,
         sheet: "game/particles9.rttex",
         cell: [16, 10],
         cells: 1,
@@ -117,10 +117,9 @@ static ORBS: &[Orb] = &[
         size: [0.5, 0.9],
         crystal: false,
     },
-    soul(7, -38., [30., 3.], -1500),
-    soul(6, -30., [26., 0.], 0),
-    soul(7, -14., [28., -6.], -1300),
 ];
+static SOULS: [Orb; 3] =
+    [souls(7, -38., [30., 3.], -1500), souls(6, -30., [26., 0.], 0), souls(7, -14., [28., -6.], -1300)];
 
 fn turn((period, start): Round, ms: u64) -> f32 {
     (ms as i64 + start).rem_euclid(period) as f32 / period as f32 * TAU
@@ -165,8 +164,15 @@ fn push(
     });
 }
 
+/// Where the cauldron is from the middle of the feet, and whether that is behind the wearer.
+pub fn cauldron(ms: u64) -> ([f32; 2], bool) {
+    let Some(orb) = ORBS.iter().find(|orb| orb.id == CAULDRON) else { return ([0.; 2], false) };
+    let at = [0, 1].map(|i| orb.middle[i] - orb.reach[i] * turn(orb.rounds[i], ms).cos());
+    (at, turn(orb.depth, ms).sin() < 0.)
+}
+
 /// What item `id` has behind the wearer, or in front. None of it has a shadow.
-pub fn draw(id: u16, behind: bool, motion: Motion, fig: Figure, out: &mut Vec<Sprite<'static>>) {
+pub fn draw(id: u16, behind: bool, fig: Figure, out: &mut Vec<Sprite<'static>>) {
     if fig.shadow || id == 0 {
         return;
     }
@@ -188,21 +194,26 @@ pub fn draw(id: u16, behind: bool, motion: Motion, fig: Figure, out: &mut Vec<Sp
         let cell = [orb.cell[0] + (fig.ms / orb.step % orb.cells) as u32, orb.cell[1]];
         push(orb.sheet, cell, 32, fig, at, size, own, out);
     }
-    if id == 13632 && !behind {
-        book(motion, fig, out);
-    }
 }
 
-/// The Soulbinder's book floats in front of the wearer.
-fn book(motion: Motion, fig: Figure, out: &mut Vec<Sprite<'static>>) {
-    let side = if motion.left { -1. } else { 1. };
-    let sway = if motion.velocity[0] == 0. { [2., 2.] } else { [0., 1.] };
-    let at = [
-        16. * side - sway[0] * turn((2800, 0), fig.ms).sin(),
-        -10. - sway[1] * turn((2000, 0), fig.ms).sin(),
-    ];
-    let cell = [(fig.ms / 200 % 8) as u32, 3];
-    push("game/particles11.rttex", cell, 32, fig, at, 0.75, [1.; 4], out);
+/// An orb of the Soulbinder, which `clothing::soulbinder` moves: its place from the middle of the
+/// feet, how far it is to the front from -1 to 1, its size and its picture.
+#[derive(Clone, Copy, Debug)]
+pub struct Soul {
+    pub at: [f32; 2],
+    pub depth: f32,
+    pub size: f32,
+    pub cell: [u32; 2],
+}
+pub fn soul(n: usize, ms: u64) -> Soul {
+    let orb = &SOULS[n];
+    let depth = turn(orb.depth, ms).sin();
+    Soul {
+        at: [0, 1].map(|i| orb.middle[i] - orb.reach[i] * turn(orb.rounds[i], ms).cos()),
+        depth,
+        size: orb.size[0] + (orb.size[1] - orb.size[0]) * (depth + 1.) / 2.,
+        cell: [(ms / orb.step % orb.cells) as u32, orb.cell[1]],
+    }
 }
 
 /// The sheets of item `id`.

@@ -1,15 +1,12 @@
 use super::*;
 
-fn still() -> Motion {
-    Motion { on_ground: true, ..Motion::default() }
-}
 fn fig(ms: u64) -> Figure {
     Figure { center: 0., bottom: 0., tint: [255; 4], shadow: false, ms }
 }
 fn orbs(id: u16, ms: u64) -> [Vec<Sprite<'static>>; 2] {
     [true, false].map(|behind| {
         let mut out = Vec::new();
-        draw(id, behind, still(), fig(ms), &mut out);
+        draw(id, behind, fig(ms), &mut out);
         out.retain(|s| s.asset != AURA_GLOW);
         out
     })
@@ -34,7 +31,7 @@ fn places_match_the_recording() {
 
 #[test]
 fn every_orb_is_drawn_once_and_goes_around() {
-    for (id, count) in [(9712, 2), (10496, 1), (10886, 3), (11714, 2), (11724, 1), (13632, 4)] {
+    for (id, count) in [(9712, 2), (10496, 1), (10886, 3), (11714, 2), (11724, 1)] {
         let mut sides = [0; 2];
         for ms in (0..12_000).step_by(100) {
             let both = orbs(id, ms);
@@ -47,13 +44,10 @@ fn every_orb_is_drawn_once_and_goes_around() {
 }
 
 #[test]
-fn the_book_changes_side_and_nothing_has_a_shadow() {
+fn nothing_has_a_shadow() {
     let mut out = Vec::new();
-    draw(13632, false, Motion { left: true, ..still() }, fig(0), &mut out);
-    assert_eq!(out.last().unwrap().anchor, [-16., -10.]);
-    out.clear();
-    draw(9712, true, still(), Figure { shadow: true, ..fig(0) }, &mut out);
+    draw(9712, true, Figure { shadow: true, ..fig(0) }, &mut out);
     assert!(out.is_empty());
-    draw(9712, true, still(), fig(0), &mut out);
+    draw(9712, true, fig(0), &mut out);
     assert_eq!(out.iter().filter(|s| s.asset == AURA_GLOW).count(), 3);
 }

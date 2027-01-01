@@ -394,10 +394,12 @@ impl Step<'_> {
         shots.extend(weapon_punch::update(player, rand, self.dt));
         clothing::timed::update(player, self.dt);
         clothing::own_pictures::update(player, self.world, self.dt, now_ms);
-        clothing::aimed::update(player, starts, self.dt, |at| {
+        let hurt = |at: [f32; 2]| {
             let tile = &self.world.tiles[interaction::index(self.world, tile_at(at)).ok()?];
             (tile.foreground != 0 || tile.background != 0).then_some(tile.damage.amount != 0)
-        });
+        };
+        clothing::aimed::update(player, starts, self.dt, hurt);
+        clothing::axe::update(player, starts, self.dt, hurt);
         for weapon_punch::Shot { kind, at, add } in shots {
             let puff = Puff { kind, at, angle: add.angle, value: add.value, value2: add.value2 };
             show_puff(self.effects, puff, add.hit);

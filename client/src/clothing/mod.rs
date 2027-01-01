@@ -9,6 +9,8 @@ pub mod aimed;
 pub mod area_items;
 /// The tenth clothing value.
 pub mod ancestral;
+pub mod axe;
+pub mod baton;
 pub mod classes;
 /// Items whose look the server sets.
 pub mod custom;
@@ -22,6 +24,8 @@ pub mod hand_emitters;
 pub mod hands;
 /// What a punch leaves on the tile it hits.
 pub mod item_hits;
+/// Trails, sparks and fire of single items.
+pub mod item_emitters;
 /// Emitters at the hand, at the pet or after a wait.
 pub mod late_emitters;
 /// Looks that change by themselves.
@@ -43,6 +47,7 @@ pub mod punch_types;
 pub mod punches;
 pub mod render;
 /// How items with a class of their own hold the wearer's arms and feet.
+pub mod soulbinder;
 pub mod stances;
 /// Riding the water on a board.
 pub mod surfing;

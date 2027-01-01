@@ -148,3 +148,35 @@ fn a_cloud_strikes_and_a_frog_spits() {
     let look = particle(recipe.as_ref().unwrap(), emit);
     assert_eq!((look.life_time, look.anim_frames), (0.2, vec![[12, 4]]));
 }
+
+#[test]
+fn a_cape_booms_and_a_scepter_draws_speed_lines() {
+    for (item, variant) in [(12834, 0), (12836, 1)] {
+        let out = sent(&mut wearing(6, item), 246, 0);
+        assert_eq!(out.iter().map(|o| (o.1.kind, o.1.variant)).collect::<Vec<_>>(), [(0x5b9, variant)]);
+    }
+    let out = sent(&mut wearing(HAND, 12862), 237, 0);
+    assert_eq!((out.len(), out[0].1.kind, out[0].1.frames), (1, 0x59b, Some([30, 4])));
+}
+#[test]
+fn stuffed_wings_sparkle_and_shoot() {
+    let out = sent(&mut wearing(6, 12842), 246, 0);
+    assert_eq!(out.iter().map(|o| o.1.kind).collect::<Vec<_>>(), [0x5ae, 0x5af]);
+    assert!(out[0].1.at[1] > out[1].1.at[1]);
+    let mut vars = EmitterVars::default();
+    (out[0].0.as_ref().unwrap().emitter)(&mut vars, &mut Rand::default());
+    assert_eq!(vars.particles_per_emission, 4);
+}
+#[test]
+fn two_dogs_bark() {
+    for item in [13168, 13402] {
+        let mut worn = [0; 9];
+        worn[HAND] = item;
+        assert_eq!(voice(237, &worn), Some(Voice::File("audio/chorizobark.wav")));
+    }
+}
+#[test]
+fn what_the_replicator_throws_is_what_lands() {
+    let meals: Vec<i32> = (0..5).map(dish).collect();
+    assert_eq!(meals, [4, 5, 6, 7, 4]);
+}

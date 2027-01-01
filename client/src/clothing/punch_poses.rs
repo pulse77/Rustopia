@@ -99,6 +99,8 @@ const POSES: &[Pose] = &[
     Pose { face: Some(2), ..pose_of(&[13188], LOWER, Turn(-35., 900.)) },
     pose_of(&[13552, 13554], Set(-45.), Set(-45.)),
     pose_of(&[13118], Set(0.), Set(0.)),
+    // Scepter of Shadows, 5.63 14008c490.
+    pose_of(&[12862], Turn(0., 900.), Turn(270., 1800.)),
     pose_of(&[11438], LOWER, Keep),
     pose_of(&[12172], DROP, Keep),
     blank(&[11720], Turn(-45., 450.), Turn(45., 450.)),

@@ -51,6 +51,8 @@ enum Variant {
     Fixed(i32),
     /// The id of the worn item.
     Item,
+    /// It follows the number of the punch.
+    Punch,
 }
 
 /// The picture and motion an item's own callback gives its particles.
@@ -172,6 +174,9 @@ impl Part {
     const fn of_item(self) -> Self {
         Self { variant: Variant::Item, ..self }
     }
+    const fn of_punch(self) -> Self {
+        Self { variant: Variant::Punch, ..self }
+    }
     const fn frames(self, x: i32, y: i32) -> Self {
         Self { frames: Some([x, y]), ..self }
     }
@@ -242,6 +247,7 @@ const GUEST: u32 = 1 << 23;
 const BUDDY: u32 = 1 << 20;
 /// Its emitter is given the tile as a target.
 const SAM_FISHER_STAMP: u32 = 0x453;
+const PICKAXE_STAMP: u32 = 0x4e6;
 
 const CARROT: &[Part] = &[
     v2(0x648).look(Look::Flash("game/particles_large9.rttex", [15, 13], 0.5, [1., 1.3], 2)),
@@ -288,6 +294,9 @@ const TABLE: &[Hit] = &[
     form(&[11558], BUDDY, &[v2(SAM_FISHER_STAMP).loud()], &[]).older(Older::None).alone(HITS),
     form(&[14068, 14070], 1 << 28, &[v2(0x6f4).look(Look::Beast)], &[]).older(Older::None).alone(HITS),
     // These answer without the transformation too.
+    hit(&[12176], &[v2(0x4e6).of_punch()], &[], BOTH).older(Older::Smoke),
+    hit(&[12412], &[v2(0x55f), v2(0x560)], &[v2(0x561)], HITS),
+    hit(&[12850], &[v2(0x5aa).of_punch()], &[], HITS),
     hit(&[12014], &[v2(0x4ca).loud()], &[], HITS),
     hit(&[12016], &[v2(0x4c6), v2(0x4c5).loud()], &[], HITS),
     hit(&[12018], &[v2(0x4d0), v2(0x4cf).loud()], &[], HITS),
@@ -490,6 +499,7 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
     if !answers {
         return out;
     }
+    let count = player.clothing_punches.count();
     let tile = if struck.foreground != 0 { struck.foreground } else { struck.background };
     out.lasting = (item == weapons::KATANA).then_some(weapons::KATANA_FIRE);
     // `HandOfTheMummyRenderObject` 1401fb8f0.
@@ -502,13 +512,20 @@ pub fn shown(player: &Player, items: &ItemDatabase, struck: &Struck, broken: boo
         let variant = match part.variant {
             Variant::Fixed(n) => n,
             Variant::Item => item.into(),
+            Variant::Punch => clothing::own_punches::dish(count),
         };
+        // `PoppinPopsiclePickaxeRenderObject` 140116040: two cracks in turn, towards the wearer.
+        let pickaxe = part.kind == PICKAXE_STAMP;
+        let frames = if pickaxe { Some([9 + count.rem_euclid(2), 25]) } else { part.frames };
+        let middle = player.position[0] + player.size[0] * 0.5;
+        let angle = if pickaxe { struck.at[0] - middle } else { 0. };
         let number = part.number.map(|(low, high)| if high > low + 1 { rand.int(low, high) } else { low });
         let emit = Emit {
             offset: [0., part.down],
             variant,
             delay: part.delay,
-            frames: part.frames,
+            frames,
+            angle,
             sound: part.sound,
             net_id: player.net_id,
             target: if part.kind == SAM_FISHER_STAMP { struck.at } else { [0.; 2] },

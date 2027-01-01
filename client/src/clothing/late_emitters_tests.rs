@@ -196,3 +196,43 @@ fn a_yin_yang_pendant_puffs_more_often_on_the_move() {
     };
     assert_eq!((count(0.), count(50.)), (3, 15));
 }
+#[test]
+fn the_cauldron_hurries_while_its_wearer_punches() {
+    let mut p = wearing(CHEST, crate::clothing::orbits::CAULDRON);
+    let step = |p: &mut Player| {
+        let (seen, mut held) = (Seen::of(p), Vec::new());
+        cauldron(p, &seen, 0.016, &mut held);
+        held.iter().map(|h| h.1.kind).collect::<Vec<_>>()
+    };
+    assert_eq!(step(&mut p), [0x47b]);
+    let calm = p.clothing_punches.cauldron;
+    punch(&mut p);
+    step(&mut p);
+    assert!((p.clothing_punches.cauldron - calm * 5.).abs() < 0.01);
+    p.clothing[CHEST] = 0;
+    assert!(step(&mut p).is_empty());
+    assert_eq!(p.clothing_punches.cauldron, 0.);
+}
+#[test]
+fn the_royal_clam_glows_at_rest_and_throws_stars_on_the_move() {
+    let mut p = wearing(SHOES, ROYAL_CLAM);
+    let step = |p: &mut Player, dt: f32| {
+        let (seen, mut state, mut held) = (Seen::of(p), State::default(), Vec::new());
+        clam(p, &seen, &mut state, dt, &mut held);
+        held
+    };
+    let drawn = |p: &Player, list: &str| {
+        let fig = crate::clothing::effects::Figure { center: 0., bottom: 0., ms: 0, tint: [255; 4], shadow: false };
+        crate::clothing::hands::worn_layers(list, p, fig).iter().map(|s| s.cell).collect::<Vec<_>>()
+    };
+    assert!(step(&mut p, 0.5).is_empty());
+    assert_eq!(drawn(&p, "RenderBehind"), [[0, 3]]);
+    step(&mut p, 2.);
+    assert_eq!(drawn(&p, "RenderBehind"), [[0, 3], [11, 3]]);
+    assert_eq!(drawn(&p, "RenderInFront"), [[19, 1], [25, 1]]);
+    p.velocity = [100., 0.];
+    let stars = step(&mut p, 0.016);
+    assert_eq!(stars[0].1.kind, 0x3b8);
+    assert!(stars[0].1.target[0] < stars[0].1.at[0]);
+    assert!(!drawn(&p, "RenderBehind").contains(&[11, 3]));
+}

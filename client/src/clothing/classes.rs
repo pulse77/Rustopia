@@ -17,7 +17,7 @@ use crate::{
     avatar::Player,
     clothing::{
         effects::{Effects, Figure, Motion, Sprite},
-        galaxy_aura, orbits, own_pictures, timed,
+        galaxy_aura, orbits, own_pictures, soulbinder, timed,
     },
 };
 
@@ -330,7 +330,15 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
             }
         }
         if matches!(list, AURA | IN_FRONT) {
-            orbits::draw(id, list == AURA, motion, fig, &mut out);
+            // A mannequin has no clock of its own.
+            let ms = match player.clothing_punches.cauldron {
+                own if id == orbits::CAULDRON && own > 0. => own as u64,
+                _ => fig.ms,
+            };
+            orbits::draw(id, list == AURA, Figure { ms, ..fig }, &mut out);
+            if id == soulbinder::ITEM {
+                soulbinder::draw(player, list == AURA, motion, fig, &mut out);
+            }
         }
         // From 5.43 `SamillesAbductorRenderObject::RenderInFront`, not from the recording.
         if id == 11134 && player.extra.seat.sitting {
@@ -418,6 +426,9 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
     let mut all: Vec<_> =
         rows(id).iter().flat_map(|row| row.3).map(|piece| SHEETS[piece.sheet as usize]).collect();
     all.extend(orbits::sheets(id));
+    if id == soulbinder::ITEM {
+        all.extend(soulbinder::SHEETS);
+    }
     all.extend(timed::sheets(id));
     all.extend(own_pictures::sheets(id));
     all.sort_unstable();

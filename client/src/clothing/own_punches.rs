@@ -24,6 +24,11 @@ const LOCKSLEY: u16 = 11994;
 const CANDY_BOW: u16 = 12870;
 const ROCKET_LANCE: u16 = 14220;
 const ROCKET_LANCE_ROYAL: u16 = 14222;
+const FOOD: u16 = 12850;
+/// The meals of the Food Replicator take turns; the original takes the one of its screen's clock.
+pub(super) fn dish(count: i32) -> i32 {
+    4 + count.rem_euclid(4)
+}
 
 /// The slot whose class a punch type belongs to (`m_avroPunchType`).
 pub fn slot(kind: u8) -> Option<usize> {
@@ -152,6 +157,34 @@ pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: 
             let (sin, cos) = bearing(middle([0.; 2]), target).to_radians().sin_cos();
             let aside = rand.float(-6., 6.);
             out.plain(shown(0x5a2, [from[0] - sin * aside * sx, from[1] + cos * aside * sy]));
+        }
+        14050 | 16308 => out.0.extend(crate::clothing::baton::start(player, target, [sx, sy])),
+        crate::clothing::soulbinder::ITEM => crate::clothing::soulbinder::start(player),
+        // Cape of Dunes, 5.63 140355630.
+        12834 | 12836 => {
+            let variant = i32::from(item == 12836);
+            out.plain(Emit { variant, ..Emit::new(0x5b9, [body.middle, body.bottom - 20. * sy]) });
+        }
+        // Sgt. Stuffins' Wings, 5.63 1400a7e70: sparkles and what flies at the target.
+        12842 => {
+            let mut sparkles = Recipe::new(0x5ae);
+            sparkles.emitter = Box::new(|vars, _| vars.particles_per_emission = 4);
+            let at = |up: f32| [body.middle, body.bottom - up * sy];
+            out.0.push((Some(Arc::new(sparkles)), Emit::new(0x5ae, at(4.))));
+            out.plain(Emit { target, ..Emit::new(0x5af, at(12.)) });
+        }
+        // Scepter of Shadows, 5.63 1400a4cc0.
+        12862 => {
+            let [x, y] = body.on_seat(player).hand(player.pose.angles[1], 0., 0.);
+            let spot = [x + 4. * body.dir * sy, y - 25. * sx];
+            let angle = bearing(spot, target);
+            let at = [spot[0], spot[1] + rand.float(-4., 4.)];
+            out.plain(Emit { target, angle, scale: sx, frames: Some([30, 4]), ..Emit::new(0x59b, at) });
+        }
+        // Growtronic Food Replicator, 5.63 1402ea2a0: the meal its screen shows flies from the pet.
+        FOOD => {
+            let variant = dish(count);
+            out.plain(Emit { target, variant, ..Emit::new(0x5ab, player.pet.pos) });
         }
         // RidingRabbid 14078ac90.
         11594 => {
@@ -400,6 +433,7 @@ pub fn voice(kind: u8, worn: &[u16; 9]) -> Option<Voice> {
         11704 | 11706 => Some(Voice::File("audio/buster.wav")),
         14292 => Some(Voice::File("audio/punch_miss.wav")),
         12404 => Some(Voice::File("audio/slash.wav")),
+        13168 | 13402 => Some(Voice::File("audio/chorizobark.wav")),
         13060 => Some(Voice::File("audio/drumloop.wav")),
         11464 | 11630 | 11674 | 14046 | 11548 | 11552 | 11558 | 11720 | 12014 | 12016 | 12018 | 12020 | 12024 | 12230 | 12232 | 12240
         | 12246 | 12248 | 12302 | 12350 | 12374 | 12866 | 12868 | 12992 | 13114 | 13136 | 13366 | 13412 | 13414
