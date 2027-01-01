@@ -365,6 +365,9 @@ pub fn arm_angles(player: &Player, arms: [f32; 2]) -> [f32; 2] {
     let pose = pose(Motion::of(player));
     let [back, front] = arms;
     match player.looks()[5] {
+        // The fruit swords lie over the shoulder, the yellow umbrella is held up.
+        13486 | 13488 | 13490 | 13492 | 13494 if pose != PUNCH => [205., front],
+        13694 => [back, -90.],
         9606 if pose & (IDLE | WALK) != 0 => [back, 35.],
         // Its own punch swings the arm.
         12176 if pose != PUNCH || punch_type(player) != 237 => [back, 35.],

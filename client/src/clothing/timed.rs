@@ -28,6 +28,7 @@ const NEPTUNES_CROWN: u16 = 12188;
 const MOON_CLAWS: u16 = 12404;
 const SHAWL_3: u16 = 12418;
 const KOACH: u16 = 13966;
+const SCORCHED_WINGS: u16 = 13968;
 
 const PARTICLES3: &str = "game/particles3.rttex";
 const PARTICLES4: &str = "game/particles4.rttex";
@@ -40,6 +41,7 @@ const LARGE3: &str = "game/particles_large3.rttex";
 const LARGE4: &str = "game/particles_large4.rttex";
 const LARGE5: &str = "game/particles_large5.rttex";
 const LARGE7: &str = "game/particles_large7.rttex";
+const LARGE11: &str = "game/particles_large11.rttex";
 const FEET16: &str = "game/player_feet16.rttex";
 const GEAR: &str = "game/wn_quaa.rttex";
 
@@ -59,6 +61,7 @@ pub fn sheets(id: u16) -> &'static [&'static str] {
         MOON_CLAWS => &[LARGE7],
         SHAWL_3 => &[COSMETICS2, LARGE7],
         KOACH => &[FEET16],
+        SCORCHED_WINGS => &[LARGE11],
         _ => &[],
     }
 }
@@ -140,6 +143,60 @@ impl Wings {
             }
         }
         self.frame = self.frame.min(count - 1);
+    }
+}
+
+/// The Scorched Wings burst into flames off the ground and during a punch (5.43
+/// `ScorchedWingsRenderObject::Update` 14073bd50): one frame every 75 ms, the same counter for all.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Scorched {
+    state: Blaze,
+    time: f32,
+    frame: usize,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Blaze {
+    #[default]
+    Ground,
+    Jump,
+    Fall,
+    Punch,
+}
+impl Scorched {
+    fn step(&mut self, m: Motion, dt: f32) {
+        let before = self.state;
+        self.time += dt * 1000. / 75.;
+        if before != Blaze::Punch || m.punching || self.frame <= 1 {
+            self.state = match () {
+                _ if m.punching => Blaze::Punch,
+                _ if m.on_ground => Blaze::Ground,
+                _ if m.velocity[1] > 0.1 => Blaze::Fall,
+                _ if m.velocity[1] < 0. => Blaze::Jump,
+                _ => Blaze::Ground,
+            };
+        }
+        if self.time > 1. {
+            self.time = 0.;
+            self.frame += 1;
+            // While a punch goes on its first frames are not shown again.
+            if before == Blaze::Punch && m.punching && self.frame > 6 {
+                self.frame -= 4;
+            }
+        }
+        self.frame %= self.cells().1 as usize;
+    }
+    /// The first cell and how many there are; they are all in row 15 but the folded wing.
+    fn cells(&self) -> (u32, u32) {
+        match self.state {
+            Blaze::Ground => (9, 1),
+            Blaze::Jump => (6, 10),
+            Blaze::Fall => (9, 4),
+            Blaze::Punch => (6, 10),
+        }
+    }
+    fn cell(&self) -> [u32; 2] {
+        let row = if self.state == Blaze::Ground { 14 } else { 15 };
+        [self.cells().0 + self.frame as u32, row]
     }
 }
 
@@ -288,6 +345,7 @@ pub struct State {
     angle: f32,
     moon: f32,
     wings: Wings,
+    scorched: Scorched,
     owl: Wings,
     /// Milliseconds into the glow of the owl crowns.
     glow: f32,
@@ -308,6 +366,7 @@ impl Default for State {
             angle: 0.,
             moon: 0.,
             wings: Wings::default(),
+            scorched: Scorched::default(),
             owl: Wings::default(),
             glow: 0.,
             clock: Clock { angle: 0., tick: 0., jump: None, jumped: false, fall: None },
@@ -343,6 +402,7 @@ impl State {
         let fast = m.punching || m.velocity[1] != 0.;
         self.angle = (self.angle + dt * if fast { 52. } else { 8. }) % 360.;
         self.wings.step(m, (5, 200.), dt);
+        self.scorched.step(m, dt);
         let lit = self.owl.state;
         self.owl.step(m, (1, 100.), dt);
         let bright = |flap| matches!(flap, Flap::Air | Flap::Punch);
@@ -536,6 +596,14 @@ pub fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure, out: &
             pen.left = false;
             for (x, flipped) in [(-32., false), (32., true)] {
                 if let Some(wing) = pen.put(LARGE3, 64, cell, [x, 16.], 1.) {
+                    wing.flipped = flipped;
+                }
+            }
+        }
+        (SCORCHED_WINGS, "RenderBackpack") => {
+            pen.left = false;
+            for (x, flipped) in [(-32., false), (32., true)] {
+                if let Some(wing) = pen.put(LARGE11, 64, state.scorched.cell(), [x, 0.], 1.) {
                     wing.flipped = flipped;
                 }
             }

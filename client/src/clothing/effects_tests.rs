@@ -413,3 +413,11 @@ fn the_mining_mech_has_its_robot() {
     assert_eq!(mech(&p, &db, FIG).unwrap().cell, [1, 0]);
     assert!(mech(&wearing(CHEST, 9378), &db, FIG).is_none());
 }
+
+#[test]
+fn some_classes_make_their_wearer_float() {
+    assert!(floats(&wearing(BACK, 14004)) && floats(&wearing(HAIR, 13320)) && !floats(&wearing(BACK, 9210)));
+    let mut p = wearing(BACK, 0);
+    p.custom.other = 12432;
+    assert!(floats(&p));
+}

@@ -295,7 +295,7 @@ pub(crate) fn figure_layers<'a>(
         || crate::furniture::sleeping_on_bed(player)
         || player.state[0] & 1 << 16 != 0;
     let hover = if whole && !still {
-        effects::hover(&player.looks(), wardrobe.any("ShouldHover"), ms)
+        effects::hover(&player.looks(), wardrobe.any("ShouldHover") || effects::floats(player), ms)
             + crate::clothing::classes::lift(player, ms)
             + crate::clothing::hands::lift(player, ms)
             + crate::clothing::transformations::lift(player, ms)

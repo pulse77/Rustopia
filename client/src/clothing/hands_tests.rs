@@ -64,6 +64,8 @@ fn some_items_have_a_part_under_the_arm() {
 fn a_few_items_hold_the_arms_themselves() {
     assert_eq!(arm_angles(&wearing(5, 9606), [10., 20.]), [10., 35.]);
     assert_eq!(arm_angles(&wearing(5, 12402), [10., 20.]), [20., 0.]);
+    assert_eq!(arm_angles(&wearing(5, 13486), [10., 20.]), [205., 20.]);
+    assert_eq!(arm_angles(&wearing(5, 13694), [10., 20.]), [10., -90.]);
     assert_eq!(arm_angles(&wearing(5, 9116), [10., 20.]), [10., 20.]);
     let mut umbrella = wearing(5, 11292);
     assert_eq!(arm_angles(&umbrella, [0., 200.]), [0., 200.]);

@@ -211,3 +211,18 @@ fn every_item_loads_the_sheets_it_draws_from() {
         assert!(drawn > 0, "{id}");
     }
 }
+
+#[test]
+fn scorched_wings_burn_only_off_the_ground_and_in_a_punch() {
+    let mut s = State::default();
+    let back = |s, m| seen(SCORCHED_WINGS, "RenderBackpack", s, m, 0)[0].0;
+    run(&mut s, walking(), 1.);
+    assert_eq!(back(s, walking()), [9, 14]);
+    for (m, cells) in [(rising(), 6..16), (falling(), 9..13), (punching(), 6..16)] {
+        run(&mut s, m, 1.);
+        let [x, y] = back(s, m);
+        assert!(y == 15 && cells.contains(&x), "{x}");
+    }
+    run(&mut s, still(), 2.);
+    assert_eq!(back(s, still()), [9, 14]);
+}

@@ -921,6 +921,18 @@ pub fn falling_arm(hand_active: bool) -> f32 {
     if hand_active { 200. } else { 330. }
 }
 
+/// Items whose class sets flag 4 of its render object, which makes the wearer float as
+/// `ShouldHover` does in a render file. 5.43; measured beside the running 5.63 client for each of
+/// them: 3 to 7 pixels above where the wearer otherwise is.
+#[rustfmt::skip]
+const FLOATING: &[u16] = &[
+    5088, 10810, 11006, 11300, 11700, 11750, 11752, 11882, 11884, 12432, 12434, 12634, 12848, 13320, 13412, 13414,
+    13458, 13460, 13714, 13942, 14004, 14006, 14048, 14288, 14290,
+];
+pub fn floats(player: &Player) -> bool {
+    player.looks().iter().any(|id| FLOATING.contains(id)) || FLOATING.contains(&player.custom.other)
+}
+
 /// How far below its place the avatar is drawn (negative is up) because of what it wears. Do not
 /// use it for somebody who sits, lies in bed or is transformed. `carried` is for an item whose
 /// file says `ShouldHover` (5.43 `GetClotingAvatarOffset` 140a2ac40, flag 4).
