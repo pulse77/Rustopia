@@ -731,6 +731,100 @@ pub fn seeds(_: f32, _: [f32; 2]) -> ParticleFn {
         one(p, PARTICLES_10, 32., [rand.int(20, 23), 23]);
     })
 }
+/// `VolcanicPauldronsRenderObject::VolcanicPauldronsSmokeParticleCallback`, 1406c5990: a puff that
+/// leaves at `TURN` degrees, and the first of its four frames.
+pub fn volcano_smoke<const TURN: i32, const FRAME: i32>(dir: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(move |p, _, _| {
+        let turn = TURN as f32 * dir;
+        p.life_time = 1.;
+        p.initial_velocity = thrown(turn, -18.);
+        p.flip_x = turn > 0.;
+        scale(p, &[(0., 0.5), (1., 1.5)]);
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        paint(p, PARTICLES_10, 32., (FRAME..FRAME + 4).map(|x| [x, 23]));
+        p.anim_frame_interval = 0.25;
+    })
+}
+/// `VolcanicPauldronsSparksParticleCallback`, 1406c5c80.
+pub fn volcano_sparks<const SIDE: i32, const X: i32, const Y: i32>(dir: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(move |p, _, rand| {
+        let way = SIDE as f32 * dir;
+        p.world_pos[0] += rand.float(-2., 6.) * way;
+        p.world_pos[1] += rand.float(-4., 4.);
+        p.life_time = 1.;
+        p.initial_velocity = [rand.float(-5., 20.) * way, rand.float(-50., -20.)];
+        fall(p, 100.);
+        p.initial_angle = rand.float(0., 360.);
+        scale(p, &[(0., 1.), (0.8, 0.8), (1., 0.)]);
+        one(p, PARTICLES_10, 32., [rand.int(X, X + 2), Y]);
+    })
+}
+/// `VolcanicPauldronsPunchFXParticleCallback`, 1406c5780.
+pub fn volcano_burst<const X: i32>(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, _, rand| {
+        p.is_background_particle = true;
+        p.life_time = 0.75;
+        let speed = rand.int(50, 250) as f32;
+        p.initial_velocity = thrown(rand.float(0., 360.), speed);
+        p.initial_scale = [rand.float(0.5, 1.); 2];
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        let x = [X, X + 1, X + 2, 21][rand.int(0, 4) as usize];
+        one(p, PARTICLES_10, 32., [x, 22]);
+    })
+}
+/// `PearlMoyaimorphRenderObject::UpdateSparkleParticle`: one of three glints that flicker.
+pub fn pearl_glint<const X: i32, const Y: i32>(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, _, rand| {
+        p.vel_relative_to_emitter = true;
+        p.render_alignment = CENTER;
+        p.blending_mode = ADDITIVE;
+        p.life_time = 2.;
+        p.initial_rotation_rate = 840.;
+        pair(p, Field::Velocity, &[(0., [0.; 2]), (0.1, [0.; 2]), (0.6, [0., -20.]), (1., [0., -40.])]);
+        let mut sizes = vec![(0., 1.)];
+        sizes.extend((1..10).map(|n| {
+            let at = n as f32 * 0.1;
+            (at, rand.float(0.01, (1. - at) * 2.))
+        }));
+        scale(p, &sizes);
+        p.parent_offset = [rand.int(-10, 10) as f32, -10.];
+        alpha(p, &[(0., 0.), (0.3, 1.), (0.8, 1.), (1., 0.)]);
+        one(p, if X == 5 { PARTICLES_11 } else { PARTICLES_10 }, 32., [rand.int(X, X + 3), Y]);
+    })
+}
+/// `MantleOfChangERenderObject::EmitSparkles`, 1407dfdf0.
+pub fn moon_sparkle(dir: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(move |p, _, rand| {
+        p.life_time = 2.;
+        p.initial_angle = rand.float(-75., 75.);
+        p.initial_rotation_rate = rand.float(150., 180.) * -dir;
+        p.initial_velocity = [rand.float(15., 30.) * -dir, -rand.float(10., 20.)];
+        p.world_pos[0] += rand.float(-5., 5.);
+        p.world_pos[1] += rand.float(-5., 5.);
+        alpha(p, &[(0., 1.), (1., 0.)]);
+        let sizes = [1.5, 0.25, 1.25, 0.25, 1.25, 0.25, 1.25, 0.25, 1.25];
+        scale(p, &std::array::from_fn::<_, 9, _>(|n| (n as f32 * 0.125, sizes[n])));
+        one(p, PARTICLES_11, 32., [16 + rand.int(0, 2), 0]);
+        p.render_alignment = CENTER;
+        p.blending_mode = PREMULTIPLIED;
+    })
+}
+/// `MantleOfChangERenderObject::EmitClouds`, 1407df1a0.
+pub fn moon_cloud(dir: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(move |p, _, rand| {
+        p.life_time = 2.;
+        let speed = [rand.float(25., 30.) * -dir, -rand.float(5., 10.)];
+        p.world_pos[0] += rand.float(-48., 0.) * -dir;
+        p.world_pos[1] += rand.float(0., 10.);
+        pair(p, Field::Velocity, &[(0., speed), (1., speed.map(|v| v * 1.5))]);
+        scale(p, &[(0., 1.), (1., 1.75)]);
+        alpha(p, &[(0., 1.), (0.75, 1.), (1., 0.)]);
+        p.flip_x = dir < 0.;
+        one(p, PARTICLES_11, 32., [18 + rand.int(0, 2), 0]);
+        p.render_alignment = CENTER;
+        p.blending_mode = PREMULTIPLIED;
+    })
+}
 
 #[cfg(test)]
 #[path = "emitter_callbacks_tests.rs"]

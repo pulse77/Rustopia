@@ -16,9 +16,11 @@
 //! 11318, 11320, 11386, 11462, 11532, 11660, 11662, 11670, 11708, 11714, 11722, 11770, 11784,
 //! 11870, 11904, 11988, 11996, 12042, 12182, 12190, 12234, 12236, 12268, 12372, 12632, 12636,
 //! 12638, 12640 (0x58b and 0x58c), 12842, 12848, 12858, 12890, 12994, 13022, 13024, 13164, 13266,
-//! 13372, 13394, 13432, 13434, 13580 and 13644; of 11288 the stamp only. The numbers of the kinds
+//! 13372, 13394, 13432, 13434, 13580 and 13644; of 11288 the stamp only. Also 7196, 7214, 8588,
+//! 9064, 9210, 9338, 9344, 10212, 10690, 10748, 11480, 11482, 12630, 13428, 13430, 13592, 13830 and
+//! 14080. The numbers of the kinds
 //! stand in that code only for 5020, 9760, 10182, 10330, 10332, 10492, 10648, 10804, 10806,
-//! 10878, 10890, 11670 and 11988. For the others the kinds are 5.43 only, and so are all callbacks.
+//! 10878, 10890, 11670, 11988, 7196, 7214, 8588, 9064, 9210, 9338, 9344, 10212, 10690 and 10748. For the others the kinds are 5.43 only, and so are all callbacks.
 //!
 //! Everything else is 5.43 only, unverified in 5.63. For these items the bytes of 5.63 1403a90f0
 //! still hold the item number and the kind number, which says nothing about when or where: 4946,
@@ -73,6 +75,9 @@ const DYNAMITE_SPARKS: u16 = 13112;
 const WINTER_ARMOUR: [(usize, u16); 4] = [(PANTS, 9180), (SHOES, 9174), (HAND, 9176), (BACK, 9172)];
 /// The glow of Pure Being makes way for these.
 const AURAS: &[(usize, u16)] = &[(SHIRT, 10810), (BACK, 10892), (BACK, 10644), (BACK, 9712), (BACK, 5020)];
+/// The Tactical Stealth Espionage Device hides these.
+const STEALTHY: &[(usize, u16)] = &[(SHIRT, 0x2740)];
+const FIGHTERS: &[(usize, u16)] = &[(SHOES, 9136), (SHOES, 9138)];
 /// The Soulforge Wings send nothing with this face.
 const MASKED: &[(usize, u16)] = &[(FACE, 4288)];
 /// Slots of `particle_v2::Key`: other effects use item ids times 16, or the top bit.
@@ -821,6 +826,11 @@ static ROWS: &[Row] = &[
     row(BACK, &[14290], 0x713, Always, [0., -12.]).steady(1, 1.3, 3.).own(look::tendril_aura::<0>),
     row(BACK, &[14288], 0x714, InAir, [0., -12.]).steady(1, 0.5, 0.75).own(look::tendril_rays::<4>),
     row(BACK, &[14290], 0x714, InAir, [0., -12.]).steady(1, 0.5, 0.75).own(look::tendril_rays::<1>),
+    row(BACK, &[7196], 0x84, SidewaysOrAir, [-6., 0.]).target(0., 0.).to(0.),
+    row(BACK, &[7214], 0x7c, SidewaysOrAir, [0., 0.]).target(0., 0.).to(0.),
+    row(BACK, &[9064], 0x113, Moving, [0., 7.]).side(180., 0.).trail(-0.3, -0.3),
+    row(BACK, &[9210], 0x12e, Always, [0., -16.]).to(0.),
+    row(BACK, &[11482], 0x423, Punching, [0., -8.]).without(STEALTHY),
     // ---- Hat ----
     row(HAT, &[12188], 0x4fe, Always, [0., -16.]),
     row(HAT, &[12372], 0x53c, Moving, [0., -32.]),
@@ -910,7 +920,9 @@ static ROWS: &[Row] = &[
     row(HAIR, &[11454], 0x404, Moving, [0., -28.]).variant(1),
     row(HAIR, &[8480], 0x100, Always, [0., 0.]).gap(20.),
     // 5.63 1402cd8a0 and its table of artifacts 1415ced80.
-    row(HAIR, &[9334], 0x140, SidewaysOrAir, [-6., 0.]).target(0., 0.).ascended(),
+    row(HAIR, &[9334, 9338], 0x140, SidewaysOrAir, [-6., 0.]).target(0., 0.).ascended(),
+    row(HAIR, &[8588], 0x102, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]).without(FIGHTERS),
+    row(HAIR, &[10212], 0x20f, Moving, [0., -24.]).to(0.).without(&[(HAT, 10166)]),
     // ---- Face ----
     row(TENTH, &[11134], 0x34b, Always, [0., 0.]),
     row(TENTH, &[11134], 0x34c, Sideways(0.1), [0., 0.]),
@@ -921,6 +933,7 @@ static ROWS: &[Row] = &[
     row(FACE, &[13930], 0x6c0, Always, [0., 5.]).stream(1, 0.5).own(look::cosmic_aura),
     row(FACE, &[13930], 0x6bf, SidewaysOrAir, [0., -12.]).stream(1, 0.025).own(look::streak::<11, 8, 7>),
     // ---- Shirt ----
+    row(SHIRT, &[10690], 0x2a8, Walking(0.1), [-24., 0.]).with(HAT, 10692),
     row(SHIRT, &[13566], 0x679, NotPunching, [0., -16.]).steady(1, 0.35, 1.4).own(look::whirl::<1>),
     row(SHIRT, &[13566], 0x679, Punching, [0., -16.]).steady(1, 0.35, 1.4).own(look::whirl::<2>),
     row(SHIRT, &[13566], 0x679, Punching, [0., -16.]).steady(9, 0.75, 0.75).own(look::bubbles),
@@ -962,6 +975,27 @@ static ROWS: &[Row] = &[
     row(SHIRT, &[12836], 0x5b9, Jump, [0., -32.]).variant(1),
     row(SHIRT, &[10276], 0x21e, Moving, [0., -9.]).side(180., 0.).trail(0., -0.3).with(HAT, 10274).also(HAND, 10278),
     // ---- Chest ----
+    row(CHEST, &[9344], 0x142, SidewaysOrAir, [-6., 0.]).target(0., 0.).side(0., 180.),
+    row(CHEST, &[10748], 0x2cd, Sideways(0.), [-16., -14.]).facing(-1.).every(0.05, 0.3).counts(1, 3).without(STEALTHY).standing(),
+    row(CHEST, &[11480], 0x424, Always, [0., -32.]).without(STEALTHY),
+    row(CHEST, &[11480], 0x425, Always, [0., -32.]).count(1).without(STEALTHY),
+    row(CHEST, &[11480], 0x425, Moving, [0., -32.]).to(0.).every(0.6, 1.).count(6).emissions(2).without(STEALTHY),
+    row(CHEST, &[12630], 0x562, Punching, [0., -32.]).frames(9, 0).variant(1),
+    row(CHEST, &[12630], 0x562, DoubleJump, [0., -32.]).frames(8, 0),
+    row(CHEST, &[13428], 0x661, Always, [-10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<-45, 12>).without(STEALTHY),
+    row(CHEST, &[13428], 0x662, Always, [10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<45, 12>).without(STEALTHY),
+    row(CHEST, &[13428], 0x664, Always, [-10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<-1, 14, 21>).without(STEALTHY),
+    row(CHEST, &[13428], 0x665, Always, [10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<1, 14, 21>).without(STEALTHY),
+    row(CHEST, &[13428], 0x663, PunchStart, [0., -10.]).burst(30, 0.4).own(look::volcano_burst::<18>).without(STEALTHY),
+    row(CHEST, &[13430], 0x661, Always, [-10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<-45, 16>).without(STEALTHY),
+    row(CHEST, &[13430], 0x662, Always, [10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<45, 16>).without(STEALTHY),
+    row(CHEST, &[13430], 0x664, Always, [-10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<-1, 12, 22>).without(STEALTHY),
+    row(CHEST, &[13430], 0x665, Always, [10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<1, 12, 22>).without(STEALTHY),
+    row(CHEST, &[13430], 0x663, PunchStart, [0., -10.]).burst(30, 0.4).own(look::volcano_burst::<14>).without(STEALTHY),
+    row(CHEST, &[13592], 0x682, Always, [0., 0.]).stream(1, 0.3).own(look::pearl_glint::<29, 7>),
+    row(CHEST, &[14080], 0x682, Always, [0., 0.]).stream(1, 0.3).own(look::pearl_glint::<5, 9>),
+    row(CHEST, &[13830], 0x6a3, Moving, [-16., -15.]).stream(1, 0.1).own(look::moon_sparkle).with(SHIRT, 12378),
+    row(CHEST, &[13830], 0x6a4, Moving, [-12., 5.]).stream(1, 0.2).own(look::moon_cloud).with(SHIRT, 12378),
     row(CHEST, &[14052], 0x496, Moving, [0., -16.]).stream(1, 0.05).every(0.05, 0.15).own(look::scarf_feathers),
     row(CHEST, &[13422], 0x666, Walking(0.1), [0., 4.]).steady(1, 0.4, 1.3).own(look::chili_trail),
     row(CHEST, &[13422], 0x667, Always, [0., 0.]).stream(4, 0.15).every(0.15, 0.25).own(look::chili_fire),

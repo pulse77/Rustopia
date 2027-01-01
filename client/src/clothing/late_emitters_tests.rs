@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: MIT
+use super::*;
+
+fn wearing(slot: usize, id: u16) -> Player {
+    let mut p = crate::avatar::tests::scene().2;
+    (p.clothing, p.grounded, p.facing_left, p.velocity) = ([0; 9], true, false, [0.; 2]);
+    (p.pose.interaction, p.pose.state) = (None, AnimationState::Idle);
+    p.clothing[slot] = id;
+    p
+}
+/// The kinds one update holds and sends.
+fn kinds(p: &mut Player) -> Vec<u32> {
+    let seen = Seen::of(p);
+    let mut state = std::mem::take(&mut p.clothing_punches.late);
+    state.clock += 16.;
+    let (mut held, mut sent) = (Vec::new(), Vec::new());
+    hand(p, &seen, &mut state, &mut held, &mut sent);
+    moved(p, &seen, &mut state, 0.016, &mut held, &mut sent);
+    rest(p, &seen, &mut state, &mut held, &mut sent);
+    p.clothing_punches.late = state;
+    held.iter().map(|h| h.1.kind).chain(sent.iter().map(|e| e.kind)).collect()
+}
+fn punch(p: &mut Player) {
+    p.pose.interact([200., 10.], false);
+}
+
+#[test]
+fn phoenix_feet_burn_in_the_air_and_crack_the_ground() {
+    let mut p = wearing(SHOES, PHOENIX_FEET);
+    kinds(&mut p);
+    assert!(kinds(&mut p).is_empty());
+    p.grounded = false;
+    assert_eq!(kinds(&mut p), [0x50c, 0x50b]);
+    assert_eq!(kinds(&mut p), [0x50c, 0x50b]);
+    p.grounded = true;
+    assert_eq!(kinds(&mut p), [0x50d, 0x50e, 0x50f]);
+    assert!(kinds(&mut p).is_empty());
+    // Not in the first second after a respawn.
+    respawned(&mut p);
+    p.grounded = false;
+    assert!(kinds(&mut p).is_empty());
+}
+
+#[test]
+fn scarf_signs_mark_a_start_a_turn_and_a_jump() {
+    let mut p = wearing(CHEST, 12630);
+    assert!(kinds(&mut p).is_empty());
+    p.velocity = [100., 0.];
+    assert_eq!(kinds(&mut p), [0x562]);
+    assert!(kinds(&mut p).is_empty());
+    p.velocity = [-100., 0.];
+    assert_eq!(kinds(&mut p), [0x562]);
+    p.velocity = [-100., -50.];
+    assert_eq!(kinds(&mut p), [0x562]);
+}
+
+#[test]
+fn a_shield_burns_from_the_second_jump_until_the_landing() {
+    let mut p = wearing(BACK, 7678);
+    p.grounded = false;
+    p.set_jumps(1);
+    assert!(kinds(&mut p).is_empty());
+    p.set_jumps(2);
+    assert_eq!(kinds(&mut p), [0xc9]);
+    p.set_jumps(0);
+    assert_eq!(kinds(&mut p), [0xc9]);
+    p.grounded = true;
+    assert!(kinds(&mut p).is_empty());
+}
+
+#[test]
+fn hand_items_send_their_kinds() {
+    for (id, still, punching) in [
+        (7098, vec![0x71], vec![0x72]),
+        (9118, vec![], vec![0x117]),
+        (10652, vec![628, 628, 629, 629], vec![]),
+        (10922, vec![], vec![765]),
+        (11316, vec![0x3c3], vec![0x3c3]),
+        (GAUNTLET, vec![0x60], vec![0x60]),
+    ] {
+        let mut p = wearing(HAND, id);
+        let glints = |k: Vec<u32>| k.into_iter().filter(|k| *k != 0x11d).collect::<Vec<_>>();
+        assert_eq!(glints(kinds(&mut p)), still, "{id}");
+        punch(&mut p);
+        if id != 10652 {
+            assert_eq!(kinds(&mut p), punching, "{id}");
+        }
+    }
+}
+
+#[test]
+fn other_items_send_their_kinds() {
+    for (slot, id, still, walking, punching) in [
+        (BACK, 10438, vec![], vec![0x24f], vec![]),
+        (BACK, 10170, vec![], vec![0x1f2, 0x1f2], vec![]),
+        (BACK, 10500, vec![0x25c, 0x25d], vec![0x25c, 0x25d, 0x247], vec![]),
+        (CHEST, 8954, vec![0x10d], vec![0x10d], vec![0x10d]),
+        (CHEST, 10260, vec![], vec![], vec![0x21b]),
+        (HAT, 14078, vec![], vec![], vec![900]),
+        (SHOES, 9612, vec![0x15b], vec![], vec![0x15b]),
+        (SHIRT, TUNIC, vec![0x56], vec![0x56], vec![0x56, 0x57]),
+    ] {
+        assert_eq!(kinds(&mut wearing(slot, id)), still, "{id}");
+        let mut p = wearing(slot, id);
+        (p.velocity, p.pose.state) = ([150., 0.], AnimationState::Walk);
+        assert_eq!(kinds(&mut p), walking, "{id}");
+        if id != 10500 {
+            let mut p = wearing(slot, id);
+            punch(&mut p);
+            assert_eq!(kinds(&mut p), punching, "{id}");
+        }
+    }
+}
+
+#[test]
+fn nobody_invisible_or_a_ghost_sends_anything() {
+    let mut p = wearing(SHIRT, TUNIC);
+    p.state[0] |= GHOST;
+    update(&mut p, 0.016);
+    assert_eq!(p.clothing_punches.late.clock, 0.);
+}

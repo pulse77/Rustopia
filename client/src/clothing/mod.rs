@@ -22,6 +22,8 @@ pub mod hand_emitters;
 pub mod hands;
 /// What a punch leaves on the tile it hits.
 pub mod item_hits;
+/// Emitters at the hand, at the pet or after a wait.
+pub mod late_emitters;
 /// Looks that change by themselves.
 pub mod look_changes;
 /// Emitters that last as long as the punch.

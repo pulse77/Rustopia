@@ -140,8 +140,9 @@ you find one, and delete it when it is fixed.
   1403c3840). Bats, flames, bubbles and sparks keep coming for the first second, the Phoenix Crown's
   fire flies to the respawn point and lights dark tiles (`OnUpdate` 1403da160), and a bought return
   starts at the respawn tile 410 or the world's start (1403d9500). These have unit tests only.
-  Not checked yet: items whose own classes override `OnKilled`,
-  `OnDeath` or `OnRespawned`.
+  Every class that overrides `OnKilled`, `OnDeath` or `OnRespawned` was read in 5.43. Missing of
+  them: the meteor and flames of Raptor Legs 6294, and that Mystic Tonfas, the Mask of the Dragon and
+  the changing outfits play their change again after a respawn.
   Seen in the Rust client: the angel, phoenix, bats, gauntlet 6874, doomstaff, hoverboard 8834, spirit 9008.
 - **Thrown and held items, after-images** (`thrown_items.rs`): the shots of punch types 82, 83 and 100,
   resting balls and yo-yos, carrying an egg, wing-beating arms (7350, 9742), Superstar Shades, Angelic
@@ -355,7 +356,7 @@ you find one, and delete it when it is fixed.
   7256, 11470, 13428, 13430, 13830, 12344, 12346, 12380, 12388, 12390 and 13104.
 - **Effects of worn items** (`item_particles.rs`, `clothing/emitters.rs`): the particle systems of every
   `ItemRenderers` file (read in 5.63) and the emitters and punches of about
-  200 items with their own class. The header of `clothing/emitters.rs` lists which were compared with
+  240 items with their own class. The header of `clothing/emitters.rs` lists which were compared with
   5.63; the callbacks (`clothing/emitter_callbacks.rs`) and the rest are 5.43 only. To compare the rest, the class
   methods (vtable+0x180) must first be defined in Ghidra, a few at a time. The punches of 11720,
   11882/84, 13116 and 13968 are in `clothing/mask_punches.rs` (unit tests only; the last mostly 5.43 only).

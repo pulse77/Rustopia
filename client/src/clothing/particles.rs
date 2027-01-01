@@ -147,6 +147,9 @@ const MID: X = Fixed(0., 0.);
 /// Everything that is one particle at a place that does not depend on more than the wearer's box.
 /// The numbers are for the avatar's box of 20 by 30.
 const RULES: &[Rule] = &[
+    // `FlyingPairsRenderObject`: the Diamond shield sparkles on both sides.
+    rule(BACK, &[7682], Frame, Always, 20, 0x66, Fixed(-23., -23.), [-16.; 2], UP, NONE),
+    rule(BACK, &[7682], Frame, Always, 20, 0x66, Fixed(23., 23.), [-16.; 2], UP, NONE),
     // Smoke.
     rule(FACE, &[470], Slow, Always, 1, 0x11, Ahead(-4., -4.), [-20.; 2], UP, NONE),
     rule(FACE, &[792, 2406, 8720], TwoSeconds, Always, 1, 0x11, Ahead(13., 13.), [-23.; 2], UP, NONE),

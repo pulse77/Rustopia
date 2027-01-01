@@ -1184,6 +1184,14 @@ impl Pet {
         self.steps[0] = Step { pos: to, speed: self.vel, grounded: owner.grounded, left: owner.left };
         self.idle_time = if owner.resting && owner.speed == [0.; 2] { self.idle_time + dt } else { 0. };
     }
+    /// Whether the step it heads for is on the ground.
+    pub(crate) fn on_ground(&self) -> bool {
+        self.steps[0].grounded
+    }
+    /// Seconds without moving.
+    pub(crate) fn idle_for(&self) -> f32 {
+        self.idle_time
+    }
     /// `GetCenter`.
     pub(crate) fn centre(&self) -> [f32; 2] {
         [self.pos[0], self.pos[1] - if self.item == 0x9b4 { 21. } else { 16. }]

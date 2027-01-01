@@ -237,11 +237,14 @@ impl Step<'_> {
         self.show_emote(player, feet);
         let respawned = std::mem::take(&mut player.extra.just_respawned);
         if respawned {
+            clothing::late_emitters::respawned(player);
             self.show_respawn(player);
         }
         self.punch(player);
         self.move_hand(player, feet);
         clothing::stances::update(player, self.dt);
+        clothing::late_emitters::colours(player, self.world, self.items);
+        clothing::late_emitters::update(player, self.dt);
         self.dress(player, respawned);
         self.show_clothes_effects(player);
         self.move_pet(player);
