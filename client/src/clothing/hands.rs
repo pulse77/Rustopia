@@ -12,7 +12,7 @@
 use crate::{
     avatar::Player,
     clothing::{
-        aimed,
+        aimed, own_pictures,
         effects::{Effects, Figure, Motion, Sprite},
     },
 };
@@ -358,6 +358,9 @@ pub fn layers(
         out.clear();
     }
     out.extend(aimed::layers(list_name, player, fig, arms));
+    if list_name == "HandOverFrontArm" {
+        out.extend(own_pictures::flash(player, fig));
+    }
     out
 }
 
@@ -480,6 +483,7 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
     let mut all: Vec<_> =
         rows(TABLE, id).iter().chain(rows(WORN, id)).flat_map(|row| row.3).map(|p| SHEETS[p.sheet as usize]).collect();
     all.extend(aimed::sheets(id));
+    all.extend(own_pictures::sheets(id));
     all.sort_unstable();
     all.dedup();
     all

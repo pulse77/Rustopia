@@ -296,3 +296,16 @@ fn enter_confirms_closes_or_leaves_the_choice() {
     let menu = "add_label|big|Menu|left|\nadd_button|one|One|noflags|0|0|\nend_dialog|menu|Close||";
     assert_eq!(enter(menu), None);
 }
+
+#[test]
+fn a_listed_word_typed_into_a_dialog_is_covered_and_marked() {
+    let text = b"add_text_input|label||big turnip|20\nadd_text_input_password|key||turnip|20\nend_dialog|sign|Cancel|OK";
+    let mut dialog = Dialog::parse(text).unwrap();
+    dialog.swear = Some(crate::swear_filter::SwearFilter::with(false, &["turnip"], &[]));
+    let sent = dialog.response_with_button(None);
+    let (head, rest) = sent.split_once("|[FT##]|1label|big ").unwrap();
+    assert_eq!(head, "action|dialog_return\ndialog_name|sign\n\n");
+    let (covered, rest) = rest.split_once('\n').unwrap();
+    assert!(covered.len() == 6 && covered.bytes().all(|b| b"#*?@!".contains(&b)), "{covered}");
+    assert_eq!(rest, "key|turnip\n");
+}

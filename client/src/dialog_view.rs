@@ -1038,7 +1038,10 @@ pub fn draw(
                     }
                     continue;
                 }
-                let displayed = input.display_value();
+                let mut displayed = input.display_value();
+                if !input.password {
+                    displayed = dialog.emoticons.typed(&displayed);
+                }
                 let label = width(res, &row.text, 0.48);
                 c.text(&res.big, &row.text, x, top + 5. * s, 0.48 * s, WHITE, false);
                 let left = (label + 25.).min(body_width - 50.);

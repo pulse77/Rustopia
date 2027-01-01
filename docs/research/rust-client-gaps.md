@@ -170,7 +170,7 @@ you find one, and delete it when it is fixed.
   is a guess. Server note: our server sends none of these calls, so there are unit tests only.
 - **Special blocks** (`tile_extras_view.rs`): the Haunted Portrait, Doppelganger Projector, Demon
   Crystal and Undersea Mine were seen in the Rust client; the trap walls, playing cards, hidden block,
-  guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Missing: the Winterfest Calendar's ripe frame. Read in 5.43 only: the card
+  guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Read in 5.43 only: the card
   sheet's name, the silkworm's fields and growth, when the emblem is drawn, the calendar caption.
   Server note: our server did not place a trap wall (6154) and gave no message.
 - **Punch effects** (`punch_effects.rs`, `punch_particles.rs`): laser beams, the thrown rose, the
@@ -333,15 +333,16 @@ you find one, and delete it when it is fixed.
 - **Emoticons** (`emoticons.rs`): codes such as `(wl)` become the font's pictures in chat, bubbles,
   broadcasts, figures' lines and `add_smalltext_forced`. The codes come only from the server's
   `OnEmoticonDataChanged`, whose format is known from a live 5.59 capture; the replacing rules are from
-  5.43. Server note: our server never sends the list, so codes stay text there. Missing: pictures while
-  typing.
+  5.43. Server note: our server never sends the list, so codes stay text there. An input field shows the
+  pictures its player may use (5.43 only).
 - **Swear filter** (`swear_filter.rs`, unit tests only): follows the setting for the console, talk
   bubbles, Super Duper Broadcasts and texts on blocks; sent chat is checked whatever the setting says.
   Whole words come from the installed `GameData/Localization/file.db`, patterns from the download
   `Profanity_Filter_Update.dat`. Without that download the original uses a list inside the program,
   which is not in this repository: put it, in upper case and one per line, in `swear_words.txt` in the
-  client's own folder. Missing: texts typed into dialogs, new symbols each time a sign is shown again,
-  and the counts sent to the publisher (left out on purpose).
+  client's own folder. Texts typed into one-line dialog fields are covered and marked before they are
+  sent (5.63 `14074a77e`); passwords are left alone here on purpose. Missing: new symbols each time a
+  sign is shown again, and the counts sent to the publisher (left out on purpose).
 - **Small things** (`small_gaps.rs`, unit tests only, since our server sends none of it): items flying to
   a part of the screen, bedrock patterns on a new Kraken's Block, glue blobs, the Flaming Pepper haze,
   the diamond figure on mannequins, the hidden Exit World row and the tutorial's inventory height. The
@@ -353,7 +354,7 @@ you find one, and delete it when it is fixed.
 - **Ancestral slot** (`clothing/ancestral.rs`): the artifacts' new looks for Winter Robe, Techno Visor,
   Adventurer's Whip, Monocle and Soul Orb, their circling stones, the whip's vine and the Ancient
   Shards are drawn. Unit tests only: our server sends no artifact. Future work, rarely worn:
-  7256, 11470, 13428, 13430, 13830, 12344, 12346, 12380, 12388, 12390 and 13104.
+  7256, 12344, 12346, 12380, 12388, 12390 and 13104.
 - **Effects of worn items** (`item_particles.rs`, `clothing/emitters.rs`): the particle systems of every
   `ItemRenderers` file (read in 5.63) and the emitters and punches of about
   240 items with their own class. The header of `clothing/emitters.rs` lists which were compared with
@@ -367,7 +368,9 @@ you find one, and delete it when it is fixed.
 - **Lightning weapons, Legendbot, Cape of Shadows and two-coloured item pictures**
   (`lightning_punch.rs`, `small_details.rs`): read in 5.63, mostly unit tests only. Our server
   sends no punch types, so the lightning was not seen in play. The shadow copies of state
-  bit 18 and of item 8488 are in `state_particles.rs`. Missing: rainbow colours on inventory icons.
+  bit 18 and of item 8488 are in `state_particles.rs`. Icons of the interface take the rainbow and
+  the skin colour, and steam machines their tubes. Missing on icons: the country on a Country Flag and the
+  item a Magic Magnet looks for.
 - **Machines and display tiles:** mannequins (all special bodies and stands), portraits, crystal
   colours and the Chi Harmonizer frame, fish mounts, Forge glow, Display Block items, item
   suckers, auto-action blocks, the Art Canvas, fish tanks and Fishgotchi are drawn
@@ -419,8 +422,9 @@ you find one, and delete it when it is fixed.
   sends packet 38 (server note), so only a unit test covers it.
 - **Gem counter and slow connection** (`net_health.rs`): read in 5.63. The client counts gems it picks up
   itself and the number runs up with a sound; a later `OnSetBux` sets it. After 500 ms without an answer
-  to a punch or a respawn the network icon blinks, after 30 s the client reconnects. Missing: the pearl
-  panel, the captcha that the timeout closes, and the 15 s wait with the store
+  to a punch or a respawn the network icon blinks, after 30 s the client reconnects. The pearls have a
+  row under the gems when the server asks for it; its place is ours, as this corner keeps the older
+  layout. Missing: the captcha that the timeout closes, and the 15 s wait with the store
   open. The icon and the timeout have unit tests only.
 - **Dialog groups and settings** (`dialog_choices.rs`): checkbox groups that keep one box, and the two
   texts sent after OK in Personal Settings (`setFilter`, `setOnlyFriendsChat`), read in 5.63. Missing:

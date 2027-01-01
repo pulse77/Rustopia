@@ -21,6 +21,8 @@ use crate::{
 };
 use std::time::Duration;
 
+/// Beside the pearls (`GameData/UI/WorldUI/WorldUI.rcss`).
+pub const PEARL_ICON: &str = "interface/large/pearl_icon_overlay.rttex";
 pub const WARNING_ICON: &str = "interface/large/network.rttex";
 pub const COUNTER_SOUND: &[u8] = b"audio/gem_pickup.wav";
 pub const GEMS: u16 = 112;

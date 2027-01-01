@@ -443,6 +443,9 @@ pub(crate) fn figure_layers<'a>(
         };
         layer.anchor[0] += head[0] * share;
         layer.anchor[1] += head[1] * share;
+        if slot == 3 {
+            layer.anchor[0] += crate::clothing::own_pictures::shoes_ahead(player);
+        }
         if !shadow {
             let mut colour = other;
             // 5.63 FUN_1403fd040 (pants 14041a290, face item 1404102a0): effect 21 takes
@@ -468,12 +471,14 @@ pub(crate) fn figure_layers<'a>(
         }
         // Common two-frame animations use the shared 200 ms clock.
         layer.cell[0] += match (slot, effect) {
+            (3, _) if crate::clothing::own_pictures::one_cell(id) => 0,
             (0..=4 | 6..=8, 4 | 7) | (4 | 8, 24) | (7, 16) => phase,
             (6, 22) => phase * 2,
             _ => 0,
         };
         if let Some(look) = look_of(slot) {
-            layer.cell = look.cell.unwrap_or(layer.cell);
+            let rests = slot == 3 && crate::clothing::own_pictures::rests(player);
+            layer.cell = if rests { [item.texture_x as u32, item.texture_y as u32] } else { look.cell.unwrap_or(layer.cell) };
             if look.skin {
                 layer.tint = face_skin;
             }
@@ -904,6 +909,7 @@ pub(crate) fn figure_layers<'a>(
                 if whole && item == id && !player.surfing() {
                     let figure = effects::Figure { bottom: sole + steps[i], ..figure };
                     result.extend(crate::body_effects::shoe_wings(player, db, figure, i == 1).map(Layer::from));
+                    result.extend(crate::clothing::own_pictures::roller_light(player, figure, i == 1).map(Layer::from));
                 }
             }
         };

@@ -338,7 +338,7 @@ impl Resources {
             );
         }
         // Textures newer clients ship and older installs lack (5.63 `game/gui_fav_border`).
-        for name in ["game/gui_fav_border.rttex", crate::net_health::WARNING_ICON] {
+        for name in ["game/gui_fav_border.rttex", crate::net_health::WARNING_ICON, crate::net_health::PEARL_ICON] {
             if let Ok(texture) = assets::load_texture(root.join(name)) {
                 textures.insert(name.to_string(), texture);
             }

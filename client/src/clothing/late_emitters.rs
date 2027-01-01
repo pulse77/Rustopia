@@ -18,10 +18,11 @@ use crate::{
     weapon_punch::full_type,
     world::World,
 };
-use std::sync::Arc;
+use std::{f32::consts::TAU, sync::Arc};
 
 const HAT: usize = 0;
 const SHIRT: usize = 1;
+const PANTS: usize = 2;
 const SHOES: usize = 3;
 const FACE: usize = 4;
 const HAND: usize = 5;
@@ -33,6 +34,12 @@ const TUNIC: u16 = 6892;
 const GAUNTLET_4: u16 = 6874;
 const GAUNTLET: u16 = 6878;
 const PHOENIX_FEET: u16 = 12186;
+const RAPTOR_LEGS: u16 = 6294;
+// Numbered particles of `ParticleSystem::Add`.
+const SMOKE: i32 = 1;
+const PUFF: i32 = 20;
+const DRIFT_SPARK: i32 = 31;
+const FLAMETHROWER: i32 = 43;
 const GHOST: u32 = 1 << 16;
 
 /// What the items remember between updates.
@@ -50,11 +57,21 @@ pub struct State {
     before: [f32; 2],
     /// A Dragon Warrior's Shield burns until its wearer lands.
     alight: bool,
+    /// The jumps Aqua Wings have splashed for since they last stood.
+    splashed: [bool; 2],
+    /// Where the wearer of Raptor Legs died, the milliseconds since, and whether it has burnt.
+    crater: Option<([f32; 2], f64, bool)>,
+    /// When the Growformer's next step sounds.
+    step: f64,
     /// What `colours` found.
     tint: [f32; 3],
     rand: Rand,
 }
 impl State {
+    /// The colour `colours` found.
+    pub fn tint(&self) -> [f32; 3] {
+        self.tint
+    }
     /// Whether `n` is due; the next one comes `wait` and up to `low..high` milliseconds later.
     fn due(&mut self, n: usize, wait: i32, low: i32, high: i32) -> bool {
         if self.clock <= self.due[n] {
@@ -123,6 +140,38 @@ pub fn update(player: &mut Player, dt: f32) {
     player.clothing_punches.late = state;
 }
 
+/// `RaptorLegsLogics::AddClothingParticles`, 5.43 14076d030: a meteor falls on who dies in them,
+/// and it burns where it lands. In a walk they raise dust.
+fn raptor(player: &mut Player, body: Body, state: &mut State, sent: &mut Vec<Emit>) {
+    let feet = body.at(0., 0.);
+    if player.dead {
+        let (place, since, burnt) = state.crater.unwrap_or_else(|| {
+            let fall = 200. * std::f32::consts::FRAC_1_SQRT_2;
+            let meteor = Emit::new(0x45, [feet[0] - fall * body.dir, feet[1] - fall]);
+            sent.push(Emit { target: feet, angle: -45. * body.dir, ..meteor });
+            (feet, state.clock, false)
+        });
+        let lands = !burnt && state.clock - since > 350.;
+        if lands {
+            for _ in 0..16 {
+                let by = [state.rand.float(-32., 0.), state.rand.float(-32., 0.)];
+                let angle = state.rand.float(0., 359.);
+                player.effects.spawn(FLAMETHROWER, [place[0] + by[0], place[1] + by[1]], angle, 20., 0.);
+            }
+            player.effects.spawn(SMOKE, place, 0., 1., 0.);
+        }
+        state.crater = Some((place, since, burnt || lands));
+        return;
+    }
+    state.crater = None;
+    let looks = player.looks();
+    let high = crate::clothing::effects::hover(&looks, false, 0) < 0.;
+    let trails = !high || matches!(looks[SHOES], 13644 | 12636 | 13684 | 13162);
+    if player.pose.state == AnimationState::Walk && player.grounded && trails {
+        player.effects.spawn(PUFF, feet, if player.facing_left { 0. } else { 180. }, 0., 0.);
+    }
+}
+
 /// What starts with a jump, a landing or a turn.
 fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut Held, sent: &mut Vec<Emit>) {
     let (looks, body, [sx, sy]) = (player.looks(), seen.body, seen.scale);
@@ -170,6 +219,38 @@ fn moved(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mu
         }
     } else {
         state.alight = false;
+    }
+    // `AquaWingRenderObject::AddClothingParticles`, 5.43 1409a7e30: both wings splash for the jump
+    // and once more for the jump in the air.
+    if looks[BACK] == 10170 && !player.grounded && vy != 0. {
+        let n = usize::from(player.jumps() > 1);
+        if !player.dead && player.pose.state != AnimationState::Swim && !state.splashed[n] {
+            state.splashed[n] = true;
+            for x in [20., -20.] {
+                let target = [feet[0] + x * sx, feet[1] - 30. * sy];
+                sent.push(Emit { target, ..Emit::new(0x1f1, [0.; 2]) });
+            }
+        }
+    } else {
+        state.splashed = [false; 2];
+    }
+    if looks[PANTS] == RAPTOR_LEGS {
+        raptor(player, body, state, sent);
+    } else {
+        state.crater = None;
+    }
+    // `TransmogrifiedRenderObjectBot::Update`: the steps of the Growformer.
+    if looks[SHOES] == 7384 && player.state[1] & 1 << 19 != 0 && vx != 0. && state.clock > state.step {
+        state.step = state.clock + 500.;
+        player.sound("audio/lb_sfx2.wav");
+    }
+    // `SquirrelKingLogics::AddClothingParticles`, 5.43 1406f3c60.
+    let idle = player.pose.state == AnimationState::Idle && !seen.punching;
+    if looks[BACK] == 6754 && !idle && state.rand.int(0, 2) > 0 {
+        let x = if player.facing_left { 27. } else { -24. };
+        let reach = [state.rand.float(10., 13.), state.rand.float(13., 22.)];
+        let (sin, cos) = state.rand.float(0., TAU).sin_cos();
+        player.effects.spawn(DRIFT_SPARK, [feet[0] + x + cos * reach[0], feet[1] - 10. + sin * reach[1]], 0., 1., 0.);
     }
     (state.was_grounded, state.before) = (player.grounded, player.velocity);
 }

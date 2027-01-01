@@ -264,6 +264,45 @@ fn layers(item: &ItemInfo, next: Option<&ItemInfo>, clock: Option<Duration>) -> 
     })
 }
 
+/// What an icon of the interface needs to know besides its item.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct IconState {
+    pub clock: Duration,
+    /// The own player's skin, packed like an item's colour; 0 before there is one.
+    pub skin: u32,
+}
+impl IconState {
+    /// Visual effects 14 and 25 colour the whole icon (`RenderGUIItem`, 5.43 `ItemRendering.c` 575).
+    pub fn tint(&self, item: &ItemInfo) -> [u8; 4] {
+        match item.visual_effect {
+            14 if self.skin != 0 => {
+                let [r, g, b, _] = crate::avatar_render::color(self.skin);
+                [r, g, b, 255]
+            }
+            25 if item.action == 20 => {
+                let ms = self.clock.as_millis() as u64;
+                crate::avatar_render::color(crate::clothing::look_changes::rainbow(item, u32::MAX, ms))
+            }
+            25 => rainbow_color(0, 0, self.clock),
+            _ => WHITE,
+        }
+    }
+}
+
+const STEAM_TUBES: usize = 3260;
+
+/// What `RenderGUIItem` puts over an icon: tubes on steam machines (cell from 5.63 `1404393b1`). The
+/// planter's item is in `magplant::badge`; the country on a flag and the item on a Magic Magnet are
+/// missing.
+pub fn icon_extras(c: &mut Canvas, textures: &Textures, db: &ItemDatabase, item: &ItemInfo, r: Rect) {
+    if matches!(item.action, 69 | 71) {
+        let sheet = db.records.get(STEAM_TUBES).and_then(|tubes| std::str::from_utf8(&tubes.texture).ok());
+        if let Some(sheet) = sheet.and_then(|name| textures.get(&format!("game/{name}"))) {
+            c.blit(sheet, Rect { x: 12. * 32., y: 32., w: 32., h: 32. }, r, WHITE, false);
+        }
+    }
+}
+
 const ROOT_CUTTING: u8 = 129;
 
 /// Draws an item with a special picture into `r`, the place of a 32 px icon. `colour` is

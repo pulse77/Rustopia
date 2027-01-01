@@ -35,7 +35,7 @@ impl Session {
         Ok(true)
     }
 
-    fn is_moderator(&self) -> bool {
+    pub(super) fn is_moderator(&self) -> bool {
         self.avatars.local().is_some_and(|player| player.extra.is_mod || player.extra.is_super_mod)
     }
 

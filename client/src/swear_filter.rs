@@ -27,7 +27,7 @@ const SYMBOL_ROW: usize = 101;
 /// Added to a sent chat text that had a word of the database in it (5.63 1416681d8).
 pub const FOUND_FLAG: &str = "\n|[FT##]|1";
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Words {
     /// Whole words in lower case.
     listed: HashSet<Vec<u8>>,
@@ -81,7 +81,7 @@ impl Words {
 }
 
 /// The filter of one connection. It does nothing until [`Self::set`] was called.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SwearFilter {
     enabled: bool,
     words: Option<&'static Words>,

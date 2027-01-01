@@ -75,6 +75,8 @@ pub struct State {
     pub aimed: clothing::aimed::State,
     /// What the items of `clothing::timed` remember.
     pub timed: clothing::timed::State,
+    /// What the items of `clothing::own_pictures` remember.
+    pub pictures: clothing::own_pictures::State,
     /// What the items of `clothing::stances` remember.
     pub stance: clothing::stances::State,
     /// What the items of `clothing::late_emitters` remember.

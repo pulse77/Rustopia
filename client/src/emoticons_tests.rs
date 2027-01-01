@@ -20,6 +20,11 @@ fn every_known_code_is_replaced_and_others_stay() {
 }
 
 #[test]
+fn an_input_field_shows_the_pictures_its_player_may_use() {
+    assert_eq!(table().typed("(wl) (tongue)"), "(wl) \u{108}");
+}
+
+#[test]
 fn broken_entries_are_skipped_and_a_new_table_replaces_the_old() {
     let mut all = table();
     all.set("&(x)&(y)||1&|\u{103}|1&(ok)|\u{104}|1&(z)|\u{105}");

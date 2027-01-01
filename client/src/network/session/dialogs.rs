@@ -30,6 +30,7 @@ impl Session {
         match opened {
             Ok((mut dialog, countdown)) => {
                 dialog.show_emoticons(&self.emoticons);
+                dialog.swear = (!self.is_moderator()).then(|| self.swear.clone());
                 self.dialog = Some(dialog);
                 self.card_countdown = countdown;
                 self.dialog_state(2);

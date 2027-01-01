@@ -119,3 +119,43 @@ fn nobody_invisible_or_a_ghost_sends_anything() {
     update(&mut p, 0.016);
     assert_eq!(p.clothing_punches.late.clock, 0.);
 }
+
+#[test]
+fn aqua_wings_splash_once_for_each_of_two_jumps() {
+    let mut p = wearing(BACK, 10170);
+    (p.grounded, p.velocity) = (false, [0., -200.]);
+    assert_eq!(kinds(&mut p), [0x1f1; 2]);
+    assert!(kinds(&mut p).is_empty());
+    p.set_jumps(2);
+    assert_eq!(kinds(&mut p), [0x1f1; 2]);
+    assert!(kinds(&mut p).is_empty());
+}
+
+#[test]
+fn a_meteor_hits_who_dies_in_raptor_legs() {
+    let mut p = wearing(PANTS, RAPTOR_LEGS);
+    p.dead = true;
+    assert_eq!(kinds(&mut p), [0x45]);
+    p.effects.take();
+    for _ in 0..30 {
+        update(&mut p, 1. / 60.);
+    }
+    let kinds: Vec<_> = p.effects.take().into_iter().map(|one| one.kind).collect();
+    assert_eq!((kinds.len(), kinds[0], kinds[16]), (17, FLAMETHROWER, SMOKE), "only once");
+    p.dead = false;
+    p.pose.state = AnimationState::Walk;
+    update(&mut p, 0.016);
+    let dust: Vec<_> = p.effects.take().into_iter().map(|one| (one.kind, one.add.angle)).collect();
+    assert_eq!(dust, [(PUFF, if p.facing_left { 0. } else { 180. })]);
+}
+
+#[test]
+fn the_growformer_is_heard_twice_a_second() {
+    let mut p = wearing(SHOES, 7384);
+    p.state[1] |= 1 << 19;
+    p.velocity = [150., 0.];
+    for _ in 0..62 {
+        update(&mut p, 1. / 60.);
+    }
+    assert_eq!(p.pending_sounds.iter().filter(|s| s.as_ref() == "audio/lb_sfx2.wav").count(), 3);
+}

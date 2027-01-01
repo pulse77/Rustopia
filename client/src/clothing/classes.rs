@@ -17,7 +17,7 @@ use crate::{
     avatar::Player,
     clothing::{
         effects::{Effects, Figure, Motion, Sprite},
-        galaxy_aura, orbits, timed,
+        galaxy_aura, orbits, own_pictures, timed,
     },
 };
 
@@ -342,6 +342,7 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
             }
         }
         timed::draw(id, STEPS[list as usize], player, motion, fig, &mut out);
+        own_pictures::draw(id, STEPS[list as usize], player, motion, fig, &mut out);
     }
     out
 }
@@ -400,6 +401,7 @@ pub fn replaces(player: &Player, slot: usize) -> bool {
     HIDDEN.contains(&id)
         || id == galaxy_aura::ITEM
         || !timed::sheets(id).is_empty()
+        || own_pictures::replaces(id)
         || (!rows(id).is_empty() && !WITH_ORDINARY.contains(&id))
 }
 
@@ -417,6 +419,7 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
         rows(id).iter().flat_map(|row| row.3).map(|piece| SHEETS[piece.sheet as usize]).collect();
     all.extend(orbits::sheets(id));
     all.extend(timed::sheets(id));
+    all.extend(own_pictures::sheets(id));
     all.sort_unstable();
     all.dedup();
     all
@@ -615,7 +618,6 @@ static TABLE: &[Row] = &[
     (6758, BACKPACK, 8, &[p(7, 32, 200, &[(0, 7, 1), (1, 7, 1), (2, 7, 1), (3, 7, 1)], 0., 36.).flags(2)]),
     (6758, BACKPACK, 16, &[p(7, 32, 200, &[(0, 7, 1), (1, 7, 1), (2, 7, 1), (3, 7, 1)], 0., -36.).flags(2)]),
     (6758, FRONTPACK, 5, &[p(7, 32, 0, &[(4, 7, 1)], 0., 0.).flags(2)]),
-    (6892, SHIRT, 31, &[p(8, 32, 0, &[(5, 1, 1)], 0., 0.).flags(2)]),
     (6966, SHOES, 1, &[p(5, 32, 0, &[(5, 0, 1)], -16., 4.).flags(6), p(5, 32, 0, &[(5, 1, 1)], 16., 4.).flags(6)]),
     (6966, SHOES, 2, &[p(5, 32, 200, &[(5, 0, 1), (6, 0, 1)], -16., 4.).flags(6), p(5, 32, 200, &[(5, 1, 1), (6, 1, 1)], 16., 4.).flags(6)]),
     (6966, SHOES, 4, &[p(5, 32, 200, &[(7, 0, 1), (5, 0, 1)], -16., 4.).flags(6), p(5, 32, 200, &[(7, 1, 1), (5, 1, 1)], 16., 4.).flags(6)]),

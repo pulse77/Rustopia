@@ -11,6 +11,8 @@ use std::collections::HashMap;
 #[derive(Clone)]
 pub struct Hud {
     pub gems: u64,
+    /// The pearls, when the server wants them shown.
+    pub pearls: Option<u64>,
     /// The server owes an answer.
     pub slow: bool,
     pub mode: crate::daily_reward::ScreenMode,
@@ -29,6 +31,8 @@ pub struct Hud {
     pub menu_open: bool,
     pub chat_open: bool,
     pub chat_text: String,
+    /// The pictures `chat_text` may hold.
+    pub emoticons: crate::emoticons::Emoticons,
     /// The bag's row at the top of the panel. It scrolls by pixels, so this is rarely whole.
     pub bag_row: f32,
     pub bag_drag: Drag,
@@ -83,6 +87,7 @@ impl Default for Hud {
     fn default() -> Self {
         Self {
             gems: 0,
+            pearls: None,
             slow: false,
             mode: Default::default(),
             level: None,
@@ -97,6 +102,7 @@ impl Default for Hud {
             menu_open: false,
             chat_open: false,
             chat_text: String::new(),
+            emoticons: Default::default(),
             bag_row: 0.,
             bag_drag: Drag::default(),
             row_pixels: 80.,
@@ -803,6 +809,16 @@ fn draw_purse(c: &mut Canvas, res: &Resources, hud: &Hud, v: [f32; 2]) {
     if let Some(icon) = res.textures.get(crate::net_health::WARNING_ICON).filter(|_| hud.slow) {
         crate::net_health::draw_icon(c, icon, rect(v, [1470., 420., 51., 52.5]));
     }
+    // In the layout of 5.63 the pearls stand in a row of their own below the gems.
+    if let Some(pearls) = hud.pearls {
+        let text = crate::store::thousands(pearls);
+        let (font, scale) = res.font(44. * sy);
+        let (at, middle) = (right - font.text_width(&text, scale), 548. * sy);
+        c.text(font, &text, at, middle - font.line_height as f32 * scale * 0.5, scale, WHITE, true);
+        if let Some(icon) = res.textures.get(crate::net_health::PEARL_ICON) {
+            c.texture(icon, rect(v, [1474., 526., 44., 44.]), WHITE);
+        }
+    }
     let store_left = left.min(1410. * sx);
     hit(c, Rect {
         x: store_left,
@@ -861,10 +877,11 @@ pub fn draw(
             panel(c, res, r, [24, 105, 134, 64], sx);
             let field = rect(v, [14., input_y + 8., 1372., 40.]);
             c.clip = Some(field);
+            let typed = hud.emoticons.typed(&hud.chat_text);
             let text = if hud.chat_text.is_empty() {
                 "Type a message or /help"
             } else {
-                &hud.chat_text
+                &typed
             };
             let height = 32. * sy;
             let (font, scale) = res.font(height);

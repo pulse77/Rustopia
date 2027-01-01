@@ -1142,6 +1142,8 @@ pub struct WorldRenderer {
     opaque: HashMap<String, Vec<bool>>,
     /// `_icon` sheets already looked for and absent, so the lookup happens once per sheet.
     missing_icons: std::collections::HashSet<String>,
+    /// What the icons of the interface depend on.
+    pub(crate) icons: crate::small_details::IconState,
     /// Effect sheets that could not be loaded, so each is tried once.
     missing_effects: std::collections::HashSet<std::sync::Arc<str>>,
     pub(crate) screen_color: ScreenColor,
@@ -1670,9 +1672,11 @@ impl WorldRenderer {
     }
     pub(crate) fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
-            if !crate::small_details::draw_item(c, &self.textures, db, item, r, [255; 4], None, false) {
-                crate::tile_visuals::draw_icon(c, &self.textures, item, r);
+            let tint = self.icons.tint(item);
+            if !crate::small_details::draw_item(c, &self.textures, db, item, r, tint, None, false) {
+                crate::tile_visuals::draw_icon_tinted(c, &self.textures, item, r, tint);
             }
+            crate::small_details::icon_extras(c, &self.textures, db, item, r);
         }
     }
     pub fn camera(

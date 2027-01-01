@@ -527,6 +527,17 @@ impl Session {
                 self.outgoing
                     .push_back(crate::interaction::request(26, 0, [0., 0.], [0, 0]));
             }
+            // `OnlineGameController`, 5.63 140b0d2c0, 140b0d490 and 140b0dad0.
+            b"OnSetPearl" => {
+                self.pearls = match slots[1] {
+                    Some(Variant::UInt(v)) => v.into(),
+                    Some(Variant::Int(v)) => v.max(0) as u64,
+                    Some(Variant::UInt64(v)) => v,
+                    _ => 0,
+                };
+            }
+            b"ShowPearlCurrency" => self.shows_pearls = true,
+            b"HidePearlCurrency" => self.shows_pearls = false,
             b"OnSetBux" => {
                 self.gems = match slots[1] {
                     Some(Variant::UInt64(v)) => v,

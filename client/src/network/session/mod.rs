@@ -227,6 +227,8 @@ pub struct Session {
     pickup_pending: BTreeMap<u32, Duration>,
     pub gems: u64,
     pub pearls: u64,
+    /// The server asked for the row with the pearls.
+    pub shows_pearls: bool,
     /// The number on the screen, which runs after `gems`.
     pub gem_counter: crate::net_health::GemCounter,
     pub stats: player_stats::PlayerStats,

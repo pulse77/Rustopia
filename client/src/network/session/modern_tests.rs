@@ -1803,3 +1803,16 @@ fn chat_shows_the_emoticons_the_server_listed() {
     s.push_bubble(1, "(yes)".into(), [0, 0]);
     assert_eq!(s.talk_bubbles.back().unwrap().text, "\u{102}");
 }
+
+#[test]
+fn the_server_sets_and_shows_the_pearls() {
+    let mut s = modern();
+    let mut cb = slots("OnSetPearl");
+    cb[1] = Some(Variant::Int(1250));
+    s.callback_for(-1, cb).unwrap();
+    assert!(s.pearls == 1250 && !s.shows_pearls);
+    s.callback_for(-1, slots("ShowPearlCurrency")).unwrap();
+    assert!(s.shows_pearls);
+    s.callback_for(-1, slots("HidePearlCurrency")).unwrap();
+    assert!(!s.shows_pearls);
+}

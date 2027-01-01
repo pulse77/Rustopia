@@ -38,8 +38,13 @@ impl Client {
         let session = connection.map(|connection| &connection.session);
         let hud = &mut self.hud;
         hud.gems = session.map_or(0, |session| session.gem_counter.shown());
+        hud.pearls = session.filter(|session| session.shows_pearls).map(|session| session.pearls);
         hud.slow = connection.is_some_and(|connection| connection.session.replies.icon_visible(connection.clock()));
         hud.level = session.and_then(|session| session.stats.level);
+        let emoticons = session.map(|session| &session.emoticons);
+        if let Some(emoticons) = emoticons.filter(|all| **all != hud.emoticons) {
+            hud.emoticons = emoticons.clone();
+        }
         hud.has_grow_id = session.is_some_and(|session| session.has_grow_id);
         hud.authenticated = self.auth_account_mode && self.auth.state.is_authenticated();
         let mode = session.map(|session| session.screen_mode).unwrap_or_default();
@@ -70,6 +75,10 @@ impl Client {
         let world = &*shown;
         let size = [canvas.width as f32, canvas.height as f32];
         let camera = WorldRenderer::camera_with_hud(world, items, &session.avatars, size, &self.hud);
+        self.world_renderer.icons = crate::small_details::IconState {
+            clock: session.avatars.visual_time,
+            skin: session.avatars.local().map_or(0, |player| player.skin),
+        };
         let detail = self.settings.graphic_detail;
         let (inventory, swear, emoticons) = (&session.inventory, &session.swear, &session.emoticons);
         let hidden = HiddenCaptions {

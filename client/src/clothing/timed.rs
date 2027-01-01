@@ -435,15 +435,15 @@ impl State {
     }
 }
 
-struct Pen<'a> {
-    fig: Figure,
-    left: bool,
-    out: &'a mut Vec<Sprite<'static>>,
+pub(super) struct Pen<'a> {
+    pub fig: Figure,
+    pub left: bool,
+    pub out: &'a mut Vec<Sprite<'static>>,
 }
 impl Pen<'_> {
     /// A picture whose bottom middle is at `at`, measured from the feet of a wearer who faces
     /// right.
-    fn put(
+    pub fn put(
         &mut self,
         asset: &'static str,
         px: u32,

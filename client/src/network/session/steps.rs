@@ -387,6 +387,7 @@ impl Step<'_> {
         clothing::area_items::resize(player, self.world, self.tick);
         shots.extend(weapon_punch::update(player, rand, self.dt));
         clothing::timed::update(player, self.dt);
+        clothing::own_pictures::update(player, self.world, self.dt, now_ms);
         clothing::aimed::update(player, starts, self.dt, |at| {
             let tile = &self.world.tiles[interaction::index(self.world, tile_at(at)).ok()?];
             (tile.foreground != 0 || tile.background != 0).then_some(tile.damage.amount != 0)

@@ -362,6 +362,10 @@ pub struct Dialog {
     pub daily: Option<Box<crate::daily_reward::DailyReward>>,
     /// Modern presentation directives retained alongside actionable records.
     pub presentation: Vec<String>,
+    /// The pictures its input fields show.
+    pub emoticons: crate::emoticons::Emoticons,
+    /// Goes over what is typed here, except for moderators.
+    pub swear: Option<crate::swear_filter::SwearFilter>,
     /// Modern records 5.63 skips: unknown commands and records below the branch's
     /// field minimum. Kept for diagnostics only.
     pub ignored: Vec<String>,
@@ -406,6 +410,9 @@ struct SearchList {
 impl Dialog {
     /// `add_smalltext_forced` shows its text with emoticons, then once more with the codes.
     pub fn show_emoticons(&mut self, emoticons: &crate::emoticons::Emoticons) {
+        if !self.inputs.is_empty() {
+            self.emoticons = emoticons.clone();
+        }
         if !self.presentation.iter().any(|line| line.starts_with("add_smalltext_forced|")) {
             return;
         }
@@ -467,6 +474,8 @@ impl Dialog {
             shop: None,
             popup_name: None,
             presentation: Vec::new(),
+            emoticons: Default::default(),
+            swear: None,
             ignored: Vec::new(),
             ratings: Vec::new(),
             embedded: String::new(),
@@ -1599,10 +1608,19 @@ impl Dialog {
                     if self.optional_inputs.contains(index) && input.value.is_empty() {
                         continue;
                     }
+                    let lines = self.input_lines(*index).is_some();
+                    // 5.63 14074a77e, before "|" is replaced; the mark comes before the field.
+                    // Passwords are left alone here on purpose.
+                    let filter = self.swear.as_ref().filter(|_| !lines && !input.password);
+                    let (value, found) =
+                        filter.map_or_else(|| (input.value.clone(), false), |swear| swear.sent(&input.value));
+                    if found {
+                        text.push_str(crate::swear_filter::FOUND_FLAG);
+                    }
                     text.push_str(&input.name);
                     text.push('|');
-                    let value = input.value.replace('|', "[");
-                    if self.input_lines(*index).is_some() {
+                    let value = value.replace('|', "[");
+                    if lines {
                         // 5.43 multi_input_string branch: "|" -> "[", then "\n" -> "<CR>".
                         text.push_str(&value.replace('\n', "<CR>"));
                     } else {

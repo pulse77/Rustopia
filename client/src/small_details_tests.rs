@@ -238,3 +238,15 @@ fn fish_show_their_weight() {
     assert_eq!(count_text(&item(0, 17), 15), ("15".into(), false, 0.));
     assert!(boxless(&item(0, 129)) && !boxless(&fish));
 }
+
+#[test]
+fn icons_take_the_rainbow_and_the_skin_colour() {
+    let mut item = crate::avatar::tests::scene().1.records[1].clone();
+    let state = |seconds| IconState { clock: Duration::from_secs(seconds), skin: 0xb48a_78ff };
+    item.visual_effect = 0;
+    assert_eq!(state(3).tint(&item), WHITE);
+    item.visual_effect = 14;
+    assert_eq!(state(3).tint(&item), crate::avatar_render::color(0xb48a_78ff));
+    (item.visual_effect, item.action) = (25, 17);
+    assert_eq!([0, 6].map(|s| state(s).tint(&item)), [[255, 0, 0, 255], [0, 255, 0, 255]]);
+}

@@ -31,6 +31,8 @@ pub mod mask_punches;
 pub mod mounts;
 /// Things that circle the wearer.
 pub mod orbits;
+/// Pictures that come and go, and wings with a wandering colour.
+pub mod own_pictures;
 /// The start of a punch with an item that has a class of its own.
 pub mod own_punches;
 pub mod particles;
