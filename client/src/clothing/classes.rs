@@ -351,6 +351,7 @@ fn pieces(list: u8, player: &Player, fig: Figure, fx: &Effects) -> Vec<Sprite<'s
         }
         timed::draw(id, STEPS[list as usize], player, motion, fig, &mut out);
         own_pictures::draw(id, STEPS[list as usize], player, motion, fig, &mut out);
+        super::ghosts::shine(id, player, &mut out, fig);
     }
     out
 }

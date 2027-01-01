@@ -112,6 +112,10 @@ pub enum Field {
     WorldPos,
     /// Two values.
     Orbit,
+    /// Two values.
+    ParentOffset,
+    /// One value, 0 or 1; it stays as it is until the next key.
+    FlipX,
 }
 
 /// `AnimationCurve`: writes one of the initial values anew every frame. Keys are a time from 0

@@ -140,6 +140,9 @@ fn seed(items: &ItemDatabase, id: u16) -> Option<[f32; 3]> {
 /// Elements that of its own.
 pub fn colours(player: &mut Player, world: &World, items: &ItemDatabase) {
     crate::clothing::weapons::look(player, world, items);
+    let trousers = player.looks()[PANTS];
+    let dye = if trousers == 0 { None } else { seed(items, trousers + 1) };
+    player.clothing_punches.rides.trousers = dye.unwrap_or([1.; 3]);
     let looks = player.looks();
     let tint = if looks[SHIRT] == TUNIC {
         let below = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1] + 1.];
@@ -184,6 +187,8 @@ pub fn update(player: &mut Player, dt: f32) {
     crate::clothing::axe::hold(player, &seen, &mut held);
     cauldron(player, &seen, dt, &mut held);
     clam(player, &seen, &mut state, dt, &mut held);
+    crate::clothing::ghosts::update(player, &seen, dt, &mut held);
+    sent.extend(crate::clothing::rides::update(player, &seen, dt, &mut held));
     pendant(player, &seen, &mut state, dt);
     for (slot, emit, recipe) in held {
         match recipe {

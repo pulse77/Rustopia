@@ -475,6 +475,8 @@ impl Particle {
                 Field::Rgb => s.initial_rgb = [v[0], v[1], v[2]],
                 Field::WorldPos => s.world_pos = [v[0], v[1]],
                 Field::Orbit => s.orbit = [v[0], v[1]],
+                Field::ParentOffset => s.parent_offset = [v[0], v[1]],
+                Field::FlipX => s.flip_x = v[0] >= 1.,
             }
         }
     }

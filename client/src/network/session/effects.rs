@@ -237,6 +237,9 @@ impl Session {
         if !hit_with_clothes(&mut self.avatars, items, net_id, struck, broken, now) {
             return;
         }
+        if let Some(player) = self.avatars.actors.get_mut(&net_id) {
+            player.clothing_punches.ghosts.strike(struck.at);
+        }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
         let (v2, effects) = (&mut self.avatars.v2, &mut self.avatars.effects);
         let own = clothing::item_hits::shown(player, items, struck, broken, &mut emotes::Rand::default());

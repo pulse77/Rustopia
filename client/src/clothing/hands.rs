@@ -360,6 +360,7 @@ pub fn layers(
     out.extend(aimed::layers(list_name, player, fig, arms));
     if list_name == "HandOverFrontArm" {
         out.extend(own_pictures::flash(player, fig));
+        super::rides::light(player, &mut out, fig);
     }
     if matches!(player.looks()[5], 11542 | 12860) {
         out.iter_mut().for_each(|yoyo| yoyo.cell[0] += u32::from(weapons::yoyo(player)));
@@ -516,6 +517,7 @@ pub fn sheets(id: u16) -> Vec<&'static str> {
     all.extend(aimed::sheets(id));
     all.extend(weapons::sheets(id));
     all.extend(own_pictures::sheets(id));
+    all.extend((id == super::rides::TREE_SWORD).then_some("game/particles6.rttex"));
     all.sort_unstable();
     all.dedup();
     all
