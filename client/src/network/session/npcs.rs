@@ -127,7 +127,7 @@ impl Session {
             &particles::Scene {
                 player: &|id| actors.get(&id).map(|p| (p.center_point(), p.facing_left)),
                 hold: &|id| actors.get(&id).map(crate::weapon_punch::hold),
-                offset: &|id| actors.get(&id).map_or([0.; 2], |p| [0., p.pose.lift]),
+                offset: &|id| actors.get(&id).map_or([0.; 2], |p| [0., crate::avatar_render::body_lift(p)]),
                 solid: &solid,
                 camera: self.view.map_or([1024., 768.], |v| [v[2] - v[0], v[3] - v[1]]),
                 speed: &|id| actors.get(&id).map(|p| p.velocity),

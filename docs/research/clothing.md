@@ -212,7 +212,8 @@ Still missing or doubtful:
   sheet name of 9006 is inferred.
 - About 50 items restart their motion after roughly 8.25 s. A replayed opening animation was removed
   from 11352 and nine others; 11908, 12190, 12238, 12298, 12304 and 13406 could not be checked.
-- Punch sets not covered: 11554-11560, 12646-12650, 12872, 12874, 13196, 13892-13896, 14068, 14070.
+- The changed wearers of 11554-11560, 12646-12650, 12866-12874, 13196, 13220, 13892-13896, 14028, 14068
+  and 14070 are in `clothing/guests.rs` (unit tests only).
 - Parts drawn by the newer effects system (ParticleV2) are left out.
 
 ## Particles of worn items (2026-12-22)
@@ -242,7 +243,7 @@ the leftovers: 5088, 5200, 5206, 10044, 11306, 14048, 14068 and 14070.
 - Missing: 10442, 10800 and 11622 (no drawing class found), 15022 (needs its config file), the strings
   of yo-yos, balloons and kites, thrown states, punch-start animations, small arm recoil, the seated
   legs of 11306 and 14048, 5266 (depends on nearby tiles), and 10686 (off by 1 px).
-- Transformed forms were not reached: 11554-11560, 12646-12650, 12872, 12874, 13196, 13892-13896.
+- Changed wearers (`clothing/guests.rs`): missing are the Beastformers' wings and trail.
 - Hand items that also need ParticleV2 (parked):
   6866, 6868, 6870, 6872, 6874, 6876, 6878, 7098, 7142, 7696, 8360, 9116, 9118, 9120, 9122, 9410,
   9424, 9606, 9654, 9716, 9738, 10186, 10250, 10278, 10406, 10454, 10494, 10498, 10578, 10600,

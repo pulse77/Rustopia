@@ -2,7 +2,7 @@ use super::*;
 
 /// All words here are harmless and made up.
 fn covered(text: &str, pattern: &str) -> String {
-    SwearFilter::with(true, &[], &[pattern]).written(text)
+    SwearFilter::with(true, &[], &[pattern]).written(text, std::time::Duration::ZERO)
 }
 
 fn is_symbols(text: &str) -> bool {
@@ -68,7 +68,7 @@ fn numbers_are_never_looked_up() {
 fn the_setting_counts_for_shown_but_not_for_sent_texts() {
     let off = SwearFilter::with(false, &["turnip"], &["YAM"]);
     assert_eq!(off.received("turnip yam", true), "turnip yam");
-    assert_eq!(off.written("yam"), "yam");
+    assert_eq!(off.written("yam", std::time::Duration::ZERO), "yam");
     let (sent, found) = off.sent("a turnip yam");
     assert!(found && is_symbols(&sent[2..8]) && sent.ends_with(" yam"), "{sent}");
     let unset = SwearFilter::default();
@@ -188,4 +188,12 @@ fn the_installed_database_is_read_completely() {
     let Some(path) = crate::storage::game_files(DATABASE).next() else { return };
     let words = database_words(&std::fs::read(path).unwrap()).unwrap();
     assert!(words.len() > 1000, "{} words", words.len());
+}
+
+#[test]
+fn a_sign_keeps_its_symbols_while_it_is_shown() {
+    let filter = SwearFilter::with(true, &[], &["YAM"]);
+    let at = |ms| filter.written("yam", std::time::Duration::from_millis(ms));
+    assert_eq!(at(5), at(5));
+    assert_ne!(at(0), at(1));
 }

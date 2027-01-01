@@ -1429,14 +1429,20 @@ fn pulse_layer(
         return None;
     }
     let base = frame[1] * columns + frame[0];
-    let layer = if matches!(item.texture_type, 3 | 7 | 8) { base + columns } else { base + 1 };
+    let next = matches!(item.texture_type, 3 | 7 | 8);
+    let layer = if next { base + columns } else { base + 1 };
+    Some((layer, pulse_alpha(item, x, y, ms)))
+}
+
+/// `SinPulseByCustomTimerMS` with the phase of a tile, as an opacity.
+fn pulse_alpha(item: &crate::items::ItemInfo, x: usize, y: usize, ms: u32) -> u8 {
     let interval = u32::from(item.audio_volume).max(1);
     let phase = (interval / 10)
         .wrapping_mul(x as u32)
         .wrapping_add(ms)
         .wrapping_add((interval / 13).wrapping_mul(y as u32));
     let pulse = ((phase % interval) as f32 / interval as f32 * std::f32::consts::TAU).sin();
-    Some((layer, ((pulse + 1.) * 0.5 * 255.) as u8))
+    ((pulse + 1.) * 0.5 * 255.) as u8
 }
 
 fn tile_tint(pass: TilePass, flags: u16) -> [u8; 4] {
@@ -1880,6 +1886,7 @@ impl WorldRenderer {
             .chain(crate::body_effects::ASSETS)
             .chain(crate::avatar_styles::ASSETS)
             .chain(crate::clothing::transformations::ASSETS)
+            .chain(crate::clothing::guests::ASSETS)
             .chain(crate::thrown_items::ASSETS)
             .chain(crate::small_details::ASSETS)
             .chain(crate::clothing::look_changes::ASSETS)
@@ -2064,7 +2071,7 @@ impl WorldRenderer {
         (swear, emoticons): (&crate::swear_filter::SwearFilter, &crate::emoticons::Emoticons),
         hidden: tile_prompt::Hidden,
     ) {
-        let mut underfoot = tile_prompt::current(world, db, players, swear, hidden);
+        let mut underfoot = tile_prompt::current(world, db, players, swear, hidden, &self.captions);
         // TextManager::AddTextByTile (5.43 140ab15b0) converts them after everything else.
         if let Some((_, prompt)) = &mut underfoot {
             prompt.text = emoticons.convert(&prompt.text);
@@ -2212,6 +2219,8 @@ impl WorldRenderer {
             let tile = &world.tiles[i];
             if !background {
                 frame[0] += u32::from(players.passage_open(i, tile.foreground));
+                let seen = players.seen_cells(tile.foreground);
+                frame = [frame[0] + seen[0], frame[1] + seen[1]];
                 if db.records[tile.foreground as usize].action == 3 {
                     frame[0] += crate::tile_visuals::lock_look(tile, user);
                 }
@@ -2662,6 +2671,17 @@ impl WorldRenderer {
                                         flipped,
                                     ),
                                 }
+                                if !background && !shadow && self.emitters.haunted(i) {
+                                    let layer = [frame[0] + 1, frame[1]].map(|cell| cell as f32 * 32.);
+                                    c.blit_oriented(
+                                        texture,
+                                        Rect { x: layer[0], y: layer[1], w: 32., h: 32. },
+                                        Rect { x: tx, y: ty, w: size, h: size },
+                                        [tint[0], tint[1], tint[2], pulse_alpha(item, column, row, ms)],
+                                        false,
+                                        flipped,
+                                    );
+                                }
                                 if !shadow
                                     && let Some((layer, alpha)) =
                                         pulse_layer(item, sprite(i, background), columns, column, row, ms)
@@ -3010,12 +3030,17 @@ impl WorldRenderer {
         }
         // Of overlapping wrench icons the first avatar's is touched, and later hits win.
         let mut wrenches = Vec::new();
+        let arrows = crate::player_marks::sees_everybody(world, players);
         for player in players.actors.values() {
             if !crate::avatar_details::label_shown(player, players.local(), world)
                 || crate::body_effects::vanished(player)
             {
                 continue;
             }
+            if arrows && !player.local {
+                crate::player_marks::arrow(c, &self.textures, &camera, player, [w, h]);
+            }
+            crate::player_marks::spotlight(c, &self.textures, &camera, player, players.visual_time);
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
                 player.position[1] - 22. - player.wardrobe.name_offset() - crate::clothing::custom::name_offset(player),
@@ -3150,10 +3175,12 @@ impl WorldRenderer {
                 if rect.x < w && rect.x + edge > 0. && rect.y < h && rect.y + edge > 0. {
                     let alpha = wrench_marker_alpha(time);
                     let mut rect = rect;
-                    if !players.titles.draw_wrench(c, art, db, id, rect, alpha) {
+                    let own = crate::world_details::supporter_wrench(player, rect, alpha, time);
+                    if players.titles.draw_wrench(c, art, db, id, rect, alpha, own) {
+                        rect = own.map_or(rect, |own| own.0);
+                    } else {
                         let grid = res.tex("game/tile_grid_overlay.rttex");
                         let icon = Rect { x: 64., y: 0., w: 32., h: 32. };
-                        let own = crate::world_details::supporter_wrench(player, rect, alpha, time);
                         if let Some((large, tint, angle)) = own {
                             rect = large;
                             let middle = [rect.x + rect.w * 0.5, rect.y + rect.h * 0.5];

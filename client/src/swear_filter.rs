@@ -109,10 +109,10 @@ impl SwearFilter {
         self.cover(text, listed, || random(COVER.len()))
     }
 
-    /// What a player wrote on a block. The original chooses new symbols whenever it shows the
-    /// text again; here they stay the same, because this is asked for on every frame.
-    pub fn written(&self, text: &str) -> String {
-        self.cover(text, false, || 0)
+    /// What a player wrote on a block. The symbols are new whenever the text is shown again, and
+    /// stay while it is: `shown` is when it came up.
+    pub fn written(&self, text: &str, shown: std::time::Duration) -> String {
+        self.cover(text, false, || shown.as_millis() as usize % COVER.len())
     }
 
     fn cover(&self, text: &str, listed: bool, start: impl Fn() -> usize) -> String {

@@ -102,12 +102,9 @@ parameter 8 the front pass.
 Tests: `tile_visuals::tests::tile_index_hashes_and_rainbow_follow_563`.
 
 **Gaps:**
-- Effect 37: it spins only while `140694e60(tile) ≥ 1`, and that function is not identified. It is not implemented.
-- Item 10220: its pulse frame depends on a local-player check (`14065a2e0`). Not implemented.
-- Item 10202 (`0x27da`): its extra pulse and particle block (saved DrawTile decompile, lines 3963-4012) is not implemented.
-- Background 1606: its flickering grey level (renderer `+0x3674`, random walk in OnUpdate) is not implemented.
-- The second shadow draw of effect-26 tiles in the shadow pass is not implemented.
-- The flag-`0x2000` front pass is not implemented: the assembly of DrawTiles was not finished, so whether that flag is an item flag or a tile flag is still open.
+- Implemented since this list was made: effect 37, item 10220 (`Players::seen_cells`), item 10202
+  (`tile_emitters.rs`), background 1606, the second shadow of effect 26 and the front pass, whose
+  `0x2000` is an item flag (`tile_jobs` in `world_view.rs`).
 - Shelf slot order: the client assumes the network order of the four IDs is top-left, top-right, bottom-left, bottom-right. The type-43 extra deserializer was not read.
 - Mannequins are drawn natively through the avatar renderer. The client keeps its approximate static outfit.
 - Which catalog items use each effect was not cross-checked against the atlases, and nothing here was compared with the running 5.63 client.

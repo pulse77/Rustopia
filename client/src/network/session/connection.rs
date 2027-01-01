@@ -3,9 +3,9 @@ use super::*;
 
 /// 5.63 `Update` DISCONNECT while logged on (0x140429946) and `Disconnect()`
 /// (0x140428b62): `DoReconnect` posts `OnReconnect` after 2000 ms. Native waits
-/// 15000 ms (0x14042994e) while the store menu or an ad is showing; this client has
-/// neither, so it always uses 2000 ms.
+/// 15000 ms (0x14042994e) while the store menu or an ad is showing.
 pub(super) const RECONNECT_DELAY: Duration = Duration::from_millis(2000);
+const STORE_RECONNECT_DELAY: Duration = Duration::from_millis(15000);
 /// 5.63 connect deadline expiry (0x140429809): `OnReconnect` after 30000 ms.
 const CONNECT_TIMEOUT_RECONNECT_DELAY: Duration = Duration::from_millis(30000);
 const ADMISSION_TIMEOUT: &str = "Waiting for login acceptance timed out";
@@ -41,9 +41,13 @@ impl Session {
         self.logged_on = false;
         self.logon_mode = 0;
         if reconnect {
-            self.request_reconnect(RECONNECT_DELAY);
+            self.request_reconnect(if self.in_store() { STORE_RECONNECT_DELAY } else { RECONNECT_DELAY });
         }
         self.end(State::Disconnected);
+    }
+
+    fn in_store(&self) -> bool {
+        self.dialog.as_ref().is_some_and(|d| d.store)
     }
 
     pub fn fail(&mut self, error: impl Into<String>) {
@@ -117,7 +121,7 @@ impl Session {
         }
         self.clock = now;
         // The original waits as long as a store is open.
-        let store = self.dialog.as_ref().is_some_and(|d| d.store);
+        let store = self.in_store();
         let link = self.replies.update(now, self.state == State::WorldLoaded, store);
         if link == crate::net_health::Link::Lost {
             self.log.event(format_args!("DISCONNECTED: Timeout exceeded"));

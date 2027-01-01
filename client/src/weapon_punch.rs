@@ -101,6 +101,7 @@ struct Stance<'a> {
     /// -1 facing left, 1 facing right.
     dir: f32,
     scale: [f32; 2],
+    lift: f32,
     target: [f32; 2],
     worn: &'a [u16; 9],
     mouth: Option<[f32; 2]>,
@@ -115,7 +116,7 @@ struct Stance<'a> {
 impl Stance<'_> {
     /// The shoulder of the arm that holds the weapon.
     fn shoulder(&self) -> [f32; 2] {
-        [self.middle - 7. * self.dir * self.scale[0], self.bottom - 14. * self.scale[1]]
+        [self.middle - 7. * self.dir * self.scale[0], self.bottom + (self.lift - 14.) * self.scale[1]]
     }
     fn eyes(&self) -> [f32; 2] {
         [self.middle + 8. * self.dir, self.bottom - 26.]
@@ -283,6 +284,7 @@ fn stance<'a>(player: &'a Player, target: [f32; 2], rand: &'a mut Rand) -> Stanc
         bottom: player.position[1] + player.size[1],
         dir: if player.facing_left { -1. } else { 1. },
         scale: crate::clothing::area_items::scale(player),
+        lift: crate::avatar_render::body_lift(player),
         target,
         worn: &player.clothing,
         mouth: (player.pet.item != 0).then(|| player.pet.mouth()),

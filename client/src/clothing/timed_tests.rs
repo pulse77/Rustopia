@@ -18,7 +18,7 @@ fn falling() -> Motion {
 fn punching() -> Motion {
     Motion { punching: true, ..still() }
 }
-const BODY: Body = Body { middle: 100., bottom: 200., dir: 1. };
+const BODY: Body = Body { middle: 100., bottom: 200., dir: 1., scale: [1.; 2], lift: 0. };
 
 fn run(state: &mut State, m: Motion, seconds: f32) {
     for _ in 0..(seconds / DT).round() as usize {

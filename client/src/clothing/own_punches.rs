@@ -65,7 +65,7 @@ const fn thrown(items: &'static [u16], kind: u32, flag: u32, formed: [f32; 2]) -
 const THROWN: &[Thrown] = &[
     thrown(&[11554], 0x441, 1 << 20, [16., 0.]),
     thrown(&[11556], 0x445, 1 << 20, [16., 0.]),
-    thrown(&[11560], 0x44c, 1 << 23, [16., 0.]),
+    thrown(&[11560], 0x44c, 1 << 20, [16., 0.]),
     thrown(&[12016], 0x4c7, 1 << 21, [8., -8.]),
     Thrown { plain: [-16., 0.], ..thrown(&[12018], 0x4d1, 1 << 21, [16., -8.]) },
     thrown(&[12646], 0x56b, 1 << 23, [16., 0.]),

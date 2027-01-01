@@ -247,8 +247,7 @@ impl PlayerAnimation {
                 self.bob = [front, back];
                 self.next_step = !leg;
             }
-            // 1403d9870 also launches two 0x54/0x55 particles and audio/mlaunch.wav when the
-            // hand item is 1780; those item effects are not drawn.
+            // The rockets that shirt 1780 launches here (1403d9870) are in `small_details`.
             Emote::Smh | Emote::Sassy => self.aux = 0.,
             _ => {}
         }

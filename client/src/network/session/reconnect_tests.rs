@@ -277,13 +277,24 @@ fn logoff_only_disconnects_the_peer_and_the_disconnect_event_decides() {
 
 #[test]
 fn reconnect_is_scheduled_only_after_logon_and_never_after_a_quit() {
-    // Drop after acceptance: 2000 ms (no store/ad state in this client).
+    // Drop after acceptance: 2000 ms.
     let mut s = session(false);
     accept(&mut s, None);
     assert_eq!(s.reconnect_delay(), None);
     s.disconnected();
     assert_eq!(s.state, State::Disconnected);
     assert_eq!(s.reconnect_delay(), Some(Duration::from_millis(2000)));
+
+    // With the store open: 15000 ms.
+    let mut s = session(false);
+    accept(&mut s, None);
+    let mut call: [Option<Variant>; 7] = std::array::from_fn(|_| None);
+    call[0] = Some(Variant::String(b"OnStoreRequest".to_vec()));
+    call[1] = Some(Variant::String(b"set_description_text|Locks\nenable_tabs|1\nadd_tab_button|locks_menu|Locks|interface/large/btn_shop2.rttex||1|1|0|0||||-1|-1|||0|0|CustomParams:|\n".to_vec()));
+    s.callback_for(-1, call).unwrap();
+    assert!(s.dialog.as_ref().unwrap().store);
+    s.disconnected();
+    assert_eq!(s.reconnect_delay(), Some(Duration::from_millis(15000)));
 
     // Drop before acceptance stays final.
     let mut s = session(false);

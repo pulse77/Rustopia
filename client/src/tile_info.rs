@@ -319,6 +319,10 @@ impl<T> Fading<T> {
     pub fn clear(&mut self) {
         self.items.clear();
     }
+    /// When the caption of `tile` came up; now, when it has not.
+    pub fn born(&self, tile: usize, now: Duration) -> Duration {
+        self.items.iter().find(|i| i.0 == tile).map_or(now, |i| i.2)
+    }
     /// Tile index, caption and alpha; under a tenth nothing is drawn.
     pub fn visible(&self, now: Duration) -> impl Iterator<Item = (usize, &T, f32)> {
         self.items.iter().filter_map(move |(tile, caption, born, seen)| {

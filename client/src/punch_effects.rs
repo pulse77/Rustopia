@@ -131,6 +131,10 @@ pub struct Body {
     pub bottom: f32,
     /// -1 facing left, 1 facing right.
     pub dir: f32,
+    /// How big the avatar is, and how far below its place the body is drawn (`m_offset`). Only
+    /// shoulders and hands use them.
+    pub scale: [f32; 2],
+    pub lift: f32,
 }
 
 impl Body {
@@ -139,19 +143,31 @@ impl Body {
             middle: player.position[0] + player.size[0] * 0.5,
             bottom: player.position[1] + player.size[1],
             dir: if player.facing_left { -1. } else { 1. },
+            scale: crate::clothing::area_items::scale(player),
+            lift: crate::avatar_render::body_lift(player),
         }
+    }
+    /// The same body where it sits, when it does.
+    pub fn on_seat(self, player: &Player) -> Self {
+        crate::furniture::chair_position(player).map_or(self, |[middle, bottom]| Self { middle, bottom, ..self })
     }
     /// A point `x` ahead of the middle and `y` below the feet.
     pub fn at(self, x: f32, y: f32) -> [f32; 2] {
         [self.middle + x * self.dir, self.bottom + y]
     }
+    /// A point of the body, as `CalulateHandPos` (5.43 140a290e0) finds it.
+    fn part(self, x: f32, y: f32) -> [f32; 2] {
+        self.at(x * self.scale[0], (self.lift + y) * self.scale[1])
+    }
     pub fn shoulder(self) -> [f32; 2] {
-        self.at(-7., -14.)
+        self.part(-7., -14.)
     }
     /// `CalulateHandPosV2`: `ahead` along the arm and `above` it. Arms are stored mirrored.
     pub fn hand(self, arm: f32, ahead: f32, above: f32) -> [f32; 2] {
         let along = self.dir * arm + 90.;
-        step(step(self.at(-7., -12.), along, ahead), along - 90. * self.dir, above)
+        let [x, y] = step(step([0.; 2], along, ahead), along - 90. * self.dir, above);
+        let root = self.part(-7., -12.);
+        [root[0] + x * self.scale[0], root[1] + y * self.scale[1]]
     }
     /// The angle of an arm that points from `from` to `target`.
     pub fn arm(self, from: [f32; 2], target: [f32; 2]) -> f32 {
@@ -212,6 +228,8 @@ pub fn sound(
         224 | 235 => Some(worn[NECK]),
         228 => Some(0x2bf2),
         230 => Some(worn[BACK]),
+        // The shards of an artifact (5.43 `PUNCH_TYPE_ANCIENT_SHARDS`).
+        145 => Some(player.custom.other),
         _ => None,
     };
     let looks = player.looks();
@@ -356,9 +374,10 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, kind: u8, rand: &mut Ran
             }
         }
         if c.starts && !player.invisible {
-            shots.extend(customized(&c, id, body, target, &mut player.pose.angles, rand));
+            let seat = body.on_seat(player);
+            shots.extend(customized(&c, id, seat, target, &mut player.pose.angles, rand));
             let custom_emitter = (c.emitter > 0).then(|| {
-                let (feet, spot) = (body.at(0., 0.), c.spot(body, player.pose.angles[1]));
+                let (feet, spot) = (body.at(0., 0.), c.spot(seat, player.pose.angles[1]));
                 let offset = [spot[0] - feet[0], spot[1] - feet[1]];
                 let angle = if c.facing { body.dir } else { 0. };
                 Emit { offset, angle, target, single: !c.extends, ..Emit::new(c.emitter as u32, feet) }

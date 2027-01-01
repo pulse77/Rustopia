@@ -290,7 +290,7 @@ impl SelectedTile {
     }
 }
 
-/// The wrench beside the name of a super supporter (state bit 24, 5.43 only): half as large again,
+/// The wrench beside the name of a super supporter (state bit 24): half as large again,
 /// green and swinging. `icon` is the ordinary place. Everybody else gets `None`.
 pub fn supporter_wrench(player: &Player, icon: Rect, alpha: u8, now: Duration) -> Option<(Rect, [u8; 4], f32)> {
     if player.state[0] & 1 << 24 == 0 {

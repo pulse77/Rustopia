@@ -34,8 +34,12 @@ struct Title {
     scale: f32,
     legendary: bool,
     smooth: bool,
+    /// `BlendMode`; only adding differs from the usual way here.
+    additive: bool,
     wrench: Option<u16>,
     wrench_front: Option<u16>,
+    /// The front part swings with a super supporter's wrench.
+    front_swings: bool,
 }
 
 impl Default for Title {
@@ -46,8 +50,10 @@ impl Default for Title {
             scale: 1.,
             legendary: false,
             smooth: false,
+            additive: false,
             wrench: None,
             wrench_front: None,
+            front_swings: false,
         }
     }
 }
@@ -93,24 +99,29 @@ fn parse_json(text: &[u8], items: Option<&ItemDatabase>) -> Option<(i32, Title)>
     let slot = json.get("PlayerWorldID")?.as_i64()?;
     let slot = i32::try_from(slot).ok().filter(|slot| (0..SLOTS).contains(slot))?;
     let mut title = Title::default();
-    if let Some(name) = json["TitleTexture"].as_str().filter(|name| !name.is_empty()) {
+    // `140a0bb2d`: with a texture of its own the item and its settings are not read.
+    if let Some(name) = json.get("TitleTexture") {
+        let name = name.as_str().unwrap_or_default();
         let mut cell = [0; 2];
         let text = json["TitleTextureCoordinates"].as_str().unwrap_or("0,0");
         for (out, part) in cell.iter_mut().zip(text.split(',')) {
             *out = part.trim().parse().unwrap_or(0);
         }
-        title.picture = Some(Picture::File { name: game_file(name), cell });
-    }
-    if let Some(id) = item_id(&json["TitleIconID"], items) {
+        title.picture = (!name.is_empty()).then(|| Picture::File { name: game_file(name), cell });
+    } else if let Some(id) = item_id(&json["TitleIconID"], items) {
         title.picture = Some(Picture::Item(id));
         title.side = json["RenderType"].as_i64().unwrap_or(0) as i32;
         title.scale = json["RenderScale"].as_f64().map_or(1., |v| v as f32);
         title.legendary = json["IsLegendary"].as_bool().unwrap_or(false);
         title.smooth = json["EnableSmoothing"].as_bool().unwrap_or(false);
+        // `140a0ba5a` looks the name up; whether with its first part was not seen.
+        let blend = json["BlendMode"].as_str().unwrap_or_default();
+        title.additive = blend.trim_start_matches("BLENDING_") == "ADDITIVE";
     }
     let wrench = &json["WrenchCustomization"];
     title.wrench = item_id(&wrench["WrenchIconID"], items);
     title.wrench_front = item_id(&wrench["WrenchForegroundID"], items);
+    title.front_swings = wrench["WrenchForegroundCanRotate"].as_bool().unwrap_or(false);
     Some((slot, title))
 }
 
@@ -172,14 +183,17 @@ impl TitleIcons {
         let measured = font.text_width(MEASURE.encode_utf8(&mut [0; 4]), name.scale * 2.);
         let em = if measured > 0. { measured } else { name.height * 2. };
         let pulse = pulse(title, badges, now);
+        let before = std::mem::replace(&mut c.additive, title.additive);
         for (rect, flipped) in places(title, name, em, pulse) {
             c.blit_oriented(texture, src, rect, WHITE, title.smooth, flipped);
         }
+        c.additive = before;
         shift(title, em)
     }
 
     /// Draws the title's own wrench over `rect` in place of the usual marker. False when the
-    /// player has none and the usual one is wanted.
+    /// player has none and the usual one is wanted. `supporter` is the place, colour and angle of a
+    /// super supporter's wrench, which takes the colour of the picture's seed (5.63 `140506950`).
     pub fn draw_wrench(
         &self,
         c: &mut Canvas,
@@ -188,6 +202,7 @@ impl TitleIcons {
         net_id: i32,
         rect: Rect,
         alpha: u8,
+        supporter: Option<(Rect, [u8; 4], f32)>,
     ) -> bool {
         let Some(title) = self.titles.get(&net_id) else { return false };
         let cell = |id: Option<u16>| find(art, items, &Picture::Item(id?));
@@ -200,11 +215,21 @@ impl TitleIcons {
         if own.is_none() && front.is_none() {
             return false;
         }
+        let (rect, mut tint, angle) = supporter.unwrap_or((rect, [255, 255, 255, alpha], 0.));
+        if supporter.is_some() && own.is_some() {
+            let seed = title.wrench.and_then(|id| items.records.get(usize::from(id) + 1));
+            if let Some(colour) = seed.map(|seed| seed.seed_color).filter(|colour| *colour != 0) {
+                let [r, g, b] = crate::tile_hit_effects::tint(colour).map(|part| (part * 255.) as u8);
+                tint = [r, g, b, tint[3]];
+            }
+        }
+        let middle = [rect.x + rect.w * 0.5, rect.y + rect.h * 0.5];
         if let Some((texture, src)) = own.or_else(usual) {
-            c.blit(texture, src, rect, [255, 255, 255, alpha], false);
+            c.blit_rotated(texture, src, rect, tint, false, angle, middle);
         }
         if let Some((texture, src)) = front {
-            c.blit(texture, src, rect, WHITE, false);
+            let angle = if title.front_swings { angle } else { 0. };
+            c.blit_rotated(texture, src, rect, WHITE, false, angle, middle);
         }
         true
     }

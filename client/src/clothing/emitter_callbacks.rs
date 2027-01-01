@@ -24,16 +24,16 @@ const LARGE_11: &str = "game/particles_large11.rttex";
 const LARGE_12: &str = "game/particles_large12.rttex";
 const LARGE_13: &str = "game/particles_large13.rttex";
 
-fn alpha(p: &mut ParticleSettings, keys: &[(f32, f32)]) {
+pub(super) fn alpha(p: &mut ParticleSettings, keys: &[(f32, f32)]) {
     p.curves.push(Curve { field: Field::Alpha, keys: keys.iter().map(|&(at, v)| (at, [v; 4])).collect() });
 }
-fn scale(p: &mut ParticleSettings, keys: &[(f32, f32)]) {
+pub(super) fn scale(p: &mut ParticleSettings, keys: &[(f32, f32)]) {
     p.curves.push(Curve { field: Field::Scale, keys: keys.iter().map(|&(at, v)| (at, [v; 4])).collect() });
 }
 fn pair(p: &mut ParticleSettings, field: Field, keys: &[(f32, [f32; 2])]) {
     p.curves.push(Curve { field, keys: keys.iter().map(|&(at, [x, y])| (at, [x, y, 0., 0.])).collect() });
 }
-fn one(p: &mut ParticleSettings, sheet: &str, cell: f32, frame: [i32; 2]) {
+pub(super) fn one(p: &mut ParticleSettings, sheet: &str, cell: f32, frame: [i32; 2]) {
     paint(p, sheet, cell, [frame]);
 }
 /// Straight down, turned by so many degrees.

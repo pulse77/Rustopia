@@ -91,6 +91,7 @@ mod store_motion;
 mod store_records;
 mod server_messages;
 mod find_arrow;
+mod player_marks;
 mod more_particles;
 mod small_details;
 mod small_gaps;

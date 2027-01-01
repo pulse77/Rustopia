@@ -51,4 +51,5 @@ pub mod timed;
 /// What skates, jet skis, star fighters and mud throw up.
 pub mod trails;
 /// Items that turn the wearer into another figure, or carry the wearer.
+pub mod guests;
 pub mod transformations;

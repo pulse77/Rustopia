@@ -150,3 +150,19 @@ fn nothing_disappears() {
         assert!(replaces(id) && lists.iter().any(|list| !seen(&p, slot, list, 0).is_empty()), "{id}");
     }
 }
+
+#[test]
+fn punching_hair_plays_after_five_still_seconds() {
+    let (world, mut p) = wearing(7, 9462);
+    run(&world, &mut p, 4.9);
+    assert_eq!(seen(&p, 7, "RenderHair", 0), [([0, 0], [0., 0.], 255)]);
+    assert!(p.v2.held.iter().all(|(_, emit)| emit.kind == 0x156));
+    assert!(p.v2.once.is_empty());
+    run(&world, &mut p, 0.2);
+    let cell = seen(&p, 7, "RenderHair", 0)[0].0;
+    assert!(matches!(cell, [2 | 4 | 6, 0]), "{cell:?}");
+    assert_eq!(p.v2.once.iter().map(|emit| emit.kind).collect::<Vec<_>>(), [0x151]);
+    p.velocity[0] = 50.;
+    run(&world, &mut p, 0.1);
+    assert_eq!(seen(&p, 7, "RenderHair", 0)[0].0, [0, 0]);
+}

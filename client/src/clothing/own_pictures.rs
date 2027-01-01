@@ -25,6 +25,8 @@ use crate::{
 use std::sync::Arc;
 
 const STATIC_HAIR: u16 = 5266;
+const BRAWLER_HAIR: u16 = 9462;
+const PONYTAIL: u16 = 9464;
 const AURORA_WINGS: u16 = 6144;
 const DARK_WINGS: u16 = 7104;
 const ROBOTIC_WINGS: u16 = 7582;
@@ -64,11 +66,13 @@ const AURORA: &str = "game/gd_wn.rttex";
 const DARK_AURORA: &str = "game/ev_aw.rttex";
 const ROBOTIC: &str = "game/gd_tic.rttex";
 const TAIL: &str = "game/gd_tl.rttex";
+const PUNCHING_HAIR: &str = "game/io_phari.rttex";
 
 /// The sheets item `id` needs; empty for items this file does not draw.
 pub fn sheets(id: u16) -> &'static [&'static str] {
     match id {
         STATIC_HAIR => &[HAIR3],
+        BRAWLER_HAIR | PONYTAIL => &[PUNCHING_HAIR],
         AURORA_WINGS => &[AURORA],
         DARK_WINGS => &[DARK_AURORA],
         ROBOTIC_WINGS => &[ROBOTIC],
@@ -186,7 +190,27 @@ pub struct State {
     colour: (usize, f32),
     /// Seconds into the flash of the Finger Gun, and its angle.
     flash: (f32, f32),
+    /// Milliseconds the punching hair has been left alone, and which of its three games it plays.
+    bored: Option<(f32, usize)>,
+    shaking: bool,
     rand: Rand,
+}
+
+/// After this long without a move the punching hair starts to play.
+const BORED_MS: f32 = 5000.;
+/// Two cells for each game (5.43 `SetIdleFrames` 1407a0d40).
+const GAMES: [[[[u32; 2]; 2]; 3]; 2] =
+    [[[[2, 0], [3, 0]], [[4, 0], [5, 0]], [[6, 0], [7, 0]]], [[[4, 1], [5, 1]], [[6, 1], [7, 1]], [[2, 2], [3, 2]]]];
+
+/// The cell of hair that punches (`PunchHairRenderObject::Update`, 5.43 1407a8e90).
+fn punching_hair_cell(id: u16, state: &State, punching: bool, ms: u64) -> [u32; 2] {
+    let pony = usize::from(id == PONYTAIL);
+    let [rest, punch] = [[[0, 0], [1, 0]], [[2, 1], [3, 1]]][pony];
+    match state.bored {
+        _ if punching => punch,
+        Some((t, game)) if t >= BORED_MS => GAMES[pony][game][(ms / 500 % 2) as usize],
+        _ => rest,
+    }
 }
 
 const AURORA_COLOURS: [u32; 4] = [0x7eff_00ff, 0xffc1_00ff, 0xff38_00ff, 0xff00_86ff];
@@ -235,6 +259,31 @@ pub fn update(player: &mut Player, world: &World, dt: f32, now_ms: u64) {
         state.flash.0 += dt;
         if state.flash.0 > 0.2 {
             state.flash = (0., state.rand.int(0, 360) as f32);
+        }
+    }
+    if matches!(worn[7], BRAWLER_HAIR | PONYTAIL) {
+        let still = idle && player.grounded && player.velocity == [0.; 2];
+        // The head shakes while the hair punches.
+        if let Some(t) = state.punch.filter(|_| player.extra.punch_type == 151) {
+            player.pose.head = [(t / 400. * std::f32::consts::TAU).sin(), 0.];
+            state.shaking = true;
+        } else if std::mem::take(&mut state.shaking) {
+            player.pose.head = [0.; 2];
+        }
+        let before = state.bored;
+        state.bored = still.then(|| before.map_or_else(|| (0., state.rand.int(0, 3) as usize), |(t, n)| (t + ms, n)));
+        let starts = state.bored.is_some_and(|b| b.0 >= BORED_MS) && before.is_some_and(|b| b.0 < BORED_MS);
+        if !m.hidden && !m.ghost {
+            let body = Body::of(player);
+            if starts {
+                player.v2.emit(Emit { net_id: player.net_id, ..Emit::new(0x151, body.at(16., -44.)) });
+            }
+            let tint = match player.pose.appearance.hair_dye {
+                0 => [1.; 3],
+                dye => [0, 1, 2].map(|i| f32::from(color(dye)[i]) / 255.),
+            };
+            let slot = 0x6_0000 | u32::from(worn[7]);
+            player.v2.hold(slot, Emit { tint, net_id: player.net_id, ..Emit::new(0x156, body.at(0., -6.)) });
         }
     }
     if worn.contains(&STATIC_HAIR) {
@@ -319,6 +368,10 @@ pub(super) fn draw(id: u16, list: &str, player: &Player, m: Motion, fig: Figure,
         (STATIC_HAIR, "RenderHair") => {
             let on = state.charged || m.punching && player.looks()[5] == DOOM_STAFF;
             pen.put(HAIR3, 32, [if on { 1 + (ms % 3) as u32 } else { 0 }, 1], [0., -16.], 1.);
+        }
+        (BRAWLER_HAIR | PONYTAIL, "RenderHair") => {
+            let punching = m.punching && player.extra.punch_type == 151;
+            pen.put(PUNCHING_HAIR, 64, punching_hair_cell(id, state, punching, ms), zero, 1.);
         }
         (AURORA_WINGS | DARK_WINGS, "RenderBackpack") if opaque => {
             let cell = wing_cell(id, player, ms);
@@ -476,7 +529,7 @@ pub fn flash(player: &Player, fig: Figure) -> Option<Sprite<'static>> {
         return None;
     }
     let (time, angle) = player.clothing_punches.pictures.flash;
-    let body = Body { middle: fig.center, bottom: fig.bottom, dir: if m.left { -1. } else { 1. } };
+    let body = Body { middle: fig.center, bottom: fig.bottom, dir: if m.left { -1. } else { 1. }, scale: [1.; 2], lift: 0. };
     let arm = player.pose.angles[1];
     let hand = body.hand(arm, 6., 4.);
     let along = body.dir * arm + 90.;

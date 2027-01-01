@@ -280,3 +280,31 @@ fn the_water_gun_hat_squirts_until_the_punch_ends() {
     p.pose.interaction = None;
     assert!(frame(&mut p, 0.01).is_empty());
 }
+
+#[test]
+fn shots_leave_the_shoulder_of_riders_and_giants() {
+    let mut player = crate::avatar::tests::scene().2;
+    (player.position, player.facing_left) = ([100., 100.], false);
+    let plain = Body::of(&player);
+    let [x, y] = plain.shoulder();
+    assert_eq!([x - plain.middle, y - plain.bottom], [-7., -14.]);
+    player.clothing[SHOES] = 14068;
+    assert_eq!(Body::of(&player).shoulder()[1], y - 17.);
+    player.clothing[SHOES] = 0;
+    let big = Body { scale: [2.; 2], ..Body::of(&player) };
+    assert_eq!(big.shoulder(), [x - 7., y - 14.]);
+    assert_eq!(big.hand(0., 6., 0.)[1], big.bottom - 24. + 12.);
+}
+
+#[test]
+fn a_seated_staff_casts_from_the_chair() {
+    let mut player = crate::avatar::tests::scene().2;
+    let standing = Body::of(&player);
+    assert_eq!(standing.on_seat(&player).shoulder(), standing.shoulder());
+    player.extra.seat.sitting = true;
+    player.extra.seat.tile = [3, 4];
+    let [x, y] = crate::furniture::chair_position(&player).unwrap();
+    let seated = Body::of(&player).on_seat(&player);
+    assert_eq!((seated.middle, seated.bottom), (x, y));
+    assert!(sits(159, 0) && sits(116, 0x1f56) && !sits(116, 0) && !sits(0, 0));
+}

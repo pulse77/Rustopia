@@ -16,7 +16,7 @@ use crate::{
     world::{Tile, TileExtra, World},
 };
 use std::{
-    collections::{hash_map::Entry, BTreeMap, HashMap},
+    collections::{hash_map::Entry, BTreeMap, HashMap, HashSet},
     sync::Arc,
     time::Duration,
 };
@@ -99,6 +99,8 @@ pub struct Emitters {
     fields: Fields,
     /// Where cracked slabs are drawn this frame, as an offset.
     shaken: HashMap<usize, [f32; 2]>,
+    /// Mansion doors with somebody near.
+    haunted: HashSet<usize>,
     /// The fog of each machine, made again when its machine changes.
     fog: HashMap<u32, (Fog, Arc<Recipe>)>,
 }
@@ -119,6 +121,7 @@ impl Emitters {
             return out;
         }
         self.shaken.clear();
+        self.haunted.clear();
         let ms = input.dt * 1000.;
         self.timers.retain(|_, left| {
             *left -= ms;
@@ -201,6 +204,7 @@ impl Emitters {
                     (at[0] - centre[0]).hypot(at[1] - centre[1]) <= 5.5 * 32.
                 };
                 if players.values().any(near) {
+                    self.haunted.insert(index);
                     out.roll(rolls, &mut self.rand, |rand| {
                         (rand.int(0, 40) < 1).then(|| Emit { offset: [0., 16.], ..emit(0x20b) })
                     });
@@ -268,6 +272,11 @@ impl Emitters {
             };
             system.hold_recipe((crate::tile_hit_effects::TILE, fog.index), &kept.1, emit);
         }
+    }
+
+    /// Whether the door at `index` fades its other picture in and out (5.63 `140464acf`).
+    pub fn haunted(&self, index: usize) -> bool {
+        self.haunted.contains(&index)
     }
 
     /// Moves a slab that is about to break, in world pixels.

@@ -446,7 +446,9 @@ impl Session {
         self.spawn_position = None;
         self.doors = Default::default();
         self.social = Default::default();
+        let wotd_coin = self.avatars.wotd_coin;
         self.avatars = crate::avatar::Players::default();
+        self.avatars.wotd_coin = wotd_coin;
         self.pending.clear();
         self.dialog = None;
         self.pickup_pending.clear();

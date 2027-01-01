@@ -273,7 +273,7 @@ const TABLE: &[Hit] = &[
     form(&[13896], GUEST, &[v2(0x6aa), v2(0x6ac).loud()], &[v2(0x6ab),
         v2(0x6ad).number(1).once().look(Look::Stamp(L10, [11, 9], 2., [1., 1.5], 2))]),
     form(&[13894], GUEST, &[v2(0x6b6), v2(0x6b7).loud()], &[v2(0x6b5), v2(0x6ba)]),
-    form(&[11560], GUEST, &[v2(0x44d), v2(0x44f).loud()], &[v2(0x44e), v2(0x450)]),
+    form(&[11560], BUDDY, &[v2(0x44d), v2(0x44f).loud()], &[v2(0x44e), v2(0x450)]),
     form(&[13892], GUEST, &[
         v2(0x6b1).number(8).once().life(2.).look(Look::Shards(P11, [22, 24], 0, 1., 1.)),
         v2(0x6b0).number(1).life(0.5).delay(0.1).look(Look::Flash(L10, [8, 9], 0.5, [1., 1.3], 2)),
@@ -558,7 +558,7 @@ fn fade(p: &mut ParticleSettings) {
 fn scatter(p: &mut ParticleSettings, rand: &mut Rand) {
     p.pos_offset = [rand.float(0., 16.), rand.float(0., 16.)];
 }
-fn shard(p: &mut ParticleSettings, rand: &mut Rand, life: f32, scale: f32) {
+pub(super) fn shard(p: &mut ParticleSettings, rand: &mut Rand, life: f32, scale: f32) {
     p.life_time = life;
     p.initial_velocity = away(rand, [30., 330.], [80., 200.]);
     fall(p);

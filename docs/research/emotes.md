@@ -94,17 +94,11 @@ so the function evidence comes from the project's existing Ghidra database.
 
 ## Known gaps
 
-Not implemented. With these items or places our client plays the plain emote, or nothing:
+The dances with instruments, the other dance items and dancing near a Dance Master are now in
+`clothing/area_items.rs` and `body_effects.rs`, the facepalm rockets of shirt 1780 in
+`small_details.rs`, and chairs and beds in `furniture.rs`. Still open:
 
-- **Instrument dances:** guitars 1570, 1710, 1712, 6044 (1400c1a24), tambourine 1714 (1400c1d14), saxophone
-  4644 (1400c1f1c), lyres 7246 and 7996 (1400c2338). All but the tambourine add note particles 22 or 23;
-  7996 also sets face 21. 1400d6708 picks the dance from the held item.
-- **Item effects:** sparks (particle 163, 1400d64bc) and lights while dancing or dabbing with hand 3300, feet
-  6780 or back 7670, the beat sounds of hand 3594 (1400d62f8), and the facepalm rockets of shirt 1780.
-- **Automatic poses:** dancing after 3 s near tile 6300, sitting on chairs after 2 s (14027ba8c, 1400de030)
-  and lying in a bed (1400dd354).
 - **States 3, 17, 19, 20 and 23:** not all of their triggers are known.
-- **Equipment motion:** spinning hats (+131c) and the bobbing of special equipment (1400ac9f4).
 
 Implemented from the code, but not measured against the running client:
 

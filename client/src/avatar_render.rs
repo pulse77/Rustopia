@@ -274,6 +274,23 @@ fn outfit_layers<'a>(
     figure_layers(player, db, offset, shadow, ms, &Body::default())
 }
 
+/// How far below its place the whole wearer is drawn (negative is up) by what carries them.
+fn hover(player: &Player, ms: u64) -> f32 {
+    if player.extra.seat.sitting || crate::furniture::sleeping_on_bed(player) || player.state[0] & 1 << 16 != 0 {
+        return 0.;
+    }
+    effects::hover(&player.looks(), player.wardrobe.any("ShouldHover") || effects::floats(player), ms)
+        + crate::clothing::classes::lift(player, ms)
+        + crate::clothing::hands::lift(player, ms)
+        + crate::clothing::transformations::lift(player, ms)
+        + mounts::lift(player)
+        + mounts::carriage_lift(player)
+}
+/// The height of `m_offset`, which hands and shoulders add, without the swaying.
+pub(crate) fn body_lift(player: &Player) -> f32 {
+    player.pose.lift + hover(player, 0) - crate::body_effects::fighter_raises(player) + player.wardrobe.offset()
+}
+
 pub(crate) fn figure_layers<'a>(
     player: &Player,
     db: &'a ItemDatabase,
@@ -291,19 +308,7 @@ pub(crate) fn figure_layers<'a>(
     // Items with a render file of their own (`clothing/render.rs`).
     let wardrobe = &player.wardrobe;
     let whole = look.portrait.is_none();
-    let still = player.extra.seat.sitting
-        || crate::furniture::sleeping_on_bed(player)
-        || player.state[0] & 1 << 16 != 0;
-    let hover = if whole && !still {
-        effects::hover(&player.looks(), wardrobe.any("ShouldHover") || effects::floats(player), ms)
-            + crate::clothing::classes::lift(player, ms)
-            + crate::clothing::hands::lift(player, ms)
-            + crate::clothing::transformations::lift(player, ms)
-            + mounts::lift(player)
-            + mounts::carriage_lift(player)
-    } else {
-        0.
-    };
+    let hover = if whole { hover(player, ms) } else { 0. };
     // The star fighter shoes carry the avatar, or unfold into a craft that hides it.
     let fighter = whole && crate::body_effects::fighter(player);
     let raised = if whole { crate::body_effects::fighter_raises(player) } else { 0. };

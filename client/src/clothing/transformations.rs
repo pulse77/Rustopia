@@ -1,7 +1,8 @@
 //! Worn items that turn the wearer into another figure, or that carry the wearer.
 //!
 //! Figures that replace the avatar: Go-Go-Growformer!, the armoured Winter Bot set, the Diamond
-//! Dust and fox spirit forms, the Mystic Tonfas and the Dragon Masks. Around the ordinary avatar:
+//! Dust and fox spirit forms, the Mystic Tonfas and the Dragon Masks; `clothing::guests` has more.
+//! Around the ordinary avatar:
 //! the Perilous Pirate Ship, the Tactical Stealth Espionage Device, the Nightking's Capes and the
 //! Snow Leopard Tail. Also the arm poses of cars, horses, boards and two-handed weapons.
 //!
@@ -90,7 +91,7 @@ fn sprite(asset: &'static str, cell: [u32; 2], size: u32, anchor: [f32; 2], alig
 fn pulse(ms: u64, period: u64) -> f32 {
     ((ms % period) as f32 / period as f32 * TAU).sin()
 }
-fn punching(player: &Player) -> bool {
+pub(super) fn punching(player: &Player) -> bool {
     player.pose.interaction.as_ref().is_some_and(|a| !a.build)
 }
 fn ghost(player: &Player) -> bool {
@@ -119,6 +120,8 @@ pub enum Form {
     Tonfa(u32),
     /// 0 or 1.
     Dragon(u32),
+    /// Somebody of `clothing::guests`.
+    Guest(usize),
 }
 
 /// Which form the wearer has taken. Ghosts keep their own figure.
@@ -146,7 +149,7 @@ pub fn form(player: &Player) -> Option<Form> {
             Some(Form::Tonfa(u32::from(id - 10952) / 2))
         }
         (_, id @ (11506 | 11508)) if may & DRAGON_FORM != 0 => Some(Form::Dragon(u32::from(id - 11506) / 2)),
-        _ => None,
+        _ => super::guests::guest(player).map(Form::Guest),
     }
 }
 
@@ -293,6 +296,11 @@ pub fn whole(player: &Player, state: &State, fig: Figure) -> Option<Vec<Sprite<'
         Form::Fox => fox(player, state, fig),
         // 5.43 also hides these two during action 10, taken to be the death (inferred).
         Form::Tonfa(_) | Form::Dragon(_) if state.hidden > 0. || player.dead => Vec::new(),
+        Form::Guest(_) if player.dead => Vec::new(),
+        Form::Guest(guest) => {
+            let (sheet, cell) = super::guests::picture(player, guest, ms);
+            vec![figure(sheet, cell)]
+        }
         Form::Tonfa(kind) => vec![figure(TURTLES, tonfa_cell(kind, step, ms))],
         Form::Dragon(kind) => {
             let mut out = vec![figure(TURTLES, dragon_cell(kind, step, ms))];
@@ -513,6 +521,7 @@ pub struct State {
     still: f32,
     /// The fox's last fired crystal, and the seconds since then.
     crystal: usize,
+    guest: Option<usize>,
     fired: Option<f32>,
     punching: bool,
 }
@@ -523,6 +532,7 @@ pub fn update(player: &mut Player, before: [f32; 2], dt: f32) {
         return;
     }
     arms(player, before, dt);
+    guests(player);
     let mut state = std::mem::take(&mut player.forms);
     if let Some(sound) = state.update(player, dt * 1000.) {
         player.sound(sound);
@@ -532,6 +542,20 @@ pub fn update(player: &mut Player, before: [f32; 2], dt: f32) {
         player.sound("audio/wing_flap.wav");
     }
     player.forms = state;
+}
+
+/// A guest's change, which a respawn plays again.
+fn guests(player: &mut Player) {
+    if player.dead {
+        player.forms.guest = None;
+    } else if !ghost(player) {
+        super::guests::aura(player);
+        let now = super::guests::guest(player);
+        let before = std::mem::replace(&mut player.forms.guest, now);
+        if let Some(changed) = now.or(before).filter(|_| now != before) {
+            super::guests::burst(player, changed);
+        }
+    }
 }
 
 fn arms(player: &mut Player, before: [f32; 2], dt: f32) {
@@ -600,7 +624,10 @@ impl State {
         let masked = form(player).filter(|form| matches!(form, Form::Tonfa(_) | Form::Dragon(_)));
         self.hidden = (self.hidden - ms).max(0.);
         self.glow = (self.glow + ms) % GLOW_MS;
-        if masked != self.masked {
+        // `OnRespawned` of both plays the change again; a ghost keeps what it had (`Update`, 5.43).
+        if player.dead {
+            self.masked = None;
+        } else if masked != self.masked && !ghost(player) {
             self.masked = masked;
             self.glow = 0.;
             self.hidden = if masked.is_some() { HIDDEN_MS } else { 0. };

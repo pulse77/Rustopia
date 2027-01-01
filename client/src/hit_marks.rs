@@ -49,7 +49,7 @@ pub fn update(player: &mut Player, dt: f32) {
     }
     let kind = mark.kind;
     let [x, y] = feet(player);
-    let offset = [0., player.pose.lift];
+    let offset = [0., crate::avatar_render::body_lift(player)];
     player.v2.hold(SLOT, Emit { offset, ..Emit::new(kind, [x, y - 16.]) });
 }
 

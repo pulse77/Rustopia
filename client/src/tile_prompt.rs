@@ -81,6 +81,7 @@ pub(super) fn current(
     players: &Players,
     swear: &crate::swear_filter::SwearFilter,
     hidden: Hidden,
+    captions: &crate::tile_info::Fading<Prompt>,
 ) -> Option<(usize, Prompt)> {
     let player = players.local()?;
     let tile = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
@@ -105,7 +106,7 @@ pub(super) fn current(
     };
     let mut caption = underfoot(world, index, db, &viewer, players.visual_time)?;
     if extra.is_some_and(written_by_player) {
-        caption.text = swear.written(&caption.text);
+        caption.text = swear.written(&caption.text, captions.born(index, players.visual_time));
     }
     Some((index, caption))
 }
@@ -240,7 +241,7 @@ mod tests {
         world.tiles[index].extra = Some(TileExtra::Sign { label: b"hello".to_vec(), owner: 7, guild: None });
         let swear = crate::swear_filter::SwearFilter::default();
         let text = |players: &Players, hidden| {
-            current(&world, &db, players, &swear, hidden).map(|(at, caption)| {
+            current(&world, &db, players, &swear, hidden, &Default::default()).map(|(at, caption)| {
                 assert_eq!(at, index);
                 caption.text
             })

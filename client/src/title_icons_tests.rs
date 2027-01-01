@@ -55,7 +55,7 @@ fn the_usual_spawn_text_has_no_picture_and_keeps_the_usual_wrench() {
     let art = [&empty, &empty];
     assert_eq!(icons.draw(&mut c, art, &db, &font(), 3, NAME, BADGES, Duration::ZERO), 0.);
     let rect = Rect { x: 0., y: 0., w: 8., h: 8. };
-    assert!(!icons.draw_wrench(&mut c, art, &db, 3, rect, 190));
+    assert!(!icons.draw_wrench(&mut c, art, &db, 3, rect, 190, None));
 }
 
 #[test]
@@ -126,6 +126,34 @@ fn a_custom_wrench_replaces_the_marker() {
     icons.set(5, br#"{"PlayerWorldID":5,"WrenchCustomization":{"WrenchIconID":7}}"#, 0xe0, Some(&db));
     let mut c = Canvas::new(8, 8);
     let rect = Rect { x: 0., y: 0., w: 8., h: 8. };
-    assert!(icons.draw_wrench(&mut c, [&art, &art], &db, 5, rect, 190));
+    assert!(icons.draw_wrench(&mut c, [&art, &art], &db, 5, rect, 190, None));
     assert!(c.pixels.iter().any(|p| *p != 0));
+}
+
+#[test]
+fn a_super_supporters_custom_wrench_takes_the_colour_of_its_seed() {
+    let mut db = items();
+    while db.records.len() < 9 {
+        db.records.push(db.records[7].clone());
+    }
+    db.records[8].seed_color = 0x0000ffff;
+    let art = Textures::from([("game/a.rttex".to_owned(), texture(128))]);
+    let mut icons = TitleIcons::default();
+    icons.set(5, br#"{"PlayerWorldID":5,"WrenchCustomization":{"WrenchIconID":7}}"#, 0xe0, Some(&db));
+    let rect = Rect { x: 0., y: 0., w: 8., h: 8. };
+    let mut c = Canvas::new(8, 8);
+    c.pixels.fill(0);
+    assert!(icons.draw_wrench(&mut c, [&art, &art], &db, 5, rect, 255, Some((rect, [128, 255, 128, 255], 0.))));
+    assert!(c.pixels.chunks(4).any(|p| p[0] != 0));
+    assert!(c.pixels.chunks(4).all(|p| p[1] == 0 && p[2] == 0));
+}
+
+#[test]
+fn a_title_with_its_own_texture_ignores_the_item() {
+    let db = items();
+    let mut icons = TitleIcons::default();
+    icons.set(5, br#"{"PlayerWorldID":5,"TitleTexture":"t.rttex","TitleIconID":7,"IsLegendary":true}"#, 0xe0, Some(&db));
+    assert!(matches!(icons.titles[&5].picture, Some(Picture::File { .. })) && !icons.titles[&5].legendary);
+    icons.set(5, br#"{"PlayerWorldID":5,"TitleIconID":7,"BlendMode":"BLENDING_ADDITIVE"}"#, 0xe0, Some(&db));
+    assert!(icons.titles[&5].additive);
 }

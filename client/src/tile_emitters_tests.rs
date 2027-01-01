@@ -141,10 +141,11 @@ fn doors_and_mannequins_wait_for_somebody_and_their_clothes() {
     let (mut world, db, mut player) = scene();
     world.tiles[9].foreground = MANSION_DOOR;
     let mut run = Run::new();
-    assert!(run.kinds(&world, &db, 5.).is_empty());
+    assert!(run.kinds(&world, &db, 5.).is_empty() && !run.emitters.haunted(9));
     player.position = [40., 40.];
     run.players.insert(1, player);
     let all: Vec<Emit> = (0..600).flat_map(|_| run.step(&world, &db, 1. / 60.).once).collect();
+    assert!(run.emitters.haunted(9) && !run.emitters.haunted(10));
     assert!(!all.is_empty() && all.iter().all(|e| e.kind == 0x20b && e.offset == [0., 16.]));
 
     world.tiles[9].foreground = SHINY_MANNEQUIN;

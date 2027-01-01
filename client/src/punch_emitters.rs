@@ -250,6 +250,13 @@ fn strays(punch: u8) -> bool {
 fn seated(punch: u8) -> bool {
     matches!(punch, 172 | 178 | 184 | 189 | 191 | 193 | 200 | 204 | 217 | 218 | 228 | 235)
 }
+/// Types whose hand and every other spot are counted from the seat too (5.43: the staffs, the masks and
+/// arms with a function of their own, the peanuts and coins, two guns; `CalculateBasePosInSittingCustomize`).
+fn sits(punch: u8, hand: u16) -> bool {
+    matches!(punch, 112 | 114 | 154 | 156 | 159..=161 | 192 | 194..=196 | 219)
+        || punch == 116 && hand == 0x1f56
+        || matches!((punch, hand), (60, 0x2606) | (_, 0x22f6))
+}
 /// Kinds whose caller also passes on the avatar's size.
 fn scaled(kind: u32) -> bool {
     matches!(
@@ -403,8 +410,8 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, raw: u8, kind: u8, now_m
         player.pose.angles[1] = gatling_arm(player, target);
     }
     let body = Body::of(player);
-    let seat = crate::furniture::chair_position(player)
-        .map_or(body, |[middle, bottom]| Body { middle, bottom, dir: body.dir });
+    let seat = body.on_seat(player);
+    let body = if sits(kind, player.clothing[HAND]) { seat } else { body };
     let mut punch = Punch {
         worn: player.clothing,
         arm: player.pose.angles[1],

@@ -115,8 +115,12 @@ you find one, and delete it when it is fixed.
   and the on-screen keyboard. The buttons may overlap our older screen layout.
 - **Title icons** (`title_icons.rs`): the picture beside a name, the legendary title's name colour and
   the title's own wrench, read in 5.63 with unit tests; the `texture|x|y` form is 5.43 only. The live
-  5.59 capture has only titles without a picture. Missing: `BlendMode`, the super supporter's wrench
-  and the rainbow name.
+  5.59 capture has only titles without a picture. `BlendMode` adds light when
+  it is `BLENDING_ADDITIVE`; the other modes draw the usual way. Left out on purpose: the special
+  colours of names (rainbow, anniversary and the like).
+- **Marks at a name** (`player_marks.rs`, 5.63 `140506950`, unit tests only): the light behind a player in
+  the spotlight (state bit 20), and in a world with a Royal Lock the arrows to everybody off the screen
+  for who has access. The arrow's cell was read in 5.43 only.
 - **Server messages** (`server_messages.rs`): mission timer, boss health, storyline numbers, NPC
   lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
   them. Arrows also point at items, blocks, drops, wrenches and empty tiles (`small_gaps.rs`).
@@ -140,9 +144,7 @@ you find one, and delete it when it is fixed.
   1403c3840). Bats, flames, bubbles and sparks keep coming for the first second, the Phoenix Crown's
   fire flies to the respawn point and lights dark tiles (`OnUpdate` 1403da160), and a bought return
   starts at the respawn tile 410 or the world's start (1403d9500). These have unit tests only.
-  Every class that overrides `OnKilled`, `OnDeath` or `OnRespawned` was read in 5.43. Missing of
-  them: the meteor and flames of Raptor Legs 6294, and that Mystic Tonfas, the Mask of the Dragon and
-  the changing outfits play their change again after a respawn.
+  Every class that overrides `OnKilled`, `OnDeath` or `OnRespawned` was read in 5.43.
   Seen in the Rust client: the angel, phoenix, bats, gauntlet 6874, doomstaff, hoverboard 8834, spirit 9008.
 - **Thrown and held items, after-images** (`thrown_items.rs`): the shots of punch types 82, 83 and 100,
   resting balls and yo-yos, carrying an egg, wing-beating arms (7350, 9742), Superstar Shades, Angelic
@@ -160,7 +162,9 @@ you find one, and delete it when it is fixed.
   Leopard Tail. The arm poses for cars, horses, boards, big guns and the like were recorded by running
   the 5.63 code. Read in 5.43 only: the robot's 900 ms change, most change sounds, the fox crystals'
   return, when the box shows, the ship's rear hull and lift, and which item wins when two set the arms.
-  Puffs and trails of most changed clothes run through `clothing/emitters.rs`. Missing: the Gatotkaca set. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
+  Puffs and trails of most changed clothes run through `clothing/emitters.rs`. The guests, street animals and spirits
+  that replace the wearer are in `clothing/guests.rs` (frames and flags from 5.63; missing: the Beastformers'
+  wings and trail). Missing: the Gatotkaca set. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
   checked for, so they have unit tests only.
 - **Daily Reward and hidden menus** (`daily_reward.rs`): the reward screen, its countdown and what the
   claim and reset buttons send were read in 5.63, as was the tutorial mode of `OnHideMenusRequest`.
@@ -177,8 +181,8 @@ you find one, and delete it when it is fixed.
   spring fist and the blue flames were seen in the Rust client with a forced punch type. The emitters of the punch
   types are in `punch_emitters.rs` (5.63), those of items with their own class in `clothing/own_punches.rs`
   (mostly 5.43 only). Those that follow four masks and wings, and the Mystic Wolf's leap, are in
-  `clothing/mask_punches.rs`. Missing: type 145's sound and type 151's hair pose; seated hands; avatar scale
-  where a shot does not start at the shoulder; the ball of type 173 does not follow the bat. The rose's two looks and type 173's tenth punch are
+  `clothing/mask_punches.rs`. Missing: the avatar's size
+  and mount where a shot starts at neither the hand nor the shoulder; the ball of type 173 does not follow the bat. The rose's two looks and type 173's tenth punch are
   random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
   arm targets of most types and the firework's odds. Server note: our server knows the punch types
   of older items only, so most newer weapons throw the plain fist there.
@@ -341,8 +345,7 @@ you find one, and delete it when it is fixed.
   `Profanity_Filter_Update.dat`. Without that download the original uses a list inside the program,
   which is not in this repository: put it, in upper case and one per line, in `swear_words.txt` in the
   client's own folder. Texts typed into one-line dialog fields are covered and marked before they are
-  sent (5.63 `14074a77e`); passwords are left alone here on purpose. Missing: new symbols each time a
-  sign is shown again, and the counts sent to the publisher (left out on purpose).
+  sent (5.63 `14074a77e`); passwords are left alone here on purpose. Missing: the counts sent to the publisher (left out on purpose).
 - **Small things** (`small_gaps.rs`, unit tests only, since our server sends none of it): items flying to
   a part of the screen, bedrock patterns on a new Kraken's Block, glue blobs, the Flaming Pepper haze,
   the diamond figure on mannequins, the hidden Exit World row and the tutorial's inventory height. The
@@ -424,8 +427,7 @@ you find one, and delete it when it is fixed.
   itself and the number runs up with a sound; a later `OnSetBux` sets it. After 500 ms without an answer
   to a punch or a respawn the network icon blinks, after 30 s the client reconnects. The pearls have a
   row under the gems when the server asks for it; its place is ours, as this corner keeps the older
-  layout. Missing: the captcha that the timeout closes, and the 15 s wait with the store
-  open. The icon and the timeout have unit tests only.
+  layout. Missing: the captcha that the timeout closes. The icon and the timeout have unit tests only.
 - **Dialog groups and settings** (`dialog_choices.rs`): checkbox groups that keep one box, and the two
   texts sent after OK in Personal Settings (`setFilter`, `setOnlyFriendsChat`), read in 5.63. Missing:
   the menus behind `setchatFilter` and `setGDPR`, and a swear filter box. Our server has none of these
@@ -447,8 +449,7 @@ you find one, and delete it when it is fixed.
   installed 5.63 catalog has no item with action 133. The client only hides such tiles
   (`pve.rs`).
 - **Particles** ([particles.md](particles.md)): all numbered types run. Left:
-  - 0x84 and 0x94 follow the body's lift (`m_adjustedPartOffset`), but not its clothing and
-    sitting parts (items 0x6f4 and 0x1cd8, the star fighter, chairs).
+  - 0x84 and 0x94 follow the body's lift (`m_adjustedPartOffset`), but not its place on a chair.
 
   Not compared with the running original: exact look and timing.
 - **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.

@@ -3722,6 +3722,8 @@ fn contact(
 }
 
 pub struct Players {
+    /// `ShowWOTDCoin` / `HideWOTDCoin`: the WOTD Coin is there for this player.
+    pub wotd_coin: bool,
     /// Frame delta the avatars step with (5.63 GameTimer::Update).
     pub game_timer: GameTimer,
     /// The delta of the local avatar's last [`Player::step`], for `parity_script.rs`.
@@ -3757,6 +3759,7 @@ pub struct Players {
 impl Default for Players {
     fn default() -> Self {
         Self {
+            wotd_coin: false,
             game_timer: GameTimer::default(),
             stepped: None,
             actors: BTreeMap::new(),
@@ -3805,6 +3808,17 @@ impl Players {
                     }
                 }
             }
+        }
+    }
+
+    /// Cells that a tile's picture moves by for what the local player can see: the Fossilized Spirit
+    /// Block needs glasses for ghosts, the WOTD Coin a call of the server (5.63 `14046434f`,
+    /// `140464b87` and `1404643a0`).
+    pub fn seen_cells(&self, id: u16) -> [u32; 2] {
+        match id {
+            10220 if self.local().is_some_and(|p| !crate::npcs::sees_ghosts(p.clothing[4])) => [2, 0],
+            12440 if !self.wotd_coin => [0, 1],
+            _ => [0, 0],
         }
     }
 

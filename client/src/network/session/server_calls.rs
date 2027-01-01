@@ -522,6 +522,11 @@ impl Session {
             Stored => {
                 self.server.store(call, net_id, slots);
                 self.dungeon_call(call.name, &slots[1..]);
+                match call.name {
+                    "ShowWOTDCoin" => self.avatars.wotd_coin = true,
+                    "HideWOTDCoin" => self.avatars.wotd_coin = false,
+                    _ => {}
+                }
                 self.log.event(format_args!(
                     "server function {} stored args={} actor={}",
                     call.name,

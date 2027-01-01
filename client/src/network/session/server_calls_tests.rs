@@ -381,3 +381,17 @@ fn play_music_and_add_notification_text_actions() {
     s.tick(Duration::from_millis(250)).unwrap();
     assert_eq!(s.interaction_hint, "Hello");
 }
+
+#[test]
+fn some_blocks_look_different_to_who_can_see_them() {
+    let mut s = session();
+    s.avatars.local_id = Some(1);
+    assert_eq!(s.avatars.seen_cells(10220), [2, 0]);
+    s.avatars.actors.get_mut(&1).unwrap().clothing[4] = 3710;
+    assert_eq!(s.avatars.seen_cells(10220), [0, 0]);
+    assert_eq!(s.avatars.seen_cells(12440), [0, 1]);
+    s.callback_for(-1, call("ShowWOTDCoin")).unwrap();
+    assert_eq!(s.avatars.seen_cells(12440), [0, 0]);
+    s.callback_for(-1, call("HideWOTDCoin")).unwrap();
+    assert_eq!(s.avatars.seen_cells(12440), [0, 1]);
+}
