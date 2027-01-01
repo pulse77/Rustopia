@@ -56,7 +56,7 @@ pub fn hides_shoes(player: &Player) -> bool {
 /// How much higher a surfer is drawn.
 pub fn lift(player: &Player) -> f32 {
     let id = player.looks()[SHOES];
-    if !player.surfing() || matches!(id, 3230 | 1740 | GO_ANYWHERE) {
+    if !player.surfing() || player.body.may_2019 & 1 << 7 != 0 || matches!(id, 3230 | 1740 | GO_ANYWHERE) {
         0.
     } else if mounts::raised(id) {
         -1.

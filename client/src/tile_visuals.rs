@@ -252,7 +252,14 @@ fn connects(
         return other == id && (tile.flags & 0x20 != 0) == flip;
     }
     if background {
-        return other == id;
+        // IsThisBG (5.63 `1406c3620`): a willow's branches and the sides of two houses.
+        let joins = match id {
+            0x22e2 => direction == 0 && other == 0x22e0,
+            0x4aa => other == 0x27d4 || direction == 2 && other == 0x27d6,
+            0xde4 => other == 0x24ae,
+            _ => false,
+        };
+        return joins || other == id;
     }
     let special = match id {
         0xdec => {
@@ -417,6 +424,10 @@ pub fn timed_world_frame(
                 frame[0] += 2 - (now.as_millis() as u32).checked_div(item.audio_volume).unwrap_or(0) % 2;
             }
         }
+        // Kaleidoscopic Wallpaper, 5.63 DrawTile `140463a84`.
+        if item.id == 5272 {
+            frame[0] += now.as_millis() as u32 / 300 % 10;
+        }
         // Field Grass alternates in pairs of columns.
         if item.id == 6668 {
             frame[0] += (index as u32 % world.width >> 1) & 1;
@@ -481,6 +492,8 @@ pub fn timed_world_frame(
                 frame[0] += phase;
             }
         }
+        // The puppet of a Jack-in-the-Box jumps over its box instead (`tile_contents::draw_over`).
+        7 if item.id == 5364 => {}
         // 1402bf30a: bumpers and springs show their hit frame until the effect timer ends.
         7 | 24 | 108 if timer > 0 => {
             if item.visual_effect == 20 { frame[0] += 2 } else { frame[next] += 1 }
@@ -831,7 +844,14 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
         3 | 10 => {
             let first = c(1, 0, 0);
             let second = c(-1, 0, 0);
-            if flip == Some(true) {
+            // ChooseVisual_SmartEdgeHoriz: the ends of two stairs under their railing.
+            let railed = !background
+                && matches!(id, 8984 | 10476)
+                && first != second
+                && connects(world, db, x, y - 1, id + 2, false, 0, None);
+            if railed {
+                if first { 4 } else { 5 }
+            } else if flip == Some(true) {
                 strip(second, first)
             } else {
                 strip(first, second)
@@ -881,6 +901,32 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
 mod tests {
     use super::*;
     /// 5.63 DrawTile/PickVisualOnTheFly hashes of the tile index (`+0x56`).
+    #[test]
+    fn some_backgrounds_join_others() {
+        let (mut world, db, _) = crate::avatar::tests::scene();
+        let mut joins = |id, other, direction| {
+            world.tiles[0].background = other;
+            connects(&world, &db, 0, 0, id, true, direction, None)
+        };
+        assert!(joins(8930, 8928, 0) && !joins(8930, 8928, 1) && !joins(8928, 8930, 0));
+        assert!(joins(1194, 10196, 0) && joins(1194, 10196, 1) && joins(1194, 10198, 2));
+        assert!(!joins(1194, 10198, 0) && joins(3556, 9390, 2) && joins(3556, 3556, 0));
+    }
+    #[test]
+    fn stairs_end_differently_under_a_railing() {
+        let (mut world, _, _) = crate::avatar::tests::scene();
+        let mut db = crate::hazards::tests::database(9000);
+        db.records[8984].texture_type = 3;
+        let width = world.width as usize;
+        world.tiles.iter_mut().for_each(|t| (t.foreground, t.background, t.flags) = (0, 0, 0));
+        let at = 2 * width + 3;
+        world.tiles[at].foreground = 8984;
+        world.tiles[at + 1].foreground = 8984;
+        assert_eq!([at, at + 1].map(|i| world_frame(&world, &db, i, false)[0]), [0, 2]);
+        world.tiles[at - width].foreground = 8986;
+        world.tiles[at + 1 - width].foreground = 8986;
+        assert_eq!([at, at + 1].map(|i| world_frame(&world, &db, i, false)[0]), [4, 5]);
+    }
     #[test]
     fn tile_index_hashes_and_rainbow_follow_563() {
         let lcg = |i: u32| ((i.wrapping_mul(0x343fd).wrapping_add(0x269ec3) >> 16) & 0x7fff) % 10;

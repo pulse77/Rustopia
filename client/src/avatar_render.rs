@@ -279,7 +279,28 @@ fn hover(player: &Player, ms: u64) -> f32 {
     if player.extra.seat.sitting || crate::furniture::sleeping_on_bed(player) || player.state[0] & 1 << 16 != 0 {
         return 0.;
     }
-    effects::hover(&player.looks(), player.wardrobe.any("ShouldHover") || effects::floats(player), ms)
+    // 5.63 GetClotingAvatarOffset `1403b9d70`: of those who turned into somebody else only
+    // Aurora and the Beastformers hover, and nothing lifts the rest.
+    use crate::clothing::transformations::Form;
+    match crate::clothing::transformations::form(player) {
+        Some(Form::Guest(_)) => {
+            let looks = player.looks();
+            let hovers = looks[8] == 13220 || matches!(looks[3], 14068 | 14070);
+            return if hovers { -5. + 2. * effects::pulse(ms, 1000) } else { 0. };
+        }
+        Some(Form::Tonfa(_) | Form::Dragon(_)) => return 0.,
+        _ => {}
+    }
+    // Bit 7 is a look of the Bumble shoes that keeps its wearer on the ground.
+    let grounded = player.body.may_2019 & 1 << 7 != 0;
+    // Krampus Crampons stand a pixel deep.
+    let crampons = if player.looks()[3] == 10408 { 1. } else { 0. };
+    crampons
+        + effects::hover(
+            &player.looks(),
+            !grounded && (player.wardrobe.any("ShouldHover") || effects::floats(player)),
+            ms,
+        )
         + crate::clothing::classes::lift(player, ms)
         + crate::clothing::hands::lift(player, ms)
         + crate::clothing::transformations::lift(player, ms)
@@ -481,6 +502,18 @@ pub(crate) fn figure_layers<'a>(
             (6, 22) => phase * 2,
             _ => 0,
         };
+        match (slot, id) {
+            (0, _) => {
+                let (ahead, more) = crate::hat_details::hat(player);
+                layer.anchor[0] += if player.facing_left { -ahead } else { ahead };
+                layer.cell[0] += more;
+            }
+            // `14041c1b1`: the winter teddy suit breathes only under its own mask.
+            (1, 7386) if player.looks()[0] == 7388 => layer.cell[0] += (ms / 200 % 6) as u32,
+            // `14040e59c`: a broken Heart Necklace.
+            (8, 5652) if player.state[1] & 1 << 5 != 0 => layer.cell[0] += 1,
+            _ => {}
+        }
         if let Some(look) = look_of(slot) {
             let rests = slot == 3 && crate::clothing::own_pictures::rests(player);
             layer.cell = if rests { [item.texture_x as u32, item.texture_y as u32] } else { look.cell.unwrap_or(layer.cell) };
@@ -620,6 +653,9 @@ pub(crate) fn figure_layers<'a>(
     let no_arms = look.portrait.is_some() || shirt.is_some_and(|item| item.visual_effect == 8);
     // 5.63 calls RenderAura once, before the whole body (`140402433`), then RenderBehind.
     own(&mut result, "RenderAura");
+    if whole {
+        result.extend(effects::aura(player, figure).map(Layer::from));
+    }
     own(&mut result, "RenderBehind");
     if whole && !classed(8) && !hidden(part::BODY) {
         result.extend(effects::mech(player, db, figure).map(Layer::from));
@@ -1085,7 +1121,19 @@ pub(crate) fn figure_layers<'a>(
         put(&mut result, 4, lowered(4, 0x2dc8));
         own(&mut result, "RenderFaceItem");
     }
-    put(&mut result, 0, lowered(0, 0x2a34));
+    let hat = lowered(0, 0x2a34);
+    let hanging = effects::Figure {
+        center,
+        bottom,
+        tint: if shadow { [0, 0, 0, 255] } else { color(balloon.wash(other)) },
+        shadow,
+        ms,
+    };
+    result.extend(hat.and_then(|_| crate::hat_details::behind_hat(player, hanging)).map(Layer::from));
+    put(&mut result, 0, hat);
+    if let (Some(hat), Some(item)) = (hat, worn(db, player.looks()[0])) {
+        result.extend(crate::hat_details::over_hat(player, item, hanging, hat.anchor).into_iter().map(Layer::from));
+    }
     own(&mut result, "RenderHat");
     if face_order == 2 {
         put(&mut result, 4, wearable(4));
@@ -1142,6 +1190,7 @@ pub(crate) fn figure_layers<'a>(
             if !effects::hand_away(player, db) && !crate::clothing::hands::replaces(player) {
                 match crate::thrown_items::ball(player, db, figure, hand_scale) {
                     Some(ball) => result.extend(ball.into_iter().map(Layer::from)),
+                    None if crate::punch_effects::thrown_away(player) => {}
                     None => held_item(&mut result, player, db, held, effects::held(player, db, figure, fx)),
                 }
             }
@@ -1322,6 +1371,13 @@ fn held_item<'a>(
             held.root[1] + a.sin() * held.scale[1] * 8.,
         ];
     }
+    if let Some((anchor, angle)) = crate::hat_details::instrument(player, held.root, held.root[1] + 14., held.angle) {
+        (layer.anchor, layer.angle, layer.pivot_offset) = (anchor, angle, [0.; 2]);
+        layer.cell = [item.texture_x.into(), item.texture_y.into()];
+        layer.tint = if held.shadow { [0, 0, 0, 255] } else { color(player.extra.balloon.wash(held.tints.other)) };
+        result.push(layer);
+        return;
+    }
     // 5.63 `1404126a4`-`1404126ef`: PETANIM (7) every 200 ms, ANIM (4) every effect time.
     let mut frame = match item.visual_effect {
         7 => (held.ms / 200 & 1) as u32,
@@ -1344,6 +1400,8 @@ fn held_item<'a>(
             frame = (held.ms / period & 1) as u32;
         }
         0x23ea if !punching => frame += 1,
+        // `1404133a7`: a Geiger Counter in the hand of somebody irradiated.
+        0x89c if player.state[0] & 1 << 19 != 0 => frame = 2,
         0x12aa | 0x22f2 => frame = u32::from(punching),
         0x237a if !punching => frame = 0,
         0x24b4 | 0x285e if punching => frame = 1,
@@ -1720,6 +1778,26 @@ mod modern_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn forms_and_looks_change_the_height() {
+        let (_, _, mut player) = crate::avatar::tests::scene();
+        player.clothing = [0; 9];
+        player.clothing[3] = 10408;
+        assert_eq!(hover(&player, 0), 1.);
+        player.clothing[3] = 14068;
+        assert_eq!(hover(&player, 250), -17.);
+        player.body.may_2019 = 1 << 28;
+        assert_eq!(hover(&player, 0), -5.);
+        // Others who changed stand on the ground whatever they wear.
+        player.clothing = [0; 9];
+        player.clothing[3] = 10990;
+        player.clothing[5] = 10952;
+        player.body.may_2019 = 0;
+        assert_eq!(hover(&player, 0), -7.);
+        player.body.may_2019 = 1 << 10 | 1 << 11;
+        let changed = crate::clothing::transformations::form(&player).is_some();
+        assert_eq!(hover(&player, 0), if changed { 0. } else { -7. });
+    }
 
     #[test]
     fn a_balloon_hit_tints_the_skin_and_everything_worn_but_not_the_face() {

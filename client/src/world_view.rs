@@ -101,12 +101,8 @@ fn wrench_marker_indices<'a>(
         .get(selected as usize)
         .is_some_and(|item| item.action == 1);
     // Windows1402a020c quantizes the expanded collider, including right/bottom -1.
-    let x0 = ((player.position[0] - 64.) / 32.) as i32;
-    let y0 = ((player.position[1] - 64.) / 32.) as i32;
-    let x1 = ((player.position[0] + player.size[0] + 64. - 1.) / 32.) as i32 + 1;
-    let y1 = ((player.position[1] + player.size[1] + 64. - 1.) / 32.) as i32 + 1;
-    let columns = x0.clamp(0, world.width as i32)..x1.clamp(0, world.width as i32);
-    let rows = y0.clamp(0, world.height as i32)..y1.clamp(0, world.height as i32);
+    let reach = crate::build_grids::build_range(player);
+    let [columns, rows] = crate::build_grids::tiles_around(world, player, reach);
     rows.flat_map(move |y| {
         columns
             .clone()
@@ -1877,6 +1873,7 @@ impl WorldRenderer {
         .into_iter()
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
+            .chain(crate::hat_details::ASSETS)
             .chain(crate::tile_figures::ASSETS)
             .chain(crate::tile_emitters::ASSETS)
             .chain(crate::tile_files::ASSETS)
@@ -1891,7 +1888,7 @@ impl WorldRenderer {
             .chain(crate::small_details::ASSETS)
             .chain(crate::clothing::look_changes::ASSETS)
             .chain(crate::world_details::ASSETS)
-            .chain([crate::auction::SHEET])
+            .chain([crate::auction::SHEET, crate::tile_contents::CHEMICALS])
             .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::tile_extras_view::sheets(world))
             .chain(crate::particles::ASSETS)
@@ -2204,14 +2201,6 @@ impl WorldRenderer {
             true if crate::world_music::has_key(world, players.local().and_then(|p| p.user_id)) => Notes::Faint,
             true => Notes::Hidden,
         };
-        // Selection and eligibility are constant across all empty cells in this frame.
-        let placement = players.local().and_then(|player| {
-            let selected = db.records.get(inventory.selected as usize)?;
-            (!hud.menu_open
-                && crate::interaction::placeable(selected.action, world.serialization.is_some())
-                && inventory.quantity(inventory.selected) > 0)
-                .then(|| (player, crate::interaction::background(selected.action)))
-        });
         let user = players.local().and_then(|player| player.user_id);
         let sprite = |i: usize, background: bool| {
             let mut frame =
@@ -2331,30 +2320,6 @@ impl WorldRenderer {
                     if pass == TilePass::Background {
                         let at = camera.project([column as f32 * 32., row as f32 * 32.]);
                         crate::small_gaps::draw_glue(c, &self.textures, tile, at, size);
-                    }
-                    if pass == TilePass::Foreground && tile.foreground == 0 {
-                        if let Some((player, places_background)) = placement {
-                            let tx = column as f32 * 32.;
-                            let ty = row as f32 * 32.;
-                            let within = tx + 32. > player.position[0] - 64.
-                                && tx < player.position[0] + player.size[0] + 64.
-                                && ty + 32. > player.position[1] - 64.
-                                && ty < player.position[1] + player.size[1] + 64.;
-                            let overlaps = tx + 32. > player.position[0]
-                                && tx < player.position[0] + player.size[0]
-                                && ty + 32. > player.position[1]
-                                && ty < player.position[1] + player.size[1];
-                            if within && !overlaps && (!places_background || tile.background == 0) {
-                                let [gx, gy] = camera.project([tx, ty]);
-                                c.blit(
-                                    res.tex("game/tile_grid_overlay.rttex"),
-                                    Rect { x: 32., y: 0., w: 32., h: 32. },
-                                    Rect { x: gx, y: gy, w: size, h: size },
-                                    [255, 255, 255, 50],
-                                    false,
-                                );
-                            }
-                        }
                     }
                     for job in tile_jobs(pass, bg_item, fg_item).into_iter().flatten() {
                         let background = job.background;
@@ -2545,6 +2510,9 @@ impl WorldRenderer {
                             } || !background
                                 && main
                                 && self.extras.draw_tile(c, &self.textures, &camera, players, &spot);
+                            if let Some(place) = place.as_ref().filter(|_| !replaced) {
+                                crate::tile_contents::draw_behind(c, place);
+                            }
                             if replaced {
                                 // Suckers and glass blocks draw all of their own frames.
                             } else if place.is_some() && item.action == 49 {
@@ -2599,6 +2567,20 @@ impl WorldRenderer {
                                     sin_pulse_by_ms(now, 2000.) * 10.,
                                     pivot,
                                 );
+                            } else if !background
+                                && !shadow
+                                && let Some(layers) = crate::tile_contents::stacked(tile, db, i, now)
+                            {
+                                for ([x, y], up, painted) in layers {
+                                    c.blit_oriented(
+                                        texture,
+                                        Rect { x: x as f32 * 32., y: y as f32 * 32., w: 32., h: 32. },
+                                        Rect { x: tx, y: ty - up * scale, w: size, h: size },
+                                        if painted { tint } else { WHITE },
+                                        false,
+                                        flipped,
+                                    );
+                                }
                             } else if item.visual_effect == 44 {
                                 // Scroll: an additive section sliding down the sheet.
                                 let additive = std::mem::replace(&mut c.additive, true);
@@ -2683,6 +2665,7 @@ impl WorldRenderer {
                                     );
                                 }
                                 if !shadow
+                                    && (background || !crate::tile_contents::dancefloor(tile.foreground))
                                     && let Some((layer, alpha)) =
                                         pulse_layer(item, sprite(i, background), columns, column, row, ms)
                                 {
@@ -2873,6 +2856,18 @@ impl WorldRenderer {
             players.visual_time,
         );
         if !hud.menu_open {
+            crate::build_grids::Grids {
+                textures: &self.textures,
+                shared: &res.textures,
+                font: &res.big,
+                world,
+                db,
+                camera,
+                held: inventory.selected,
+                planter: inventory.planter[0],
+                now: players.visual_time,
+            }
+            .draw(c, players);
             if let Some(player) = players.local() {
                 for index in wrench_marker_indices(world, db, player, inventory.selected) {
                     let [x, y] = camera.project([

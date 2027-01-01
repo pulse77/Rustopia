@@ -250,3 +250,30 @@ fn icons_take_the_rainbow_and_the_skin_colour() {
     (item.visual_effect, item.action) = (25, 17);
     assert_eq!([0, 6].map(|s| state(s).tint(&item)), [[255, 0, 0, 255], [0, 255, 0, 255]]);
 }
+
+#[test]
+fn guild_items_are_drawn_in_layers() {
+    let mut seed = item(0, 19);
+    (seed.seed_color, seed.seed_overlay_color) = (0x1122_33ff, 0x4455_66ff);
+    let (cloth, print) = (item_color(seed.seed_color), item_color(seed.seed_overlay_color));
+    let mut flag = item(0, 17);
+    (flag.id, flag.texture_x, flag.texture_y) = (5838, 0, 1);
+    flag.name = b"Guild Flag - Tatters (Harlequin)".to_vec();
+    let of = |item: &ItemInfo, icon| {
+        let layers = guild_layers(item, Some(&seed), 16, icon)?;
+        Some(layers.iter().map(|l| (l.cell, l.tint)).collect::<Vec<_>>())
+    };
+    let pole = [([8, 12], WHITE), ([15, 15], WHITE)];
+    let cells = |c, p| [([0, 1], c), ([1, 1], c), ([6, 1], p), ([7, 1], p)];
+    assert_eq!(of(&flag, true).unwrap(), [&pole[..], &cells(cloth, print)].concat());
+    assert_eq!(of(&flag, false).unwrap(), [&pole[..], &cells(WHITE, WHITE)].concat());
+    flag.name = b"Guild Flag - Tatters".to_vec();
+    assert_eq!(of(&flag, false).unwrap()[4].0, [2, 1]);
+    (flag.id, flag.texture_y) = (5822, 11);
+    assert_eq!(of(&flag, false).unwrap().iter().map(|l| l.0).collect::<Vec<_>>(), [[12, 11], [13, 11], [14, 11], [15, 11]]);
+    (flag.id, flag.texture_x, flag.texture_y) = (5832, 4, 12);
+    assert_eq!(of(&flag, false).unwrap(), [([8, 12], WHITE)]);
+    assert_eq!(of(&flag, true), None);
+    flag.id = 5839;
+    assert_eq!(of(&flag, false), None);
+}

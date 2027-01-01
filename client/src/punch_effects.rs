@@ -459,6 +459,24 @@ pub fn hides_hand(player: &Player) -> bool {
     player.pose.interaction.as_ref().is_some_and(|a| !a.build && a.weapon.moves.hides)
 }
 
+/// `140412501`-`1404125f1`: the item in the hand is away while the punch throws it, and six
+/// items are never in the hand of the infected.
+pub fn thrown_away(player: &Player) -> bool {
+    let hand = player.looks()[HAND];
+    if player.state[0] & 1 << 16 != 0 && matches!(hand, 14144 | 10714 | 11118 | 12246 | 12248 | 14092) {
+        return true;
+    }
+    let punch = player.pose.interaction.as_ref().filter(|a| !a.build);
+    punch.is_some_and(|a| match a.weapon.kind {
+        15 | 35 | 37 | 55 | 82 | 191 => true,
+        53 => hand != 2906,
+        60 => !matches!(hand, 3214 | 9194),
+        105 => hand == 7650,
+        146 => hand == 9342,
+        _ => false,
+    })
+}
+
 fn spin(arm: &mut f32, dt: f32) {
     *arm = (*arm + dt * 1500.).rem_euclid(360.);
 }

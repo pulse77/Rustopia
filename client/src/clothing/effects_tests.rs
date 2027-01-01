@@ -421,3 +421,25 @@ fn some_classes_make_their_wearer_float() {
     p.custom.other = 12432;
     assert!(floats(&p));
 }
+
+#[test]
+fn the_first_auras_flicker_behind_the_body_in_place_of_their_icon() {
+    let db = items();
+    let fx = Effects::default();
+    for (item, size, from) in [(2722, 32, [7, 7]), (3114, 32, [9, 8]), (6284, 16, [2, 1]), (8026, 16, [4, 14])] {
+        let p = wearing(BACK, item);
+        assert_eq!(back(&p, &db, FIG, &fx), Some(vec![]));
+        let at = |ms| aura(&p, Figure { ms, ..FIG }).unwrap();
+        let [one, two] = [at(75), at(25)];
+        assert_eq!((one.cell, two.cell), (from, [from[0] + 1, from[1]]));
+        assert_eq!((one.size, one.anchor, one.tint[3]), ([size; 2], [100., 176.], 128));
+        assert_eq!(one.additive, item != 3114);
+        assert!([one, two].iter().all(|s| s.scale.iter().all(|v| (1.4..=1.6).contains(v))) && one.scale != two.scale);
+    }
+    // Neither the Prismatic Aura, nor a shadow, nor a ghost.
+    assert_eq!(aura(&wearing(BACK, 5020), FIG), None);
+    let mut p = wearing(BACK, 2722);
+    assert_eq!(aura(&p, Figure { shadow: true, ..FIG }), None);
+    p.state[0] |= 1 << 16;
+    assert_eq!(aura(&p, FIG), None);
+}

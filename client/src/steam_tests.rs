@@ -170,4 +170,11 @@ fn moving_machines_stretch_and_pump() {
         }
         assert_eq!(frames(&w.tiles[55], engine, [0, 0], false, false, NOW, 0), None);
     }
+    // Bellows squeeze to two fifths and swell a little, around their middle.
+    for (id, ms, size) in [(BELLOWS, 500, 12.8), (BELLOWS, 1500, 34.88), (RISER_BELLOWS, 500, 12.8)] {
+        w.tiles[55].foreground = id;
+        let r = frames(&w.tiles[55], engine, [0, 0], true, false, Duration::from_millis(ms), 0).unwrap()[0];
+        let (from, got) = if id == BELLOWS { (r[0], r[2]) } else { (r[1], r[3]) };
+        assert!((got - size).abs() < 0.01 && (from + got * 0.5 - 16.).abs() < 0.01, "{id} {ms}: {r:?}");
+    }
 }

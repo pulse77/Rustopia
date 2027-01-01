@@ -227,6 +227,9 @@ impl Step<'_> {
         self.walk(player, moved)?;
         self.sit_and_hide(player);
         if self.profile.modern() && !self.in_dungeon {
+            if player.local {
+                crate::leap_of_faith::update(player, self.world);
+            }
             player.idle_resend_check(self.world, self.items, self.now);
         }
         self.splash(player);

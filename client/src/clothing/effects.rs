@@ -461,7 +461,7 @@ impl Effects {
     }
 }
 
-pub(super) fn pulse(ms: u64, period: u64) -> f32 {
+pub(crate) fn pulse(ms: u64, period: u64) -> f32 {
     if period == 0 {
         return 0.;
     }
@@ -615,6 +615,42 @@ fn big_wings<'a>(sheet: &'a str, n: u32, fig: Figure, apart: f32, y: f32) -> Vec
     vec![left, Sprite { anchor: [fig.center + apart, y], flipped: true, ..left }]
 }
 
+/// The first auras: sheet, size of its cells, first of two cells. `IsAura` (5.63 `140668570`) also
+/// names the Prismatic Aura, which has its own class.
+fn classic_aura(item: u16) -> Option<(&'static str, u32, [u32; 2])> {
+    const ONE: &str = "game/particles.rttex";
+    const TWO: &str = "game/particles2.rttex";
+    Some(match item {
+        2722 => (ONE, 32, [7, 7]),
+        3114 => (ONE, 32, [9, 8]),
+        4970 => (ONE, 32, [4, 12]),
+        4972 => (ONE, 32, [6, 12]),
+        6284 => (TWO, 16, [2, 1]),
+        8024 => (TWO, 16, [6, 14]),
+        8026 => (TWO, 16, [4, 14]),
+        _ => return None,
+    })
+}
+
+/// `AvatarRenderer::Render` 5.63 `140402468`: an aura flickers behind the body, a little wider and
+/// higher or lower in every picture. All but the Black Aura add light; that one only darkens, and
+/// its picture is pure black, so the usual blending gives the same.
+pub fn aura(player: &Player, fig: Figure) -> Option<Sprite<'static>> {
+    let item = player.looks()[BACK];
+    let (asset, size, [x, y]) = classic_aura(item)?;
+    if fig.shadow || player.invisible || Motion::of(player).ghost {
+        return None;
+    }
+    // `SinPulseByMS(100)` above zero.
+    let second = u32::from((1..50).contains(&(fig.ms % 100)));
+    let mut rand = Rand::seeded(fig.ms as u32);
+    let high = rand.float(1.4, 1.6);
+    let scale = [rand.float(1.4, 1.6), high];
+    let at = [fig.center, fig.bottom - 24.];
+    let sprite = Sprite::new(asset, [x + second, y], at, 1, [255, 255, 255, 128]);
+    Some(Sprite { size: [size; 2], scale, flipped: false, additive: item != 3114, ..sprite })
+}
+
 /// The back item, when it is not an ordinary picture behind the wearer. An empty list means it
 /// is not drawn here at all.
 pub fn back<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, fx: &Effects) -> Option<Vec<Sprite<'a>>> {
@@ -704,6 +740,7 @@ pub fn back<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure, fx: &Effects
         }
         // Drawn elsewhere by the original, or not at all.
         3134 | 6004 | 7304 | 7910 | 9732 | 9956 => Some(Vec::new()),
+        _ if classic_aura(id).is_some() => Some(Vec::new()),
         _ => None,
     }
 }

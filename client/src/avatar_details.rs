@@ -156,6 +156,13 @@ impl StepEffects {
             }
             crate::hazards::set_effect_timer(below, SPIN_MS, now);
         }
+        let floor = items.records.get(usize::from(crate::tile_contents::DANCEFLOOR));
+        if let Some(floor) = floor.filter(|_| crate::tile_contents::dancefloor(below.foreground))
+            && player.grounded
+            && crate::hazards::remaining_ms(below, now) == 0
+        {
+            crate::hazards::set_effect_timer(below, floor.audio_volume.into(), now);
+        }
     }
 }
 

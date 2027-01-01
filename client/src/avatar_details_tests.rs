@@ -120,3 +120,18 @@ fn leaves_fly_once_per_visit() {
     steps.update(&mut world, &items, &player, ms(0), &mut particles);
     assert_eq!(particles.iter().filter(|p| p.kind == LEAF).count(), 2);
 }
+
+#[test]
+fn a_dancefloor_lights_up_again_once_its_light_is_out() {
+    let (mut world, _, mut player, over) = standing();
+    let mut items = crate::hazards::tests::database(6000);
+    items.records[usize::from(crate::tile_contents::DANCEFLOOR)].audio_volume = 250;
+    let below = over + world.width as usize;
+    world.tiles[below].foreground = 5474;
+    let (mut steps, mut particles) = (StepEffects::default(), Particles::default());
+    for (grounded, at, timer) in [(false, 1000, 0), (true, 1000, 1250), (true, 1200, 1250), (true, 1250, 1500)] {
+        player.grounded = grounded;
+        steps.update(&mut world, &items, &player, ms(at), &mut particles);
+        assert_eq!(world.tiles[below].effect_timer, ms(timer), "{at}");
+    }
+}

@@ -30,6 +30,8 @@ const LAMP: u16 = 3770;
 const SPIKES: u16 = 3772;
 const SIDE_SLIDER: u16 = 3262;
 const UP_SLIDER: u16 = 3264;
+const BELLOWS: u16 = 3266;
+const RISER_BELLOWS: u16 = 3268;
 
 /// Tile flags: a puff that has nowhere to go, flipped, and switched on.
 const KILL: u16 = 4;
@@ -456,6 +458,14 @@ pub fn frames(
             let out = if out < 0. { out / 10. } else { out };
             let side = if flipped { -out } else { out };
             Some(vec![if tile.foreground == UP_SLIDER { [0., -out, 32., 32.] } else { [side, 0., 32., 32.] }])
+        }
+        // `140463346`: bellows shrink and widen around their middle, one sideways and one upwards.
+        BELLOWS | RISER_BELLOWS if front => {
+            let ms = (now.as_millis() as u64 + (at[0] + at[1]) as u64 * 100) % 2000;
+            let sin = (ms as f32 / 2000. * std::f32::consts::TAU).sin() * 0.6;
+            let size = 32. * (1. - if sin < 0. { sin * 0.15 } else { sin });
+            let from = 16. - size * 0.5;
+            Some(vec![if tile.foreground == BELLOWS { [from, 0., size, 32.] } else { [0., from, 32., size] }])
         }
         _ => None,
     }

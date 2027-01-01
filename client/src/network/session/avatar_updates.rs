@@ -102,6 +102,7 @@ impl Session {
             let [primary, secondary] = [update.int(20)? as u32, update.int(12)? as u32];
             actor.apply_character_state([primary, secondary], values);
             actor.extra.punch_type = update.payload[1];
+            actor.extra.build_bonus = f32::from(update.payload[2]) - 128.;
             // 5.63 140521954: hair dye +0x2c, eye colour +0x30, pupil colour +0x08.
             actor.pose.appearance = crate::avatar_animation::Appearance {
                 hair_dye: update.int(0x2c)? as u32,

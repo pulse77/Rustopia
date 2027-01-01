@@ -1252,7 +1252,7 @@ impl Pet {
             self.draw_one(c, &Art { textures, texture, camera, seed, tint: style.tint }, look, owner, ghosts, time);
         }
         if let Some(target) = style.punch.filter(|_| self.item != 0x1a64) {
-            self.draw_arm(c, textures, camera, seed, target);
+            self.draw_arm(c, textures, camera, target);
         }
     }
 
@@ -1262,7 +1262,6 @@ impl Pet {
         c: &mut Canvas,
         textures: &HashMap<String, TextureData>,
         camera: &Camera,
-        seed: Option<&crate::items::ItemInfo>,
         target: [f32; 2],
     ) {
         let Some(arm) = textures.get("game/player_puncharm.rttex") else { return };
@@ -1277,7 +1276,8 @@ impl Pet {
         };
         let pivot = camera.project(from);
         let [w, h] = [20. * w * camera.zoom, 48. * h * camera.zoom];
-        let tint = seed.map_or([255; 4], |s| crate::avatar_render::color(s.seed_color));
+        // `140401a69`: the Living Dead Remote's pet has an arm of its own colour.
+        let tint = crate::avatar_render::color(if self.item == 4332 { 0xd5bb_bfff } else { 0xc0d1_6aff });
         let dst = Rect { x: pivot[0] - w * 0.5, y: pivot[1], w, h };
         let src = Rect { x: 180., y: 0., w: 20., h: 48. };
         c.blit_rotated(arm, src, dst, tint, false, dy.atan2(dx).to_degrees() - 90., pivot);

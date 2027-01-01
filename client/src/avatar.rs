@@ -124,6 +124,9 @@ pub struct Player {
     pub hand_emitters: crate::clothing::hand_emitters::State,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
+    /// What swings at the hat.
+    pub hanging: crate::hat_details::Hanging,
+    pub fall: crate::leap_of_faith::Fall,
     /// Items that change the wearer into something else.
     pub forms: crate::clothing::transformations::State,
     /// What it leaves behind when it dies.
@@ -343,6 +346,8 @@ pub struct AvatarExtra {
     /// m_punchType (header byte 1), read when this avatar punches someone.
     pub knockback_power: f32,
     pub punch_type: u8,
+    /// m_buildRangeMod: blocks the server adds to the local player's build range.
+    pub build_bonus: f32,
     /// The worn item that has transformed (`OnSetItemTransform` 5.63 140511e50), or 0.
     pub item_transform: u16,
     /// m_audioTimer: OnPaintTile 140b7bcd0 and OnTileBePaintballed 140b7eac0 play
@@ -625,6 +630,8 @@ impl Player {
             hand_emitters: Default::default(),
             body: Default::default(),
             styles: Default::default(),
+            hanging: Default::default(),
+            fall: Default::default(),
             forms: Default::default(),
             deaths: Default::default(),
             shades: Default::default(),
@@ -863,6 +870,15 @@ impl Player {
         } else {
             false
         }
+    }
+    /// `AddNetworkFlag`: flags of the next movement packet, which goes out at once.
+    pub(crate) fn report(&mut self, flags: u32) {
+        self.pending_flags |= flags;
+        self.force_send = true;
+    }
+    #[cfg(test)]
+    pub(crate) fn take_reported(&mut self) -> u32 {
+        std::mem::take(&mut self.pending_flags)
     }
     pub fn respawned(&mut self) {
         self.dead = false;
@@ -1888,12 +1904,14 @@ impl Player {
         self.pose.trots = crate::clothing::mounts::is_horse(self.clothing[3]) && self.clothing[3] != 1012;
         let before = (self.pose.body_frame, self.pose.angles);
         let dance = crate::clothing::area_items::before(self, dt);
+        crate::hat_details::before_pose(self);
         self.pose.update(grounded, vx, vy, dt);
         crate::clothing::area_items::after(self, &dance, dt);
         crate::state_looks::after_pose(self, dt);
         self.end_death();
         crate::special_deaths::update(self, self.pose.clock, dt);
         crate::hit_marks::update(self, dt);
+        crate::hat_details::update(self, dt);
         let mut flashes = self.flashes;
         flashes.update(self, self.jump_wings & 0x400_0000 != 0, dt);
         self.flashes = flashes;

@@ -126,7 +126,7 @@ pub fn raised(id: u16) -> bool {
 /// classes of horses have a height of their own (`GetAvatarOffset`).
 fn aloft(player: &Player) -> f32 {
     match player.looks()[SHOES] {
-        _ if ghost(player) => 0.,
+        _ if ghost(player) || player.body.may_2019 & 1 << 7 != 0 => 0.,
         // `hover` and the `lift` of their classes have all of it.
         1496 | 3230 | 6298 | 7762 | 9134 | 9648 | 10668 | 10688 | 10878 | 10890 | 11140 | 11904 => 0.,
         1740 | 6966 => -4.,

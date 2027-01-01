@@ -13,6 +13,9 @@ use std::{collections::HashMap, time::Duration};
 type Textures = HashMap<String, TextureData>;
 
 const CHI_HARMONIZER: u16 = 5258;
+const CHEMSYNTH_TANK: u16 = 4432;
+/// The labels of the chemicals, 8 by 4 pixels each.
+pub(crate) const CHEMICALS: &str = "game/chem_col.rttex";
 const DISPLAY_BLOCK: u16 = 2946;
 const ART_CANVAS: u16 = 3528;
 
@@ -577,6 +580,70 @@ pub(crate) fn draw_behind_glass(c: &mut Canvas, textures: &Textures, db: &ItemDa
     true
 }
 
+/// The Winterfest Dancefloor and its five colours share the pictures beside the first one.
+pub(crate) const DANCEFLOOR: u16 = 5398;
+pub(crate) fn dancefloor(item: u16) -> bool {
+    item == DANCEFLOOR || (5470..=5478).contains(&item) && item % 2 == 0
+}
+
+/// Tiles that draw their own pictures in place of the usual one: cell, how far up in world
+/// pixels, and whether paint colours it.
+pub(crate) fn stacked(tile: &Tile, db: &ItemDatabase, index: usize, now: Duration) -> Option<Vec<([u32; 2], f32, bool)>> {
+    let lit = crate::hazards::remaining_ms(tile, now) > 0;
+    let id = tile.foreground;
+    let item = db.records.get(usize::from(if dancefloor(id) { DANCEFLOOR } else { id }))?;
+    let cell = |add: u32| [u32::from(item.texture_x) + add, u32::from(item.texture_y)];
+    if dancefloor(id) {
+        // `140460382`: dark glass, and a light while somebody steps on it. The first floor takes
+        // another of the five colours every time its light goes out.
+        let colour = if id == DANCEFLOOR {
+            let seed = (index as u32).wrapping_mul(0x9e37_79b1) ^ tile.effect_timer.as_millis() as u32;
+            Rand::seeded(seed).next() as u32 % 5
+        } else {
+            u32::from(id - 5470) / 2
+        };
+        let mut all = vec![(cell(6), 0., false)];
+        all.extend(lit.then(|| (cell(1 + colour), 0., false)));
+        return Some(all);
+    }
+    // `140460b9e`: the puppet of a Jack-in-the-Box jumps out.
+    (id == 5364).then(|| {
+        let mut all = vec![(cell(0), 0., true)];
+        all.extend(lit.then(|| (cell(1), 30., true)));
+        all
+    })
+}
+
+/// The colour of a chemical in a Chemsynth Tank.
+fn chemical(item: u32) -> u32 {
+    match item {
+        0x39c => 1,
+        0x392 => 2,
+        0x398 => 3,
+        0x396 => 4,
+        _ => 0,
+    }
+}
+
+/// `14045e386`: what a Chemsynth Tank holds, behind its glass.
+pub(crate) fn draw_behind(c: &mut Canvas, p: &Place) {
+    if p.item.id != u32::from(CHEMSYNTH_TANK) {
+        return;
+    }
+    if let Some(held) = known(p.tile, 53).and_then(|bytes| word(bytes, 0)).filter(|&item| item != 0) {
+        p.cell(c, [7 + chemical(held), 9], p.tint, false);
+    }
+}
+
+/// `140465669`: the label with the chemical a Chemsynth Tank has to hold.
+fn draw_wanted(c: &mut Canvas, textures: &Textures, p: &Place) {
+    let wanted = known(p.tile, 53).and_then(|bytes| word(bytes, 4)).filter(|&item| item != 0);
+    let (Some(wanted), Some(sheet)) = (wanted.map(chemical), textures.get(CHEMICALS)) else { return };
+    let (k, from) = (p.zoom(), [(wanted & 1) as f32 * 8., (wanted >> 1) as f32 * 4.]);
+    let to = Rect { x: p.rect.x + 12. * k, y: p.rect.y + 27. * k, w: 8. * k, h: 4. * k };
+    c.blit(sheet, Rect { x: from[0], y: from[1], w: 8., h: 4. }, to, WHITE, false);
+}
+
 /// Everything DrawTile adds after the base sprite, in its order.
 pub(crate) fn draw_over(c: &mut Canvas, textures: &Textures, db: &ItemDatabase, p: &Place) {
     draw_chi(c, textures, db, p);
@@ -586,6 +653,7 @@ pub(crate) fn draw_over(c: &mut Canvas, textures: &Textures, db: &ItemDatabase, 
     match p.item.action {
         87 => draw_mount(c, textures, db, p),
         66 => draw_forge(c, p),
+        96 => draw_wanted(c, textures, p),
         _ => {}
     }
     if p.item.id == u32::from(DISPLAY_BLOCK) && p.detail >= 0.5 {
@@ -854,5 +922,36 @@ mod tests {
         let mut c = Canvas::new(1280, 768);
         renderer.draw_with_hud(&mut c, &res, &w, &db, &players, &Default::default(), &hud, &[]);
         c.write_png(std::path::Path::new("target/tile-contents.png")).unwrap();
+    }
+
+    #[test]
+    fn dancefloors_and_jacks_draw_their_own_pictures() {
+        let mut db = crate::hazards::tests::database(6000);
+        (db.records[5398].texture_x, db.records[5398].texture_y) = (6, 14);
+        (db.records[5364].texture_x, db.records[5364].texture_y) = (14, 6);
+        let mut t = tile(0, vec![]);
+        let get = |t: &Tile| stacked(t, &db, 7, Duration::from_secs(1));
+        assert_eq!(get(&t), None);
+        for (id, lit) in [(5470, 7), (5472, 8), (5474, 9), (5476, 10), (5478, 11)] {
+            t.foreground = id;
+            t.effect_timer = Duration::ZERO;
+            assert_eq!(get(&t), Some(vec![([12, 14], 0., false)]));
+            t.effect_timer = Duration::from_secs(2);
+            assert_eq!(get(&t), Some(vec![([12, 14], 0., false), ([lit, 14], 0., false)]));
+        }
+        // The first floor changes its colour from one light to the next.
+        t.foreground = DANCEFLOOR;
+        let mut seen = std::collections::HashSet::new();
+        for ms in 0..60 {
+            t.effect_timer = Duration::from_millis(2000 + ms * 250);
+            seen.insert(get(&t).unwrap()[1].0[0]);
+        }
+        assert_eq!(seen, (7..12).collect());
+        t.foreground = 5364;
+        assert_eq!(get(&t), Some(vec![([14, 6], 0., true), ([15, 6], 30., true)]));
+        t.effect_timer = Duration::ZERO;
+        assert_eq!(get(&t), Some(vec![([14, 6], 0., true)]));
+        assert!(!dancefloor(5471) && !dancefloor(5480));
+        assert_eq!([0x392, 0x394, 0x396, 0x398, 0x39c].map(chemical), [2, 0, 4, 3, 1]);
     }
 }

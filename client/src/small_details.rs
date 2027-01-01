@@ -250,6 +250,14 @@ const WHITE: [u8; 4] = [255; 4];
 fn layers(item: &ItemInfo, next: Option<&ItemInfo>, clock: Option<Duration>) -> Option<Vec<Layer>> {
     let colour = |pick: fn(&ItemInfo) -> u32| next.map_or(WHITE, |seed| item_color(pick(seed)));
     let own = |tint| Layer { cell: [0, 0], tint };
+    // `14045aef8`, `1404393c7`: the glass of the Justice Lens over its frame; `14045bef3`: the
+    // tail of a Comet Beanie that lies in the world.
+    if item.id == 15698 {
+        return Some(vec![own(WHITE), Layer { cell: [1, 0], tint: colour(|seed| seed.seed_color) }]);
+    }
+    if item.id == 2044 && clock.is_some() {
+        return Some(vec![own(WHITE), Layer { cell: [1, 0], tint: WHITE }]);
+    }
     Some(match item.visual_effect {
         // Super clothes, crystal wings, high heels and silkworms: two colours.
         effect @ (20 | 22 | 27 | 38 | 39) => {
@@ -260,6 +268,53 @@ fn layers(item: &ItemInfo, next: Option<&ItemInfo>, clock: Option<Duration>) -> 
         // What lies behind the item is in the row below.
         26 => vec![Layer { cell: [0, 1], tint: WHITE }, own(WHITE)],
         36 => vec![own(colour(|seed| seed.seed_overlay_color))],
+        _ => return None,
+    })
+}
+
+const GUILD_LOCK: u32 = 5814;
+/// The patterns of guild flags, each two cells after the one before.
+const PATTERNS: [&str; 10] = [
+    "", "(Filigree)", "(Harlequin)", "(Plaid)", "(Cross)", "(Slant)", "(Panel)", "(Stripe)", "(Flame)", "(Division)",
+];
+
+/// The pictures of guild items, cells of their sheet of `columns`, back to front: 5.63 DrawObject
+/// `14045b203`-`14045be90`, RenderGUIItem `14043976a`-`14043a04f`. Cloth and pattern have the
+/// colours of the seed on an icon of the interface (`icon`), and none in the world.
+fn guild_layers(item: &ItemInfo, next: Option<&ItemInfo>, columns: u32, icon: bool) -> Option<Vec<Layer>> {
+    let own = [u32::from(item.texture_x), u32::from(item.texture_y)];
+    let plain = |cell| Layer { cell, tint: WHITE };
+    let linear = |at: u32, tint| Layer { cell: [at % columns.max(1), at / columns.max(1)], tint };
+    let [cloth, pattern] = match next.filter(|_| icon) {
+        Some(seed) => [item_color(seed.seed_color), item_color(seed.seed_overlay_color)],
+        None => [WHITE; 2],
+    };
+    Some(match item.id {
+        GUILD_LOCK => vec![plain(own), plain([4, 0]), plain([7, 0])],
+        5822 | 5824 | 5826 | 5828 => {
+            let first = own[1] * columns + 12;
+            vec![
+                linear(first, cloth),
+                linear(first + 1, cloth),
+                linear(first + 2, pattern),
+                linear(first + 3, pattern),
+            ]
+        }
+        5830 | 5832 if !icon => vec![plain([own[0] + 4, own[1]])],
+        5834..=5932 if item.id % 2 == 0 => {
+            let first = own[1] * columns + own[0];
+            let name = String::from_utf8_lossy(&item.name);
+            let index = PATTERNS.iter().skip(1).position(|p| name.contains(p)).map_or(0, |i| i as u32 + 1);
+            let top = first + 2 + index * 2;
+            vec![
+                plain([8, 12]),
+                plain([15, 15]),
+                linear(first, cloth),
+                linear(first + 1, cloth),
+                linear(top, pattern),
+                linear(top + 1, pattern),
+            ]
+        }
         _ => return None,
     })
 }
@@ -340,10 +395,20 @@ pub fn draw_item(
         }
         return true;
     }
-    let Some(mut layers) = layers(item, next, clock) else { return false };
-    let Some((sheet, src)) = icon_source(textures, item) else { return false };
+    let Some((sheet, mut src)) = icon_source(textures, item) else { return false };
+    let guild = guild_layers(item, next, sheet.original_width / src.w as u32, clock.is_none());
+    let guild_item = guild.is_some();
+    if guild_item {
+        (src.x, src.y) = (0., 0.);
+    }
+    let Some(mut layers) = guild.or_else(|| layers(item, next, clock)) else { return false };
     if shadow {
-        layers = vec![Layer { cell: [0, 0], tint: WHITE }];
+        // A guild item's shadow is as dark as its layers together.
+        if guild_item {
+            layers.iter_mut().for_each(|layer| layer.tint = WHITE);
+        } else {
+            layers = vec![Layer { cell: [0, 0], tint: WHITE }];
+        }
     }
     for layer in layers {
         let src = Rect { x: src.x + layer.cell[0] as f32 * src.w, y: src.y + layer.cell[1] as f32 * src.h, ..src };
