@@ -52,6 +52,7 @@ fn followers_sit_where_the_original_puts_them() {
         (PROMETHEUS, [4, 22], [-44., -56.]),
         (MINOKAWA, [11, 5], [-52., -72.]),
         (FIREBALL, [3, 26], [19., -7.]),
+        (LEGENDARY_OWL, [0, 1], [-52., -72.]),
     ] {
         let (mut pet, owner) = scene(item);
         run(&mut pet, &owner, 40);

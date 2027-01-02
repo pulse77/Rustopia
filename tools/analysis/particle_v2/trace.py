@@ -580,7 +580,8 @@ def intern(e):
 def fv(e):
     if e[0]=='v': return frozenset([e[1]])
     if e[0] in('f','i','cb'): return frozenset()
-    r=frozenset()
+    # These follow the clock: both sides of a branch on them happen.
+    r=frozenset(['clock']) if e[0] in('pulse','spulse','rainbow') else frozenset()
     for x in e[1:]: r|=fv(x)
     return r
 def nonneg(e):

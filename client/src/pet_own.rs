@@ -21,6 +21,7 @@ const WOLVES: [u16; 2] = [11704, 11706];
 const THIEF_MASK: u16 = 13116;
 const PROMETHEUS: u16 = 13686;
 const MINOKAWA: u16 = 12640;
+const LEGENDARY_OWL: u16 = 11142;
 const FIREBALL: u16 = 12180;
 const CLOUD: u16 = 12350;
 const TURKEY: u16 = 11354;
@@ -31,7 +32,7 @@ const DANCER: u16 = 14342;
 const RAVENS: u16 = 7648;
 const OWLS: u16 = 12304;
 const GUARDS: u16 = 6756;
-pub(super) const ALL: [u16; 27] = [
+pub(super) const ALL: [u16; 28] = [
     KOALA,
     CARE_PEAR,
     WALKERS[0],
@@ -48,6 +49,7 @@ pub(super) const ALL: [u16; 27] = [
     THIEF_MASK,
     PROMETHEUS,
     MINOKAWA,
+    LEGENDARY_OWL,
     FIREBALL,
     CLOUD,
     TURKEY,
@@ -87,6 +89,7 @@ pub(super) fn sheet(item: u16) -> Option<&'static str> {
         THIEF_MASK => LARGE8,
         PROMETHEUS => PLAYER_PET,
         MINOKAWA => LARGE7,
+        LEGENDARY_OWL => "game/ld_lolw.rttex",
         FIREBALL | TURKEY | BLIMP => PARTICLES9,
         CLOUD => LARGE6,
         _ => return None,
@@ -136,6 +139,11 @@ fn trail(item: u16) -> Option<Trail> {
             Trail { offset: [-28., -56.], speed: [350., 300.], far: 250., feet: 16., ..slow }
         }
         MINOKAWA => Trail { offset: [-36., -72.], speed: [350., 40.], far: 250., steps: 12, ease: [1., 0.], ..slow },
+        // `State`, 5.63 1401baaf1.
+        LEGENDARY_OWL => {
+            let ease = [1., 0.];
+            Trail { offset: [-36., -72.], speed: [350., 40.], far: 250., steps: 12, ease, feet: 16. }
+        }
         FIREBALL => Trail { offset: [35., -7.], speed: [450., 360.], steps: 10, ease: [0.15, 0.3], ..slow },
         _ => return None,
     })
@@ -370,6 +378,7 @@ impl Pet {
                 self.left = own.steps[0].left;
             }
             THIEF_MASK | PROMETHEUS => self.left = own.steps[0].left,
+            LEGENDARY_OWL => (self.left, self.vel) = (own.steps[0].left, own.steps[0].speed),
             FIREBALL => {
                 let [vx, vy] = own.steps[0].speed;
                 if vx.hypot(vy) > 0.01 && !punching {
@@ -619,7 +628,9 @@ impl Pet {
                 };
                 all(vec![cell(cells.at(ms), at, left)])
             }
-            BLOOD_DRAGON | 11704 | 11706 | THIEF_MASK | PROMETHEUS | MINOKAWA => all(self.follower(owner, ms)),
+            BLOOD_DRAGON | 11704 | 11706 | THIEF_MASK | PROMETHEUS | MINOKAWA | LEGENDARY_OWL => {
+                all(self.follower(owner, ms))
+            }
             FIREBALL => {
                 let mut ball = Cell { centred: true, angle: own.angle, ..cell([3, 26], own.at, false) };
                 if let Some((target, elapsed)) = owner.punch {
@@ -728,6 +739,13 @@ impl Pet {
                 let first = Cell { cell: cells.at(ms), ..base };
                 let by = if self.item == MINOKAWA { 32. } else { -48. };
                 let second = self.twin.map(|_| Cell { at: [own.at[0] + by * side, own.at[1]], ..first });
+                std::iter::once(first).chain(second).collect()
+            }
+            // `LegendaryOwlRenderObject::GetCurrentAnimation`, 5.43 1408665b0.
+            LEGENDARY_OWL => {
+                let row = if punching { 3 } else { 1 + i32::from(moves) };
+                let first = Cell { cell: Cells(row, &[0, 1, 2, 3], 100).at(ms), ..base };
+                let second = self.twin.map(|_| Cell { at: [own.at[0] + 32. * side, own.at[1]], ..first });
                 std::iter::once(first).chain(second).collect()
             }
             BLOOD_DRAGON => {

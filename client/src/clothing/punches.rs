@@ -35,17 +35,25 @@ const STEALTH_DEVICE: u16 = 10048;
 /// The slot and the item of a punch type, if this file has it.
 fn puncher(kind: u8, looks: &[u16; 9]) -> Option<u16> {
     let (slot, items): (usize, &[u16]) = match kind {
+        // These classes have type 0, so an ordinary punch is theirs, and no other.
+        0 if looks[PANTS] == 12392 => (PANTS, &[12392]),
+        0 => (4, &[11768]),
         SPACE_ROVER => (5, &[10996]),
         MATRIX_VISOR => (4, &[11384]),
         SANTAS_SACK => (6, &[11458]),
         241 => (0, &[11814, 12302, 13324]),
-        243 => (2, &[11704, 11706, 12392]),
-        245 => (4, &[11562, 11768, EYE_OF_BALOR, NEUROVISION, NEUROVISION_DARK, CRIMSON_MASK]),
+        243 => (2, &[11704, 11706]),
+        245 => (4, &[11562, EYE_OF_BALOR, NEUROVISION, NEUROVISION_DARK, CRIMSON_MASK]),
         248 => (8, &[11818, 12000, 12240, 12564]),
         _ => return None,
     };
     Some(looks[slot]).filter(|id| items.contains(id))
 }
+
+/// `OnPunchStart` of these asks `ToggleEmitter` for theirs: not again before the last one is over.
+const TOGGLED: [u16; 11] = [
+    11384, 11562, 11704, 11706, 11818, 12000, 12302, 12392, 12564, NEUROVISION, NEUROVISION_DARK,
+];
 
 /// The sound the class plays instead of the ordinary punch, where `clothing::own_punches::voice` has none.
 pub fn voice(kind: u8, looks: &[u16; 9]) -> Option<Voice> {
@@ -196,7 +204,10 @@ pub fn update(player: &mut Player) {
         let body = Body::of(player);
         state.origin = [body.middle, body.bottom];
         for emit in start(player, item, target, &mut state) {
-            let emit = finish(player, emit);
+            if emit.runs_on && !fresh {
+                continue;
+            }
+            let emit = Emit { runs_on: false, waits: TOGGLED.contains(&item), ..finish(player, emit) };
             player.v2.emit(emit);
         }
         player.clothing_punches = state;
@@ -252,7 +263,8 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
         // 1407f1580.
         11384 => {
             let [x, y] = visor(player);
-            vec![aimed(0x400, [feet[0] + x, feet[1] + y])]
+            let muzzle = Emit { offset: [x, y], rides: true, ..Emit::new(0x3ff, feet) };
+            vec![muzzle, aimed(0x400, [feet[0] + x, feet[1] + y])]
         }
         // 140715e40. The sack hangs behind someone looking left only by this offset.
         11458 => {
@@ -264,10 +276,10 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
                 ..aimed(0x407, [feet[0] + aside, feet[1] + up * sy])
             }]
         }
-        // 1409c97a0; the muzzle is in `lasting`.
+        // 1409c97a0.
         11562 if player.pet.item != 0 => {
             let (pet, offset) = blood_dragon(player);
-            vec![Emit { offset, ..aimed(0x440, pet) }]
+            vec![Emit { offset, ..Emit::new(0x43f, pet) }, Emit { offset, ..aimed(0x440, pet) }]
         }
         // MysticWolfRenderObject::State::ActivatePunchParticles 1407d29a0. The leap of the wolf
         // is in `clothing::mask_punches`.
@@ -277,7 +289,9 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
                 offset: [0., 16.],
                 angle: f32::from(target[0] < pet[0]),
                 variant: i32::from(item == 11706),
-                ..Emit::new(0x484, [pet[0], pet[1] - 16.])
+                // Not again while the wolf is still at it, `OnPunchStart`.
+                runs_on: true,
+                ..Emit::new(0x484, [pet[0], pet[1] - 32.])
             }]
         }
         // Three pictures in turn.
@@ -337,7 +351,7 @@ fn start(player: &Player, item: u16, target: [f32; 2], state: &mut State) -> Vec
 /// The pet's middle, and its mouth from there: 20 ahead and 2 up.
 fn blood_dragon(player: &Player) -> ([f32; 2], [f32; 2]) {
     let [x, y] = player.pet.pos;
-    ([x, y - 16.], [if player.pet.left { -20. } else { 20. }, -2.])
+    ([x, y - 32.], [if player.pet.left { -20. } else { 20. }, -2.])
 }
 
 /// The emitter that runs for as long as the punch does.
@@ -353,11 +367,6 @@ fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Option<Emit> {
             // away from its owner.
             let back = if pet.left && !(still && pet.pos[0] < body.middle) { 12. } else { -12. };
             Emit { target, ..Emit::new(0x3fe, [x + back + pet.vel[0], y - 12. + pet.vel[1]]) }
-        }
-        11384 => Emit { offset: visor(player), ..Emit::new(0x3ff, feet) },
-        11562 if player.pet.item != 0 => {
-            let (pet, offset) = blood_dragon(player);
-            Emit { offset, ..Emit::new(0x43f, pet) }
         }
         12000 => Emit { offset: spirit(player), angle: body.dir, ..Emit::new(0x4d8, feet) },
         // OceanAura 1407f3290: it stays where the punch began.

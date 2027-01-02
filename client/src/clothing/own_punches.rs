@@ -362,11 +362,6 @@ fn sends(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut
         }
         14050 | 16308 => out.0.extend(crate::clothing::baton::start(player, target, [sx, sy])),
         crate::clothing::soulbinder::ITEM => crate::clothing::soulbinder::start(player),
-        // Cape of Dunes, 5.63 140355630.
-        12834 | 12836 => {
-            let variant = i32::from(item == 12836);
-            out.plain(Emit { variant, ..Emit::new(0x5b9, [body.middle, body.bottom - 20. * sy]) });
-        }
         // Scepter of Shadows, 5.63 1400a4cc0.
         12862 => {
             let [x, y] = body.on_seat(player).hand(player.pose.angles[1], 0., 0.);

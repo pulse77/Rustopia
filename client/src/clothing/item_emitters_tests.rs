@@ -197,6 +197,7 @@ fn hair_spirits_sledges_and_the_trident_have_their_emitters() {
         (SHOES, 11456, &[], &[0x417, 0x418]),
         (HAND, 13638, &[0x68a], &[]),
         (HAND, 10052, &[0x1cb], &[0x1cb]),
+        (SHOES, 6376, &[], &[0x48]),
         (HAIR, 5482, &[], &[]),
     ] {
         let mut p = wearing(&[(slot, item)]);

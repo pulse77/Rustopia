@@ -529,9 +529,13 @@ fn hand(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
                 let angle = bearing(body.at(0., -16. * sy), target);
                 let kind = 0x116 + u32::from(id - 9116) / 2;
                 held.push((slot(id, 0), Emit { angle, ..Emit::new(kind, crate::clothing::emitters::slot_place(player)) }, None));
-            } else if player.pose.state == AnimationState::Idle && state.rand.int(0, 50) == 0 {
-                let at = body.hand(arms[1], 6., 14.);
-                sent.push(Emit { angle: arms[1], ..Emit::new(0x11d, at) });
+            } else if player.pose.state == AnimationState::Idle {
+                for _ in 0..super::draws(player) {
+                    if state.rand.int(0, 50) == 0 {
+                        let at = body.hand(arms[1], 6., 14.);
+                        sent.push(Emit { angle: arms[1], ..Emit::new(0x11d, at) });
+                    }
+                }
             }
         }
         // `DiamondDogRenderObject`.
@@ -683,7 +687,7 @@ fn rest(player: &Player, seen: &Seen, state: &mut State, held: &mut Held, sent: 
         }
         // `AllYouCanEatBibRenderObject`: crumbs while the wearer punches.
         10260 if seen.punching && !seen.away && !unseen && state.due(0, 0, 200, 600) => {
-            sent.push(Emit { offset: [0., -14.], ..Emit::new(0x21b, middle) });
+            sent.push(Emit { offset: [0., -14.], rides: true, ..Emit::new(0x21b, middle) });
         }
         _ => {}
     }

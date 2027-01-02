@@ -39,6 +39,8 @@ pub struct Wearer {
     pub arms: [f32; 2],
     /// The middle of the pet, when there is one.
     pub pet: Option<[f32; 2]>,
+    /// How fast a pet goes that flies after its wearer by itself.
+    pub pet_speed: [f32; 2],
     pub net_id: i32,
 }
 impl Wearer {
@@ -52,6 +54,7 @@ impl Wearer {
             size,
             arms: player.pose.angles,
             pet: (player.pet.item != 0).then(|| player.pet.centre()),
+            pet_speed: player.pet.vel,
             net_id: player.net_id,
         }
     }

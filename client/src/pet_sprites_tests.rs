@@ -15,7 +15,7 @@ fn first(pet: &Pet, owner: &Owner, ms: u64) -> ([i32; 2], bool) {
 #[test]
 fn every_known_pet_has_a_render_object_and_draws_something() {
     let known: Vec<u16> = OWN_RENDERER.iter().copied().filter(|&i| knows(i)).collect();
-    assert_eq!(known.len(), 41);
+    assert_eq!(known.len(), 40);
     let punch = Some(([900., 480.], 0.1));
     for item in known {
         let (mut pet, mut owner) = scene(item);
@@ -91,13 +91,3 @@ fn a_spirit_fades_near_its_owner() {
     assert_eq!(parts(&pet, &owner, 0)[0].alpha, 1.);
 }
 
-#[test]
-fn the_owl_has_a_row_for_rest_flight_and_attack() {
-    let (mut pet, mut owner) = scene(LEGENDARY_OWL);
-    assert_eq!([0, 100, 300].map(|ms| first(&pet, &owner, ms).0), [[0, 1], [1, 1], [3, 1]]);
-    pet.steps[0].speed = [90., 0.];
-    assert_eq!(first(&pet, &owner, 0).0, [0, 2]);
-    owner.punch = Some(([500., 0.], 0.1));
-    assert_eq!(first(&pet, &owner, 0).0, [0, 3]);
-    assert_eq!(sheet(LEGENDARY_OWL), (Some("game/ld_lolw.rttex"), 64.));
-}

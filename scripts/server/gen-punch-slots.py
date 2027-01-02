@@ -50,7 +50,7 @@ for line in evidence.read_text(encoding="utf-8").splitlines()[1:]:
 # These have type 0 themselves, but clothing::punch_types takes their slot's type away until they
 # have transformed the wearer, or draws a punch for it (5.63 1403c447b to 1403c4ea1).
 CHANGED = {
-    14028, 11554, 11556, 11558, 11560, 11768, 12392, 12646, 12648, 12650, 12872, 12874, 13196, 13220,
+    14028, 11554, 11556, 11558, 11560, 12646, 12648, 12650, 12872, 12874, 13196, 13220,
     13892, 13894, 13896, 14068, 14070,
 }  # fmt: skip
 

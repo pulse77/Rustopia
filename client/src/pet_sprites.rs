@@ -37,9 +37,7 @@ const WASP: u16 = 11284;
 const AURORA: u16 = 13220;
 const PINEAPPLE: u16 = 9654;
 const CAPUCHIN: u16 = 10064;
-const LEGENDARY_OWL: u16 = 11142;
-const OTHERS: [u16; 15] = [
-    LEGENDARY_OWL,
+const OTHERS: [u16; 14] = [
     GUZZLER,
     SPIRIT,
     PIRATE_SHIP,
@@ -175,7 +173,6 @@ pub(super) fn sheet(item: u16) -> (Option<&'static str>, f32) {
         NEWS_VAN => (Some("game/pets/p_tvan.rttex"), 32.),
         WASP => (Some("game/pets/p_pows.rttex"), 32.),
         MANTA_RAY => (Some("game/tf_page1.rttex"), 64.),
-        LEGENDARY_OWL => (Some("game/ld_lolw.rttex"), 64.),
         _ => (None, 32.),
     }
 }
@@ -282,11 +279,6 @@ fn other(pet: &Pet, owner: &Owner) -> Option<(Cells, bool)> {
             (cells, pet.face_step())
         }
         SPIRIT => (Cells(0, &[0], 1), pet.left),
-        // `LegendaryOwlRenderObject::GetCurrentAnimation`, 5.43 1408665b0.
-        LEGENDARY_OWL => {
-            let row = if punching { 3 } else { 1 + i32::from(vx.abs() > 0.1) };
-            (Cells(row, &[0, 1, 2, 3], 100), step.left)
-        }
         PIRATE_SHIP if punching => (Cells(0, &[3, 4], 200), owner.left),
         PIRATE_SHIP => (Cells(0, &[0, 1, 2], 200), pet.face_step()),
         PARROT => {

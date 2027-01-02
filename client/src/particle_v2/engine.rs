@@ -1361,7 +1361,9 @@ impl System {
         }
         e.vars.timer -= dt;
         e.vars.elapsed_lifetime += dt;
-        if e.vars.timer <= 0. && (!e.vars.check_particle_num_to_emit || e.vars.particles_to_emit > 0) {
+        // Three updates are 0.05 seconds: the clock of the original counts whole milliseconds, and
+        // a rounding error here must not cost a whole update.
+        if e.vars.timer <= 1e-5 && (!e.vars.check_particle_num_to_emit || e.vars.particles_to_emit > 0) {
             self.emission(e, false);
             let v = &mut e.vars;
             v.particles_to_emit = v.particles_to_emit.saturating_sub(1);

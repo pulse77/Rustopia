@@ -155,11 +155,7 @@ fn a_cloud_strikes_and_a_frog_spits() {
 }
 
 #[test]
-fn a_cape_booms_and_a_scepter_draws_speed_lines() {
-    for (item, variant) in [(12834, 0), (12836, 1)] {
-        let out = sent(&mut wearing(6, item), 246, 0);
-        assert_eq!(out.iter().map(|o| (o.1.kind, o.1.variant)).collect::<Vec<_>>(), [(0x5b9, variant)]);
-    }
+fn a_scepter_draws_speed_lines() {
     let out = sent(&mut wearing(HAND, 12862), 237, 0);
     assert_eq!((out.len(), out[0].1.kind, out[0].1.frames), (1, 0x59b, Some([30, 4])));
 }

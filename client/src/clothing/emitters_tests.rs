@@ -188,7 +188,11 @@ fn landing_and_stepping_are_seen_once() {
 
     let mut body = wearing(SHOES, 12888);
     let mut state = emitters();
-    assert!(state.ask(&body, FRAME).is_empty(), "nothing on arrival");
+    assert_eq!(kinds(&state.ask(&body, FRAME)), [0x5d1]);
+    body.wearer.motion.on_ground = false;
+    assert!(state.ask(&body, FRAME).is_empty());
+    body.wearer.motion.on_ground = true;
+    assert!(state.ask(&body, FRAME).is_empty(), "the same block as before");
     body.wearer.feet[0] += 32.;
     let steps = state.ask(&body, FRAME);
     assert_eq!(kinds(&steps), [0x5d1]);
@@ -488,7 +492,11 @@ fn the_cauldron_smokes_after_five_seconds_of_rest() {
     let (still, mut state) = (wearing(BACK, 11314), emitters());
     assert!(run(&mut state, &still, 290).is_empty());
     assert_eq!(run(&mut state, &still, 20).last(), Some(&0x3c0));
-    assert!(run(&mut state, &walking(still, 50.), 1).is_empty());
+    // Nothing switches it off: it burns down.
+    let walks = walking(still, 50.);
+    assert_eq!(run(&mut state, &walks, 30).len(), 30);
+    run(&mut state, &walks, 20);
+    assert!(run(&mut state, &walks, 1).is_empty());
     assert!(run(&mut state, &still, 60).is_empty());
 }
 
@@ -591,7 +599,10 @@ fn the_owl_trails_sparkles_and_glows_when_its_wearer_punches() {
     assert_eq!((kinds(&still), still[0].emit.at), (vec![0x367], [50., 60.]));
     assert_eq!(vars(&still[0]).emission_interval, 0.3);
     body.wearer.motion.punching = true;
-    let asks = once(&walking(body, 90.));
+    // The trail is that of the pet, which starts later than its owner.
+    assert_eq!(kinds(&once(&walking(body.clone(), 90.))), [0x367, 0x368]);
+    body.wearer.pet_speed = [90., 0.];
+    let asks = once(&body);
     assert_eq!(kinds(&asks), [0x367, 0x368, 0x369, 0x36a]);
     assert_eq!((vars(&asks[0]).emission_interval, vars(&asks[0]).particles_frames), (0.12, [1, 0]));
     assert_eq!(asks.iter().map(|a| UNDER.contains(&a.emit.kind)).collect::<Vec<_>>(), [false, true, false, false]);

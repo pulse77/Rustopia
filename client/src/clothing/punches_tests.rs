@@ -33,20 +33,26 @@ fn kinds(emits: &[Emit]) -> Vec<u32> {
 }
 
 #[test]
-fn a_punch_starts_once_and_its_muzzle_lasts() {
+fn a_punch_starts_once() {
     let mut p = punching(4, 11384, MATRIX_VISOR);
     let (once, held) = frame(&mut p);
-    assert_eq!((kinds(&once), kinds(&held)), (vec![0x400], vec![0x3ff]));
-    assert_eq!((once[0].at, once[0].target), ([1004., 473.], TARGET));
-    assert_eq!((held[0].at, held[0].offset), ([1000., 500.], [4., -27.]));
-    let (once, held) = frame(&mut p);
-    assert_eq!((once.len(), kinds(&held)), (0, vec![0x3ff]));
+    assert_eq!((kinds(&once), held.len()), (vec![0x3ff, 0x400], 0));
+    assert_eq!((once[1].at, once[1].target), ([1004., 473.], TARGET));
+    assert_eq!((once[0].at, once[0].offset), ([1000., 500.], [4., -27.]));
+    assert!(once.iter().all(|e| e.waits));
+    assert!(frame(&mut p).0.is_empty());
     strike(&mut p, MATRIX_VISOR);
-    assert_eq!(kinds(&frame(&mut p).0), [0x400]);
+    assert_eq!(kinds(&frame(&mut p).0), [0x3ff, 0x400]);
+}
+
+#[test]
+fn a_held_one_ends_a_quarter_of_a_second_after_the_punch() {
+    let mut p = punching(8, 12000, 248);
+    assert_eq!(kinds(&frame(&mut p).1), [0x4d8]);
     // `OnPunchStop` comes a quarter of a second after the punch, whatever the arm does.
     p.pose.end_hand();
     let (once, held) = frame(&mut p);
-    assert_eq!((once.len(), kinds(&held)), (0, vec![0x3ff]));
+    assert_eq!((once.len(), kinds(&held)), (0, vec![0x4d8]));
     p.pose.clock += 251;
     let (once, held) = frame(&mut p);
     assert!(once.is_empty() && held.is_empty());
@@ -103,11 +109,11 @@ fn cards_and_hands_take_turns() {
         seen.push(frame(&mut p).0[0].variant);
     }
     assert_eq!(seen, [0, 1, 2, 3, 0]);
-    let mut p = punching(2, 12392, 243);
+    let mut p = punching(2, 12392, 0);
     let once = frame(&mut p).0;
     assert_eq!(kinds(&once), [0x54a, 0x549]);
     assert_eq!((once[0].at, once[1].at), ([1012., 476.], [1002., 478.]));
-    strike(&mut p, 243);
+    strike(&mut p, 0);
     assert_eq!(frame(&mut p).0[1].at, [1020., 468.]);
 }
 
@@ -132,7 +138,7 @@ fn charms_and_horns() {
     let once = frame(&mut punching(8, 12564, 248)).0;
     assert_eq!((once[0].at, once[0].frames), ([1006., 486.], Some([22, 17])));
     assert_eq!(once[0].target, [1072., 496.]);
-    let once = frame(&mut punching(4, 11768, 245)).0;
+    let once = frame(&mut punching(4, 11768, 0)).0;
     assert_eq!((once[0].kind, once[0].at), (0x497, [1000., 472.]));
     assert!(frame(&mut punching(0, 13324, 241)).0[0].single);
 }
@@ -151,8 +157,8 @@ fn pets_fire_from_where_they_are() {
     let mut p = punching(4, 11562, 245);
     (p.pet.item, p.pet.pos, p.pet.left) = (11562, [960., 480.], true);
     let (once, held) = frame(&mut p);
-    assert_eq!((once[0].kind, held[0].kind), (0x440, 0x43f));
-    assert_eq!((once[0].at, once[0].offset, once[0].target), ([960., 464.], [-20., -2.], TARGET));
+    assert_eq!((kinds(&once), held.len()), (vec![0x43f, 0x440], 0));
+    assert_eq!((once[1].at, once[1].offset, once[1].target), ([960., 448.], [-20., -2.], TARGET));
     let mut p = punching(2, 11706, 243);
     (p.pet.item, p.pet.pos) = (11706, [960., 480.]);
     let emit = frame(&mut p).0[0];
@@ -168,7 +174,7 @@ fn pets_fire_from_where_they_are() {
 fn sounds() {
     let mut worn = [0; 9];
     (worn[4], worn[6]) = (11768, 11458);
-    assert_eq!(voice(245, &worn), Some(Voice::File("audio/click_8bit.wav")));
+    assert_eq!(voice(0, &worn), Some(Voice::File("audio/click_8bit.wav")));
     assert_eq!(voice(SANTAS_SACK, &worn), Some(Voice::Item(11458)));
-    assert_eq!((voice(MATRIX_VISOR, &worn), voice(0, &worn)), (None, None));
+    assert_eq!((voice(MATRIX_VISOR, &worn), voice(245, &worn)), (None, None));
 }

@@ -772,3 +772,21 @@ fn a_paused_emitter_keeps_what_it_sent_and_one_that_runs_on_is_not_started() {
     }
     assert!(system.alive().count() > sent);
 }
+
+#[test]
+fn artifact_sparkles_change_sides_with_the_clock_and_come_every_three_updates() {
+    let mut system = System::seeded(7);
+    system.hold((1, 1), Emit::new(0x1d, AT));
+    let (mut left, mut right, mut most) = (0, 0, 0);
+    for _ in 0..120 {
+        system.hold((1, 1), Emit::new(0x1d, AT));
+        system.advance(1. / 60.);
+        let places: Vec<f32> = system.particles.iter().flatten().map(|p| p.s.world_pos[0] - AT[0]).collect();
+        left += places.iter().filter(|x| **x < -7.).count();
+        right += places.iter().filter(|x| **x > 7.).count();
+        most = most.max(places.len());
+    }
+    assert!(left > 300 && right > 300, "{left} {right}");
+    // Fifteen that live 0.75 seconds, and a few of the others.
+    assert!(most >= 16, "{most}");
+}

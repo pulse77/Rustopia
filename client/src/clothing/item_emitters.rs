@@ -40,6 +40,8 @@ const WATERFALL: u8 = 79;
 /// `PUNCH_TYPE_PET_LASER`.
 const PET_LASER: u8 = 12;
 const SMORES: u8 = 226;
+/// `PUNCH_TYPE_CONFETTI_V2`.
+const CONFETTI: u8 = 236;
 /// Of the Lightning Umbrella.
 const LIGHTNING: u8 = 231;
 /// `PE_STINK4` of `ParticleSystem::Add`.
@@ -73,6 +75,8 @@ pub struct State {
     jumped: bool,
     /// Seconds since a mystic bow let go of an arrow, `m_HandItemPunchParticleEmitTimer`.
     drawn: f32,
+    /// Seconds a fruit sword still swirls.
+    swirl: f32,
     /// Seconds since Greg the Octopus spat, `m_BackItemPunchParticleEmitTimer`.
     spat: f32,
     /// Seconds until the parasol crackles again.
@@ -169,6 +173,26 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
         let angle = if player.facing_left { 180. } else { 10. };
         let emit = Emit { angle, offset, ..Emit::new(0x150, crate::clothing::emitters::slot_place(player)) };
         held.push((slot(9420, player.facing_left.into()), emit, None));
+    }
+    match looks[SHOES] {
+        // MagTron LightCycle, 5.43 `MagTronRenderObject`: blue behind oneself, red behind others.
+        6376 if moves && !seen.away => {
+            let kind = if player.local { 0x48 } else { 0x49 };
+            held.push((slot(6376, 0), Emit::new(kind, crate::clothing::emitters::slot_place(player)), None));
+        }
+        // Ionic Pulse Cannon Tank, 5.43 `AdditionalNoesShoesRenderObject`: now and then a spark at
+        // the muzzle.
+        7950 if !seen.away && !player.extra.seat.sitting && looks[SHIRT] != 5088 && state.rand.int(0, 20) == 0 => {
+            let [x, y] = crate::clothing::emitters::slot_place(player);
+            let at = [x + 10. * dir * sx, y - 2.5 - 11. * sy];
+            let along = match seen.target {
+                Some(target) => bearing(at, target),
+                None if player.facing_left => 180.,
+                None => 0.,
+            };
+            sent.push(Emit::new(0xd3, step(at, along, 13. * sx)));
+        }
+        _ => {}
     }
     // The dragon masks smoulder between punches, the dragon only at rest, 1401a7480.
     let mask = looks[FACE];
@@ -313,7 +337,7 @@ fn clothes(player: &Player, seen: &Seen, state: &mut State, dt: f32, held: &mut 
                             + (x * dir + rand.float(-10., 10.)) * sx,
                         player.position[1] + rand.float(0., player.size[1]) + (y + rand.float(0., 10.)) * sy,
                     ];
-                    sent.push(Emit { target: [at[0], at[1] + 60. * sy], ..Emit::new(0x280, at) });
+                    sent.push(Emit { target: [at[0], at[1] - 60. * sy], ..Emit::new(0x280, at) });
                 }
             }
         }
@@ -530,6 +554,14 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
             };
             put(0, Emit { target, angle: dir, scale: sx, ..Emit::new(0x3e5, at) }, Some(steady(0x3e5, 1, 0.25)));
         }
+        // Turkey Float: a stream of confetti from the mouth, 5.43 `TurkeyFloatRenderObject`.
+        11354 if item_punch(player, CONFETTI) => {
+            let Some(aim) = seen.target else { return };
+            let root = body.on_seat(player).hand(front, 0., 0.);
+            let [x, y] = step([0.; 2], bearing(root, aim), if sy >= 1. { 16. } else { 10. });
+            let target = [aim[0] + state.rand.float(-8., 8.), aim[1] + state.rand.float(-8., 8.)];
+            put(0, Emit { target, ..Emit::new(0x3e4, [root[0] + x / sx, root[1] + y * sy]) }, None);
+        }
         // Mystic Bow and its golden sister, 140164bb0.
         11440 | 11442 => {
             let variant = i32::from(id);
@@ -543,11 +575,13 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
                 put(2, Emit { variant, scale: sx, ..Emit::new(0x3fa, at) }, None);
                 // `AddArrowParticle` runs while drawing: it asks for an arrow every quarter of a
                 // second of that, and gets one when the last emitter is through.
-                if state.drawn < 0.25 {
-                    state.drawn += dt * super::draws(player) as f32;
-                } else {
-                    state.drawn = 0.;
-                    sent.push(Emit { target, variant, angle: dir, waits: true, ..Emit::new(0x3f3, at) });
+                for _ in 0..super::draws(player) {
+                    if state.drawn < 0.25 - 1e-4 {
+                        state.drawn += dt;
+                    } else {
+                        state.drawn = 0.;
+                        sent.push(Emit { target, variant, angle: dir, waits: true, ..Emit::new(0x3f3, at) });
+                    }
                 }
             } else {
                 state.drawn = 0.25;
@@ -608,7 +642,12 @@ fn hand(player: &mut Player, seen: &Seen, state: &mut State, dt: f32, held: &mut
             }
         }
         // The Bussin' Swords swirl through a punch, 5.43 `DefaultBussinSwordRenderObject::EmitSwirl`.
-        13486 | 13488 | 13490 | 13492 | 13494 if seen.punching && !seen.away && item_punch(player, OWN) => {
+        // Nothing switches it off: after the punch the emitter has its tenth of a second left.
+        13486 | 13488 | 13490 | 13492 | 13494 if !seen.away => {
+            state.swirl = if item_punch(player, OWN) { 0.1 } else { state.swirl - dt };
+            if state.swirl <= 0. {
+                return;
+            }
             let mut recipe = steady(0x670, 1, 0.35);
             let row = 2 + crate::clothing::own_punches::fruit_row(id);
             let left = dir < 0.;
