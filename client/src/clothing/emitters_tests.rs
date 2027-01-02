@@ -102,6 +102,9 @@ fn every_row_runs_under_its_condition_and_not_for_other_items() {
                 if step % 8 == 4 {
                     state.jump();
                 }
+                if step % 8 == 3 {
+                    body.punches = body.punches.map(|n| n + 1);
+                }
                 body.wearer.feet[0] = FEET[0] + (step / 8 % 2 * 32) as f32;
                 // `STEP` does not divide the ticks, so that each of them meets every state.
                 found |= state.ask(&body, STEP).iter().any(|a| a.emit.kind == row.kind);
@@ -745,6 +748,7 @@ fn star_rays_last_and_come_back_while_punching() {
     let mut slots = Vec::new();
     for frame in 0..180 {
         body.wearer.motion.punching = (10..80).contains(&frame);
+        body.punches[0] = i32::from(frame >= 10);
         slots.push(state.ask(&body, FRAME).iter().find(|a| a.emit.kind == 0x3d6).map(|a| a.slot.unwrap() & 1));
     }
     assert!(slots[..10].iter().all(Option::is_none));

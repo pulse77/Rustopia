@@ -185,7 +185,9 @@ enum When {
     Step,
     /// The same, but only while its wearer walks.
     StepWalking,
+    /// The first punch of a row, and every one of them.
     PunchStart,
+    EachPunch,
     Respawned,
     /// The first movement after standing still, and the first step on the ground.
     Started,
@@ -292,6 +294,8 @@ struct Row {
     /// Only next to an artifact of the last level.
     ascended: bool,
     over: f32,
+    /// `ToggleEmitter`: nothing is sent while the last one is still alive.
+    waits: bool,
 }
 const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32; 2]) -> Row {
     Row {
@@ -332,6 +336,7 @@ const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32
         bits: [0; 2],
         may: [0; 2],
         standing: false,
+        waits: false,
         ascended: false,
         over: 0.,
     }
@@ -504,6 +509,10 @@ impl Row {
     /// seconds, and only then is the condition asked again.
     const fn over(mut self, seconds: f32) -> Self {
         self.over = seconds;
+        self
+    }
+    const fn waits(mut self) -> Self {
+        self.waits = true;
         self
     }
     const fn standing(mut self) -> Self {
@@ -736,7 +745,7 @@ static ROWS: &[Row] = &[
     row(BACK, &[12406], 0x543, Moving, [0., -16.]),
     row(BACK, &[10892], 0x2f1, Always, [0., -22.]),
     row(BACK, &[10892], 0x2f2, Always, [0., -8.]),
-    row(BACK, &[11386], 0x3fc, PunchStart, [0., -24.]),
+    row(BACK, &[11386], 0x3fc, EachPunch, [0., -24.]),
     row(BACK, &[11386], 0x3fd, Punching, [0., -4.]),
     row(BACK, &[12376], 0x52c, Moving, [-20., 0.]),
     row(BACK, &[12376], 0x52c, InAir, [20., 0.]),
@@ -942,10 +951,10 @@ static ROWS: &[Row] = &[
     row(HAT, &[11466], 0x40e, Punching, [0., -48.]),
     row(HAT, &[11626], 0x462, Punching, [0., -32.]).over(1.01),
     row(HAT, &[11626], 0x463, Punching, [0., -32.]).over(1.01),
-    row(HAT, &[11626], 0x464, PunchStart, [0., -32.]),
+    row(HAT, &[11626], 0x464, EachPunch, [0., -32.]).waits(),
     row(HAT, &[13050], 0x5e9, Punching, [0., -32.]).over(1.01),
     row(HAT, &[13050], 0x5ea, Punching, [0., -32.]).over(1.01),
-    row(HAT, &[13050], 0x5eb, PunchStart, [0., -32.]),
+    row(HAT, &[13050], 0x5eb, EachPunch, [0., -32.]).waits(),
     row(HAT, &[10804], 0x2dd, Sideways(0.), [0., 0.]).facing(-1.).every(0.05, 0.2).count(2),
     row(HAT, &[11132], 0x34d, Moving, [0., -45.]).side(0., 180.),
     row(HAT, &[10330], 0x224, Always, [0., -21.]),
@@ -991,7 +1000,7 @@ static ROWS: &[Row] = &[
     row(HAT, &[13964], 0x6d5, Always, [0., 0.]).stream(4, 1.48).speed(Orbit).own(look::orbit_ghosts),
     row(HAT, &[14194], 0x70b, Punching, [-2., -40.]).over(1.01).own(look::azure_aura),
     row(HAT, &[14194], 0x70c, Punching, [-2., -40.]).over(1.01).own(look::azure_behind),
-    row(HAT, &[14194], 0x70d, PunchStart, [-2., -40.]).own(look::azure_boom),
+    row(HAT, &[14194], 0x70d, EachPunch, [-2., -40.]).waits().own(look::azure_boom),
     row(HAT, &[13370, 14022], 0x645, Walking(0.1), [0., 2.]).count(2).emissions(1).own(look::ear_dust),
     row(HAT, &[13500], 0x671, Stamp, [0., -24.]).burst(8, 0.75).own(look::seeds),
     // ---- Hair ----
@@ -999,7 +1008,7 @@ static ROWS: &[Row] = &[
     row(HAIR, &[13320], 0x634, Always, [0., -32.]).own(look::slow_rays::<15, 4>).with(SHIRT, 1780),
     row(HAIR, &[14156], 0x707, DancingOrPunching, [0., -32.]),
     row(HAIR, &[12296], 0x51c, Walking(0.), [-24., 0.]),
-    row(HAIR, &[11154], 0x35b, PunchStart, [0., -16.]),
+    row(HAIR, &[11154], 0x35b, EachPunch, [0., -16.]),
     row(HAIR, &[11154], 0x35a, Punching, [0., -22.]),
     row(HAIR, &[11154], 0x359, Punching, [0., -16.]),
     row(HAIR, &[11454], 0x405, Always, [0., -16.]),
@@ -1077,12 +1086,12 @@ static ROWS: &[Row] = &[
     row(CHEST, &[13428], 0x662, Always, [10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<45, 12>).without(STEALTHY),
     row(CHEST, &[13428], 0x664, Always, [-10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<-1, 14, 21>).without(STEALTHY),
     row(CHEST, &[13428], 0x665, Always, [10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<1, 14, 21>).without(STEALTHY),
-    row(CHEST, &[13428], 0x663, PunchStart, [0., -10.]).burst(30, 0.4).own(look::volcano_burst::<18>).without(STEALTHY),
+    row(CHEST, &[13428], 0x663, Punching, [0., -10.]).stream(30, 1.).over(0.4).own(look::volcano_burst::<18>).without(STEALTHY),
     row(CHEST, &[13430], 0x661, Always, [-10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<-45, 16>).without(STEALTHY),
     row(CHEST, &[13430], 0x662, Always, [10., -16.]).stream(1, 1.).every(0.5, 2.).own(look::volcano_smoke::<45, 16>).without(STEALTHY),
     row(CHEST, &[13430], 0x664, Always, [-10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<-1, 12, 22>).without(STEALTHY),
     row(CHEST, &[13430], 0x665, Always, [10., -16.]).stream(1, 0.25).own(look::volcano_sparks::<1, 12, 22>).without(STEALTHY),
-    row(CHEST, &[13430], 0x663, PunchStart, [0., -10.]).burst(30, 0.4).own(look::volcano_burst::<14>).without(STEALTHY),
+    row(CHEST, &[13430], 0x663, Punching, [0., -10.]).stream(30, 1.).over(0.4).own(look::volcano_burst::<14>).without(STEALTHY),
     row(CHEST, &[13592], 0x682, Always, [0., 0.]).stream(1, 0.3).own(look::pearl_glint::<29, 7>),
     row(CHEST, &[14080], 0x682, Always, [0., 0.]).stream(1, 0.3).own(look::pearl_glint::<5, 9>),
     row(CHEST, &[13830], 0x6a3, Moving, [-16., -15.]).stream(1, 0.1).own(look::moon_sparkle).with(SHIRT, 12378),
@@ -1359,6 +1368,8 @@ pub struct Body {
     pub wing_stamp: bool,
     /// Where the Ultra Sportsball Bat floats.
     pub bat: Option<[f32; 2]>,
+    /// How many punches there were, and rows of them without `OnPunchStop`.
+    pub punches: [i32; 2],
     /// The active holiday.
     pub holiday: u32,
     /// The star fighter's shoes are worn as a pair.
@@ -1397,6 +1408,7 @@ impl Body {
             wing_trail: player.custom.wings.trail(),
             wing_stamp: player.custom.wings.stamp(),
             bat: player.clothing_punches.aimed.bat(),
+            punches: [player.clothing_punches.count, player.clothing_punches.rows],
             holiday: player.body.holiday,
             fighter: crate::body_effects::fighter(player),
         }
@@ -1437,6 +1449,7 @@ struct Before {
     punching: bool,
     moving: bool,
     walking: bool,
+    punches: [i32; 2],
 }
 /// What happened since the last update.
 #[derive(Clone, Copy, Debug, Default)]
@@ -1444,6 +1457,7 @@ struct Events {
     jumped: bool,
     landed: bool,
     struck: bool,
+    punched: bool,
     started: bool,
     walked: bool,
     respawned: bool,
@@ -1524,6 +1538,7 @@ fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
                 // `Emitters::row` counts these.
                 Step | StepWalking => 0,
                 PunchStart => i32::from(events.struck),
+                EachPunch => i32::from(events.punched),
                 Respawned => i32::from(events.respawned),
                 Started => i32::from(events.started),
                 StartedWalking => i32::from(events.walked),
@@ -1647,7 +1662,7 @@ impl Emitters {
         self.clock = start + dt;
         let moving = m.velocity != [0.; 2];
         let walking = m.on_ground && m.velocity[0] != 0.;
-        let now = Before { on_ground: m.on_ground, punching: m.punching, moving, walking };
+        let now = Before { on_ground: m.on_ground, punching: m.punching, moving, walking, punches: body.punches };
         let idle = m.on_ground && !moving && !m.punching && !m.dancing;
         self.rested = if idle { (self.rested + dt).min(3600.) } else { 0. };
         let respawned = std::mem::take(&mut self.respawned);
@@ -1674,7 +1689,8 @@ impl Emitters {
         Events {
             jumped,
             landed: now.on_ground && !before.on_ground,
-            struck: now.punching && !before.punching,
+            struck: now.punches[1] != before.punches[1],
+            punched: now.punches[0] != before.punches[0],
             started: now.moving && !before.moving,
             walked: now.walking && !before.walking,
             respawned,
@@ -1825,17 +1841,18 @@ impl Emitters {
             return;
         }
         let over = |time: f32| time >= 0.8;
-        let begins = events.struck
-            || events.jumped && body.winged
-            || body.wearer.motion.punching && self.star.0.is_some_and(|time| over(time + dt));
+        // `ToggleEmitter` leaves the rays that are still there alone; when the time is over they are
+        // switched off, and on again during a punch.
+        let again = body.wearer.motion.punching && self.star.0.is_some_and(|time| over(time + dt));
+        let begins = events.punched || events.jumped && body.winged || again;
         if begins {
-            self.star = (Some(0.), self.star.1 ^ 1);
+            self.star = (Some(0.), self.star.1 ^ u32::from(again));
         } else {
             self.star.0 = self.star.0.map(|time| time + dt).filter(|time| !over(*time));
         }
         if self.star.0.is_some() {
             // The place takes that of the kind, 16 pixels up, away.
-            let emit = body.emit(0x3d6, [2., body.lift - 4. + 16.]);
+            let emit = Emit { runs_on: !begins, ..body.emit(0x3d6, [2., body.lift - 4. + 16.]) };
             all.push(Ask { slot: Some(u32::from(STAR_AURA) * 16 + self.star.1), emit, recipe: None });
         }
     }
@@ -1956,6 +1973,7 @@ impl Emitters {
                 (emit.at, emit.offset) = ([0, 1].map(|i| emit.at[i] + offset[i]), [0.; 2]);
             }
         }
+        emit.waits = row.waits;
         emit.variant = match row.variant {
             ITEM => i32::from(body.worn()[row.slot]),
             PUNCHES => i32::from(body.wearer.motion.punching),

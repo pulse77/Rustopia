@@ -62,14 +62,15 @@ fn trails_run_only_while_walking() {
 }
 
 #[test]
-fn spears_strike_ten_times_a_second() {
-    for (item, kind, frames) in [(TRIDENT, 0x18d, [2, 7]), (LANCE, 0x269, [15, 9])] {
+fn spears_strike_by_their_timers() {
+    // Twice fifty milliseconds to fill the timer and one update more; the trident's counts twice.
+    for (item, kind, frames, count) in [(TRIDENT, 0x18d, [2, 7], 13), (LANCE, 0x269, [15, 9], 6)] {
         for left in [false, true] {
             let mut p = wearing(HAND, item, CUSTOMIZED, left);
             assert!(frame(&mut p).0.is_empty(), "nothing without a punch");
             punch(&mut p);
             let sent: Vec<_> = (0..20).flat_map(|_| frame(&mut p).0).collect();
-            assert!((9..=11).contains(&sent.len()), "{}", sent.len());
+            assert_eq!(sent.len(), count);
             for e in sent {
                 assert_eq!((e.kind, e.frames), (kind, Some(frames)));
                 assert!(e.angle.abs() < 0.01, "level: {}", e.angle);

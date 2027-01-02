@@ -37,9 +37,9 @@ const CUSTOMIZED: u8 = 111;
 const STEALTH: u8 = 167;
 pub const OWN_CLASS: u8 = 237;
 
-/// The time since the last emitter of a punch, `m_HandItemPunchParticleEmitTimer`.
 #[derive(Clone, Debug, Default)]
 pub struct State {
+    /// `m_HandItemPunchParticleEmitTimer`; of the Stealth Device `m_ShirtItemPunchParticleEmitTimer`.
     since: f32,
     /// The same of the Staff of Deepest Winter, `m_HandItemAnimationTimer`.
     idle: f32,
@@ -64,14 +64,13 @@ pub fn update(player: &mut Player, dt: f32) {
         return;
     }
     let mut state = std::mem::take(&mut player.hand_emitters);
-    state.since += dt;
     state.idle += dt;
     let (net_id, facing_left) = (player.net_id, player.facing_left);
     let own = |emit: Emit| Emit { net_id, facing_left, ..emit };
     for (slot, emit) in worn(player) {
         player.v2.hold(slot, own(emit));
     }
-    if let Some(emit) = strike(player, &mut state) {
+    if let Some(emit) = strike(player, &mut state, dt) {
         player.v2.emit(own(emit));
     }
     // The Warhammer starts new sparks on every frame for as long as the last ones run, and those
@@ -110,6 +109,7 @@ fn winter(player: &Player, state: &mut State, dt: f32) -> Vec<Emit> {
     let seat = crate::furniture::chair_position(player);
     let base = seat.unwrap_or(body.at(0., 0.));
     let mut out = Vec::new();
+    state.since += dt;
     if let Some(target) = punching(player) {
         if due(&mut state.since, 0.025) {
             let hand = if seat.is_some() { body.on_seat(player) } else { body }.hand(player.pose.angles[1], 0., 0.);
@@ -157,9 +157,15 @@ fn worn(player: &Player) -> Vec<(u32, Emit)> {
 }
 
 /// What a punch sends out again and again.
-fn strike(player: &Player, state: &mut State) -> Option<Emit> {
-    let target = punching(player)?;
+fn strike(player: &Player, state: &mut State, dt: f32) -> Option<Emit> {
     let looks = player.looks();
+    let Some(target) = punching(player) else {
+        // The bow alone is ready again at once.
+        if looks[HAND] == RAINBOW_BOW {
+            state.since = 0.25;
+        }
+        return None;
+    };
     let kind = player.extra.punch_type;
     let every = match looks[HAND] {
         TRIDENT => 0.1,
@@ -168,10 +174,16 @@ fn strike(player: &Player, state: &mut State) -> Option<Emit> {
         _ if looks[SHIRT] == STEALTH_DEVICE && kind == STEALTH => 0.2,
         _ => return None,
     };
-    if state.since < every {
+    // The timer counts only here, and sends on the update after it is full. The trident does this
+    // in `Update`, which also runs for the shadow.
+    let mut sends = false;
+    for _ in 0..if looks[HAND] == TRIDENT { crate::clothing::draws(player) } else { 1 } {
+        sends |= state.since >= every;
+        state.since = if state.since >= every { 0. } else { state.since + dt };
+    }
+    if !sends {
         return None;
     }
-    state.since = 0.;
     let (body, [sx, sy]) = (Body::of(player), crate::clothing::area_items::scale(player));
     // The middle of the avatar, and a step along the shot.
     let centre = match crate::furniture::chair_position(player) {

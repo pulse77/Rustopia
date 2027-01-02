@@ -69,7 +69,8 @@ pub fn voice(kind: u8, looks: &[u16; 9]) -> Option<Voice> {
 #[derive(Clone, Debug, Default)]
 pub struct State {
     /// `m_punchCount`.
-    count: i32,
+    pub(crate) count: i32,
+    pub(crate) rows: i32,
     /// `cardId` of the Rabbit Top Hat.
     card: i32,
     /// Old Mate Ricky punches with one hand and then with the other.
@@ -164,6 +165,7 @@ pub fn update(player: &mut Player) {
     if begins {
         let state = &mut player.clothing_punches;
         state.count = state.count.wrapping_add(1) & i32::MAX;
+        state.rows = state.rows.wrapping_add(i32::from(fresh));
     }
     if player.invisible || player.dead || player.extra.disguise != 0 {
         return;
