@@ -4,8 +4,8 @@ What 5.63 does with special clothes, and what `client/src/clothing/effects.rs` c
 list of items with a class of their own is `coverage/clothing-classes.tsv` (1215 rows).
 
 Evidence labels: **5.63** means the item IDs and the branch were checked in the 5.63 dump.
-**5.43** means the number was only read in the 5.43 client. Nothing here was compared with the
-running game yet, and the Rust tests were not run when this was written.
+**5.43** means the number was only read in the 5.43 client. Later comparisons with the running game are
+in the last sections and in [parity-handoff-2027-01-02.md](parity-handoff-2027-01-02.md).
 
 ## How an item gets its class
 

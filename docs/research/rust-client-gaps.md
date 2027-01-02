@@ -28,6 +28,9 @@ you find one, and delete it when it is fixed.
 
 ## Open gaps
 
+The comparison of worn items with the running game stopped on 2027-01-02. What was done, what is left and
+how to go on: [parity-handoff-2027-01-02.md](parity-handoff-2027-01-02.md).
+
 - **Newer effects, ParticleV2** (`particle_v2/`, [parked-particle-v2.md](parked-particle-v2.md)): built
   on 2026-12-24 with a table of all 1,818 kinds, generated from 5.63. All kinds were drawn
   with the original's sheets in a test; 69 of them point at cells that are empty in the shipped game.
@@ -387,8 +390,7 @@ you find one, and delete it when it is fixed.
   - from 5.43 only, unverified in 5.63: the 32x16 severed head cell, the shiny bare-foot cell and
     the two shoes that ignore `NO_FEET`;
   - also from 5.43 only: the fish tank update rules (when a tank resets, the level effect) and
-    the Fishgotchi field order. Tile changes are noticed by a 0.1 s scan, and premultiplied
-    blending is not used;
+    the Fishgotchi field order. Tile changes are noticed by a 0.1 s scan;
   - a Battle Pet Cage (3548) shows its first pet: the picture that `BattlePets.xml` names, or else
     the item (5.43 only);
   - no heat label is drawn (none was found in 5.43 `DrawTile` either);

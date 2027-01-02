@@ -68,11 +68,9 @@ pub(super) fn lasting(player: &Player, item: u16, target: [f32; 2]) -> Vec<(u32,
     match item {
         // Sgt. Stuffins' Wings, 5.63 1400a7e70: sparkles and what flies at the target.
         12842 => {
-            let mut sparkles = Recipe::new(0x5ae);
-            sparkles.emitter = Box::new(|vars, _| vars.particles_per_emission = 4);
             let at = |up: f32| [body.middle, body.bottom - up * sy];
             vec![
-                (8, Arc::new(sparkles), Emit::new(0x5ae, at(4.))),
+                (8, Arc::new(Recipe::new(0x5ae)), Emit::new(0x5ae, at(4.))),
                 (9, Arc::new(Recipe::new(0x5af)), Emit { target, ..Emit::new(0x5af, at(12.)) }),
             ]
         }

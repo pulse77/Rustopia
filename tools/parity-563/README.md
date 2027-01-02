@@ -128,6 +128,33 @@ not that the live server behaves the same.
 In a packet comparison a jump, bounce or arrival may still show up as one different movement packet:
 the 200 ms slot falls on another moment of it. Compare the rest of the sequence before calling it a bug.
 
+## Worn items: counting particles and filming
+
+`particles/` plays the same 205 updates for every outfit and compares the live particles. Results and open
+differences: [parity-handoff-2027-01-02.md](../../docs/research/parity-handoff-2027-01-02.md). Run from the
+checkout root with the server and the login page of "Before a run"; about 5 s per outfit.
+
+```powershell
+$p = "tools\parity-563\particles"; $o = "client\validation\parity-563\particles"
+& $py $p\outfits.py "$o\jobs.json" 11562 13428
+& $py $p\count.py native $o "$o\jobs.json"
+& $py $p\count.py rust $o "$o\jobs.json" client\target\release\growtopia-rs.exe
+& $py $p\compare.py "$o\native.json" "$o\rust.json"
+& $py $p\timeline.py $o 11562 "v2 1087"
+& $py $p\film.py native "$o\film" 17247 17246 - "$o\jobs.json"
+& $py $p\film.py rust "$o\film" 17247 17246 client\target\release\growtopia-rs.exe "$o\jobs.json"
+& $py $p\sheet.py "$o\sheet.png" "$o\film" 0.5,1.1,1.3,2.6 11562
+```
+
+- The scripts were tidied after their last run. Only `outfits.py` and `compare.py` were tried since; start
+  with one outfit.
+- Create the `$o` folder first. Nothing may cover the two windows while filming.
+- The original ends itself when its code is patched. `count.py` only reads memory. A run of the original must
+  be allowed to finish: stopping the script leaves the client open without an owner. To end a run early, make
+  its `native.json` read-only, and the script closes the client itself.
+- Check the hash of `%LOCALAPPDATA%\Growtopia\save.dat` before and after a run of the original.
+- Do not compile during a run of the original; it loses frames.
+
 ## Scenarios
 
 Copy `scenarios/basic.py`. Every key must be released before the script ends. The avatar must be able

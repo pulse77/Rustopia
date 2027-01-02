@@ -166,9 +166,6 @@ fn stuffed_wings_sparkle_and_shoot() {
     let out = lasting(&p, 12842, TARGET);
     assert_eq!(out.iter().map(|o| o.2.kind).collect::<Vec<_>>(), [0x5ae, 0x5af]);
     assert!(out[0].2.at[1] > out[1].2.at[1]);
-    let mut vars = EmitterVars::default();
-    (out[0].1.emitter)(&mut vars, &mut Rand::default());
-    assert_eq!(vars.particles_per_emission, 4);
 }
 #[test]
 fn two_dogs_bark() {
@@ -273,7 +270,7 @@ fn what_burns_for_a_punch_outlasts_the_fist_and_runs_on_into_the_next_punch() {
         system.advance(0.016);
         counts.push(system.alive().filter(|a| a.0 == 0x5ae).count());
     }
-    assert!(counts[3..26].iter().all(|n| *n == 4), "{counts:?}");
-    assert!(counts[28..44].iter().all(|n| *n == 8), "{counts:?}");
+    assert!(counts[3..26].iter().all(|n| *n == 5), "{counts:?}");
+    assert!(counts[28..44].iter().all(|n| *n == 10), "{counts:?}");
     assert_eq!(counts[50], 0, "{counts:?}");
 }
